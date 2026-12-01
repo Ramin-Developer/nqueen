@@ -121,6 +121,25 @@ public class ViewSmokeTests
     }
 
     [Fact]
+    public void WhenMainWindowCloseIsCancelledThenViewModelRemainsAvailable()
+    {
+        WpfTestHost.Run(() =>
+        {
+            using var provider = (ServiceProvider)GuiServiceCollectionExtensions.BuildGuiServiceProvider();
+            var window = provider.GetRequiredService<MainWindow>();
+            System.ComponentModel.CancelEventHandler cancelClose = (_, args) => args.Cancel = true;
+            window.Closing += cancelClose;
+
+            window.Close();
+
+            window.MainViewModel.ShouldNotBeNull();
+            window.Closing -= cancelClose;
+            window.Close();
+            window.MainViewModel.ShouldBeNull();
+        });
+    }
+
+    [Fact]
     public void WhenMainWindowDisposedTwiceThenViewModelIsReleased()
     {
         var released = WpfTestHost.Run(() =>

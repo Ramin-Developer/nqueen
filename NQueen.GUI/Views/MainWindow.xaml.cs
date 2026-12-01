@@ -47,11 +47,8 @@ public partial class MainWindow : Window, IDisposable
     {
         base.OnClosing(e);
 
-        if (_disposed == false)
-        {
+        if (!e.Cancel && !_disposed)
             Dispose(true);
-            _disposed = true;
-        }
     }
 
     protected virtual void Dispose(bool disposing)
