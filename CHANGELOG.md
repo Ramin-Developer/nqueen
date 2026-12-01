@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GUI coverage follow-up** (`test/gui-coverage-followup`): added tests for square properties and change notifications, window closing, and a missing chessboard view. Release non-slow coverage run passed 791 tests; the merged report measured GUI 91.9% line / 75.7% branch, with `SquareViewModel` and `MainWindow` at 100% line coverage.
+
 - **.NET 10 / .NET 11 GA benchmarks** (`docs/runtime-comparison`): recorded N=16–18 Unique/All CountOnly results and a multi-launch N=17 All repeat in `docs/BASELINE-RESULTS.md`. The repeat showed about a 1.3% difference in favor of .NET 11 on the measured machine; results are workload-dependent.
 
 - **.NET 11 / C# 15 upgrade** (`upgrade/dotnet11-csharp15`): retargeted all projects, CI and Microsoft.Extensions packages. BenchmarkDotNet 0.16.0-preview.2 is required because the latest stable version does not support .NET 11. Preliminary N=18 All CountOnly short runs measured 3.009 s on .NET 10 versus 2.993 s on .NET 11 (3 iterations; different BenchmarkDotNet versions, insufficient for a performance conclusion).

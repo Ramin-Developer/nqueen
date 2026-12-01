@@ -67,6 +67,36 @@ public class ViewSmokeTests
     }
 
     [Fact]
+    public void WhenMainWindowLoadedWithoutChessboardThenThrows()
+    {
+        WpfTestHost.Run(() =>
+        {
+            using var provider = (ServiceProvider)GuiServiceCollectionExtensions.BuildGuiServiceProvider();
+            using var window = provider.GetRequiredService<MainWindow>();
+            ((ContentControl)window.FindName("chessboardPlaceholder")).Content = null;
+
+            var error = Should.Throw<InvalidOperationException>(
+                () => window.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent)));
+            error.Message.ShouldBe("chessboardPlaceholder.Content is not a ChessboardView.");
+        });
+    }
+
+    [Fact]
+    public void WhenMainWindowClosedThenViewModelIsReleased()
+    {
+        WpfTestHost.Run(() =>
+        {
+            using var provider = (ServiceProvider)GuiServiceCollectionExtensions.BuildGuiServiceProvider();
+            var window = provider.GetRequiredService<MainWindow>();
+
+            window.Close();
+
+            window.MainViewModel.ShouldBeNull();
+            window.Dispose();
+        });
+    }
+
+    [Fact]
     public void WhenMainWindowDisposedTwiceThenViewModelIsReleased()
     {
         var released = WpfTestHost.Run(() =>

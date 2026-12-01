@@ -44,11 +44,12 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Latest release | **1.0.0** — 2026-05-29 (merged from `refactor/consolidate`) |
 | Active branch | `main` — solver-mode parity track complete (through PR #58); no track in flight. |
 | Target framework | .NET 11 / C# 15 (`net11.0` / `net11.0-windows` for GUI) |
-| Test count | **787 / 787 passing** (Unit 607 + ViewModel 180, non-Slow; `test/gui-coverage-phase2`). |
-| Code coverage | **93.5 % line / 81.4 % branch** (Unit + ViewModel, 787 tests, non-Slow, Release; after PR #76). Per assembly (line): Domain 96.5, Shared 97.0, Kernel 95.5 (`BitmaskParallelEngine` 94.3), ConsoleApp 96.4, GUI 91.1. Remaining gaps: GUI `App` 53.8 % (host wiring), `SquareViewModel` 84.6 %, `MainWindow` 86.2 %. Refresh with `dotnet test -c Release --filter "Category!=Slow" --coverage --coverage-output-format cobertura` + `reportgenerator`. |
+| Test count | **791 / 791 passing** (Unit 607 + ViewModel 184, non-Slow; `test/gui-coverage-followup`). |
+| Code coverage | **93.9 % line / 82.9 % branch** (merged Cobertura report including TestShared, 791 non-Slow tests, Release). GUI: **91.9 % line / 75.7 % branch**; `SquareViewModel` and `MainWindow` 100 % line, `App` 53.8 % line (host wiring). Refresh with `dotnet test -c Release --filter "Category!=Slow" --coverage --coverage-output-format cobertura` + `reportgenerator`. Visualization coverage can vary between runs. |
 | Build status | 0 errors / 0 reported warnings (full solution build); style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **GUI coverage follow-up**: square property notifications and window lifecycle/error-path tests; refreshed coverage after the .NET 11 upgrade.
 - **.NET 10 / .NET 11 GA comparison**: N=16–18 Unique/All and a repeated N=17 All run are recorded in `docs/BASELINE-RESULTS.md`.
 - **.NET 11 / C# 15 upgrade** (`upgrade/dotnet11-csharp15`), including CI and Microsoft.Extensions packages.
 - **NativeAOT publish profile for Console** (`ci/console-nativeaot-profile`). `dotnet publish NQueen.Console -p:PublishProfile=NativeAot-win-x64`; 0 AOT/trim warnings.
