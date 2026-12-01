@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Chessboard lookup investigation** (`perf/chessboard-lookup-evaluation`): documented exploratory direct-scan and dictionary measurements; no production change or user-visible gain established.
+
 - **GUI startup diagnostics** (`fix/gui-startup-diagnostics`): preserve original startup exceptions and their stack traces instead of labeling every failure as dependency registration; added a startup failure regression test.
 
 - **Chessboard cleanup** (`refactor/chessboard-unused-code`): removed the unused chessboard dispatcher dependency and an unreachable visualization render branch; added a regression test for replacing and clearing queen positions.

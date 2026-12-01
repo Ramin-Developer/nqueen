@@ -49,6 +49,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | 0 errors / 0 reported warnings (full solution build); style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Chessboard lookup investigation**: direct scanning saved allocations but no user-visible gain was established; production lookup unchanged. See `NQueen.Benchmarking/README.md` for measurements and limitations.
 - **GUI startup diagnostics**: preserve original startup exceptions instead of mislabeling all failures as dependency registration.
 - **Chessboard cleanup**: removed an unused dispatcher dependency and unreachable visualization render branch.
 - **Centralized C# language version**: one shared setting in `Directory.Build.props`; project target frameworks remain explicit.
