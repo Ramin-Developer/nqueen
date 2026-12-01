@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Centralized C# language version** (`chore/centralize-language-version`): moved C# 15 configuration to the root `Directory.Build.props`; project target frameworks remain unchanged.
+
 - **Visualization timer cleanup** (`refactor/visualization-timer`): consolidated delay clamping and duplicate render conditions without changing channel-draining behavior; added delay-boundary regression tests.
 
 - **Benchmark path documentation** (`docs/benchmark-path-accuracy`): corrected descriptions of symmetry-class, bitboard, and lookup routes while retaining historical benchmark names and result labels.
