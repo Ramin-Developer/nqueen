@@ -3,15 +3,10 @@ using Microsoft.VSDiagnostics;
 namespace NQueen.Benchmarking;
 
 /// <summary>
-/// Focused isolation of the Unique count-only fast half-board path at N=16/N=18 (even) and
-/// N=17 (odd). Mirrors <see cref="UniqueFastHalfBoardBenchmark"/>'s solver configuration
-/// but pins board sizes to 16, 17, and 18 so the run exercises <c>CountUniqueSymmetryClass</c>
-/// -> <c>CountCanonicalDFS</c> (the Item 2 gating hot loop) without the N=15 case that
-/// routes through a different path. Covering both parities exercises the even path and the
-/// odd-center first-row handling (<c>IsOddCenterFirstRow</c>). Uses a full job (3 warmups,
-/// 15 measured iterations) so this can serve as a stable, low-variance canonical baseline
-/// for future kernel hot-loop work — the earlier short job produced means that were
-/// reproducible but with wide confidence intervals.
+/// Measures Unique count-only through <c>BitmaskSolver</c> at N=16, 17, and 18.
+/// These sizes use the parallel symmetry-class counter, as does N=15 in
+/// <see cref="UniqueFastHalfBoardBenchmark"/>. The class and result label retain their
+/// historical half-board names for compatibility. The job uses 3 warmups and 15 iterations.
 /// </summary>
 [SimpleJob(warmupCount: 3, iterationCount: 15)]
 [CPUUsageDiagnoser]

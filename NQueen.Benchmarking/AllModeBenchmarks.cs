@@ -29,16 +29,9 @@ public class AllCountOnlyN18Benchmark
 }
 
 /// <summary>
-/// All-mode parallel count-only at N=16 and N=18 with the same full job as
-/// <see cref="UniqueFastHalfBoardEvenOddBenchmark"/> (3 warmups, 15 measured iterations)
-/// so wall-clock deltas land in a comparable confidence interval.
-/// <para>
-/// Targets the All-mode hot path through <c>BitboardNQueenSolver.CountSolutions</c>'s
-/// parallel branch — the same path the <c>perf/all-work-stealing</c> experiment swaps
-/// the partitioner on. N=16 catches the size where the half-board restriction first
-/// makes the per-item cost-variance hurt; N=18 carries enough total work that any
-/// tail-imbalance reduction shows up clearly above noise.
-/// </para>
+/// Measures All count-only through <c>BitmaskSolver</c> at N=16 and N=18.
+/// Both sizes use the parallel symmetry-class counter. The full job matches
+/// <see cref="UniqueFastHalfBoardEvenOddBenchmark"/>: 3 warmups and 15 iterations.
 /// </summary>
 [SimpleJob(warmupCount: 3, iterationCount: 15)]
 public class AllCountOnlyParallelScalingBenchmark
@@ -67,27 +60,11 @@ public class AllCountOnlyParallelScalingBenchmark
 }
 
 /// <summary>
-/// Recursive vs iterative A/B for <see cref="BitboardNQueenSolver"/>'s All-mode count-only
-/// hot path. Iterative production path is <see cref="BitboardNQueenSolver.CountSolutions"/>;
-/// the recursive baseline retained for the regression-guard comparison is the
-/// internal <c>BitboardNQueenSolver.CountSolutionsRecursive</c>.
-/// <para>
-/// This is the regression-guard harness for <c>perf/all-mode-iterative-core</c> (ROADMAP step
-/// 2.2). Both cells run inside the same BenchmarkDotNet process pair under the same
-/// 3-warmup / 15-iteration full job that <see cref="UniqueFastHalfBoardEvenOddBenchmark"/>
-/// uses, so the iterative-vs-recursive delta comes out of identical environmental
-/// conditions. The recursive cell is <c>Baseline = true</c> so BDN reports the iterative
-/// ratio directly.
-/// </para>
-/// <para>
-/// As shipped (2026-06-09): N=16 -3.1 % (143.8 ms -> 139.3 ms); N=18 -3.0 %
-/// (7,314.9 ms -> 7,098.5 ms); both with non-overlapping 99.9 % CIs.
-/// </para>
-/// <para>
-/// The benchmark stays in the repo as a permanent regression guard for this code path —
-/// any future change that re-introduces recursion (or otherwise inverts the ratio) shows
-/// up here against an in-tree reference baseline.
-/// </para>
+/// Compares the recursive and iterative <see cref="BitboardNQueenSolver"/> counters
+/// directly at N=16 and N=18. This is a bitboard comparison, not the current
+/// <c>BitmaskSolver</c> All count-only path at these sizes, which uses symmetry classes.
+/// The recursive counter is the BenchmarkDotNet baseline; both use 3 warmups and
+/// 15 iterations. The iterative method remains available to other solver paths.
 /// </summary>
 [SimpleJob(warmupCount: 3, iterationCount: 15)]
 public class AllCountOnlyRecursiveVsIterativeBenchmark
@@ -110,7 +87,7 @@ public class AllCountOnlyRecursiveVsIterativeBenchmark
 /// </summary>
 public class AllModeVariantsBenchmark
 {
-    // Two representative sizes; N=12 is medium, N=15 is where half-board restriction kicks in.
+    // Representative medium board sizes; both use symmetry-class count-only routing.
     [Params(12, 15)]
     public int BoardSize { get; set; }
 

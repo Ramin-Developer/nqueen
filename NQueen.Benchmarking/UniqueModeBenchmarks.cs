@@ -1,12 +1,8 @@
 namespace NQueen.Benchmarking;
 
 /// <summary>
-/// Benchmarks for Unique mode count-only paths across a range of board sizes.
-/// Covers packed-set counting (N=16), fast half-board (N=15-17),
-/// the high-N region (N=16-20), and the extended half-board region (N=18-22).
+/// Unique count-only at N=16, using the symmetry-class counter. The packed-set name is historical.
 /// </summary>
-
-/// <summary>Packed-set unique counter at N=16 (baseline single-size check).</summary>
 public class UniqueCountPackedBenchmark
 {
     [Params(16)]
@@ -29,7 +25,7 @@ public class UniqueCountPackedBenchmark
     }
 }
 
-/// <summary>Fast half-board unique count-only path for N=15-17.</summary>
+/// <summary>Unique count-only at N=15-17, using the symmetry-class counter.</summary>
 [Orderer(SummaryOrderPolicy.FastestToSlowest)]
 [RankColumn]
 public class UniqueFastHalfBoardBenchmark
@@ -102,7 +98,10 @@ public class UniqueHighNBenchmark
     }
 }
 
-/// <summary>Extended half-board region (N=18-22), memory-focused.</summary>
+/// <summary>
+/// Memory-focused Unique count-only benchmark: N=18-20 uses the symmetry-class counter;
+/// N=21-22 uses the known-count lookup.
+/// </summary>
 [MemoryDiagnoser]
 [Orderer(SummaryOrderPolicy.FastestToSlowest)]
 [RankColumn]
