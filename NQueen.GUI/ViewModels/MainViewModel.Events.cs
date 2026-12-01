@@ -15,8 +15,7 @@ public sealed partial class MainViewModel
     // Enforce domain min and propagate to solver + timer
     partial void OnDelayInMillisecondsChanged(int value)
     {
-        // Allow 0 to mean "no delay"; otherwise clamp to domain min (5ms)
-        int clamped = value <= 0 ? 0 : Math.Max(SimulationSettings.MinDelayInMilliseconds, value);
+        int clamped = ClampVisualizationDelay(value);
         if (clamped != value)
         {
             _delayInMilliseconds = clamped;
@@ -29,6 +28,9 @@ public sealed partial class MainViewModel
         if (_visualizeTimer != null)
             _visualizeTimer.Interval = ComputePollInterval(clamped);
     }
+
+    private static int ClampVisualizationDelay(int delayMs) =>
+        delayMs <= 0 ? 0 : Math.Max(SimulationSettings.MinDelayInMilliseconds, delayMs);
 
     // The engine is the single pacing clock: it emits one frame then Thread.Sleep(delay) between
     // every placement/backtrack. The UI timer must therefore only poll *faster* than the engine
@@ -50,14 +52,8 @@ public sealed partial class MainViewModel
     {
         if (_visualizeTimer != null) return;
 
-        int clamped = DelayInMilliseconds <= 0
-            ? 0
-            : Math.Max(SimulationSettings.MinDelayInMilliseconds, DelayInMilliseconds);
-
-        _visualizeTimer = new DispatcherTimer
-        {
-            Interval = ComputePollInterval(clamped)
-        };
+        _visualizeTimer = new DispatcherTimer();
+        SyncTimerInterval();
         _visualizeTimer.Tick += VisualizationTimer_Tick;
     }
 
@@ -86,23 +82,10 @@ public sealed partial class MainViewModel
             _displayedDepth = 0;
         }
 
-        if (DelayInMilliseconds > 0)
+        if (_displayedPrefixRows == null ||
+            _displayedDepth != _pendingDepth ||
+            !RowsEqual(_displayedPrefixRows, _pendingPrefixRows, _pendingDepth))
         {
-            // Animated path: each drained frame is already a single engine step (one placement or
-            // backtrack), so render the staged prefix as-is. Consuming one frame per tick keeps the
-            // display in lock-step with the engine instead of running a second, drifting clock.
-            if (_displayedPrefixRows == null ||
-                _displayedDepth != _pendingDepth ||
-                !RowsEqual(_displayedPrefixRows, _pendingPrefixRows, _pendingDepth))
-            {
-                RenderPrefix(_pendingPrefixRows, _pendingDepth);
-            }
-        }
-        else if (_displayedPrefixRows == null ||
-                 _displayedDepth != _pendingDepth ||
-                 !RowsEqual(_displayedPrefixRows, _pendingPrefixRows, _pendingDepth))
-        {
-            // No-delay path: render the full latest prefix immediately (timer throttles to ~1ms).
             RenderPrefix(_pendingPrefixRows, _pendingDepth);
         }
 
@@ -232,10 +215,7 @@ public sealed partial class MainViewModel
     private void SyncTimerInterval()
     {
         if (_visualizeTimer == null) return;
-        int clamped = DelayInMilliseconds <= 0
-            ? 0
-            : Math.Max(SimulationSettings.MinDelayInMilliseconds, DelayInMilliseconds);
-        _visualizeTimer.Interval = ComputePollInterval(clamped);
+        _visualizeTimer.Interval = ComputePollInterval(ClampVisualizationDelay(DelayInMilliseconds));
     }
 
     // --- Solution sink callback (replaces the former SolutionFound event handler) ---
