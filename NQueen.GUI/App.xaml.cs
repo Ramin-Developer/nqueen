@@ -4,21 +4,13 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
-        try
-        {
-            AppDomain.CurrentDomain.FirstChanceException += (_, args) =>
-                Debug.WriteLine("[FirstChance] " + args.Exception);
+        AppDomain.CurrentDomain.FirstChanceException += (_, args) =>
+            Debug.WriteLine("[FirstChance] " + args.Exception);
 
-            base.OnStartup(e);
+        base.OnStartup(e);
 
-            // Centralized GUI service provider (solver + UI services)
-            _serviceProvider = GuiServiceCollectionExtensions.BuildGuiServiceProvider();
-            _serviceProvider.GetRequiredService<MainWindow>().Show();
-        }
-        catch (Exception ex)
-        {
-            throw new InvalidOperationException("Exception during dependency registration.", ex);
-        }
+        _serviceProvider = GuiServiceCollectionExtensions.BuildGuiServiceProvider();
+        _serviceProvider.GetRequiredService<MainWindow>().Show();
     }
 
     protected override void OnExit(ExitEventArgs e)
