@@ -49,6 +49,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | 0 errors / 0 reported warnings (full solution build); style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Centralized C# language version**: one shared setting in `Directory.Build.props`; project target frameworks remain explicit.
 - **Visualization timer cleanup**: consolidated delay clamping and rendering conditions; preserved delayed and no-delay channel behavior.
 - **Benchmark path documentation**: corrected current solver routing descriptions without renaming benchmarks or their result labels.
 - **Benchmark documentation**: linked the post-upgrade comparison from the benchmark guide and labeled pre-upgrade profile results as historical.
@@ -681,7 +682,6 @@ effort × expected impact.
 
 ### Small wins, low risk
 
-- **Centralize shared project settings**: assess consolidating C# language settings while preserving Windows-specific targets.
 - **Improve GUI startup diagnostics**: distinguish dependency registration failures from window creation or display failures.
 - ~~**`.editorconfig` consolidation — delete dead `.editconfig` and merge its rules.**~~
   _Shipped on `chore/editorconfig-consolidation`. See `CHANGELOG.md [Unreleased] → Chore`._
