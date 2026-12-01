@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Chessboard cleanup** (`refactor/chessboard-unused-code`): removed the unused chessboard dispatcher dependency and an unreachable visualization render branch; added a regression test for replacing and clearing queen positions.
+
 - **Centralized C# language version** (`chore/centralize-language-version`): moved C# 15 configuration to the root `Directory.Build.props`; project target frameworks remain unchanged.
 
 - **Visualization timer cleanup** (`refactor/visualization-timer`): consolidated delay clamping and duplicate render conditions without changing channel-draining behavior; added delay-boundary regression tests.

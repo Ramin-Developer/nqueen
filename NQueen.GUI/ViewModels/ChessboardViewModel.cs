@@ -1,6 +1,6 @@
 namespace NQueen.GUI.ViewModels;
 
-public partial class ChessboardViewModel(IDispatcher uiDispatcher) : ObservableObject
+public partial class ChessboardViewModel : ObservableObject
 {
     [ObservableProperty]
     private ObservableCollection<SquareViewModel> _squares = [];
@@ -114,8 +114,4 @@ public partial class ChessboardViewModel(IDispatcher uiDispatcher) : ObservableO
     private int _lastBoardSize = -1;
     private double _lastWidth = -1;
     private double _lastHeight = -1;
-
-    // Stored for future dispatcher use; suppress unused-field warning
-    private readonly IDispatcher _uiDispatcher = uiDispatcher
-        ?? throw new ArgumentNullException(nameof(uiDispatcher));
 }
