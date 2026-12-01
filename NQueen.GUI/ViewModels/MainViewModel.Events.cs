@@ -103,13 +103,6 @@ public sealed partial class MainViewModel
     private void RenderPrefix(int[] rows, int depth)
     {
         if (ChessboardVm == null) return;
-        if (depth <= 0)
-        {
-            ChessboardVm.ClearImages();
-            _displayedPrefixRows = null;
-            _displayedDepth = 0;
-            return;
-        }
 
         var positions = new List<Position>(depth);
         for (int c = 0; c < depth; c++)

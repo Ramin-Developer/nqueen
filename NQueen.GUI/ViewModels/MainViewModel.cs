@@ -24,7 +24,7 @@ public sealed partial class MainViewModel :
 
         InputViewModel = new InputViewModel(SolutionMode.Unique);
         CancellationTokenSource = new CancellationTokenSource();
-        ChessboardVm = new ChessboardViewModel(_uiDispatcher);
+        ChessboardVm = new ChessboardViewModel();
 
         SimulateCommand = new AsyncRelayCommand(SimulateAsync, CanSimulate);
         SaveCommand = new RelayCommand(Save, CanSave);

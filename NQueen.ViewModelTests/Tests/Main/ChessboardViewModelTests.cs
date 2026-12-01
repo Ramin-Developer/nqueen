@@ -5,8 +5,7 @@ public class ChessboardViewModelTests
 {
     private static ChessboardViewModel CreateChessboard(double windowSize = 800)
     {
-        var dispatcher = new Mock<IDispatcher>();
-        return new ChessboardViewModel(dispatcher.Object)
+        return new ChessboardViewModel
         {
             WindowWidth = windowSize,
             WindowHeight = windowSize,
@@ -49,5 +48,24 @@ public class ChessboardViewModelTests
             chessboard.BoardDimension.ShouldBe(size);
             chessboard.Squares.Count.ShouldBe(size * size);
         }
+    }
+
+    [Fact]
+    public void PlaceQueens_ShouldReplaceAndClearPreviousPositions()
+    {
+        var chessboard = CreateChessboard();
+        chessboard.CreateSquares(4);
+        var oldSquare = chessboard.Squares.Single(s => s.Position.ColumnIndex == 0 && s.Position.RowIndex == 1);
+        var newSquare = chessboard.Squares.Single(s => s.Position.ColumnIndex == 2 && s.Position.RowIndex == 3);
+
+        chessboard.PlaceQueens([new Position(0, 1)]);
+        oldSquare.ImagePath.ShouldBe(chessboard.QueenImagePath);
+
+        chessboard.PlaceQueens([new Position(2, 3)]);
+        string.IsNullOrEmpty(oldSquare.ImagePath).ShouldBeTrue();
+        newSquare.ImagePath.ShouldBe(chessboard.QueenImagePath);
+
+        chessboard.PlaceQueens([]);
+        chessboard.Squares.ShouldAllBe(s => string.IsNullOrEmpty(s.ImagePath));
     }
 }
