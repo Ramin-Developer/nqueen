@@ -17,6 +17,8 @@ BenchmarkDotNet harness for solver performance investigations. Run benchmarks fr
 
 Some benchmark class names and result labels retain historical half-board or packed-set terminology. The current Unique and All CountOnly solver paths use symmetry classes for N=8–20; N=21 and above uses known-count lookup when available. The direct bitboard comparison measures a separate utility path, not the All solver path at N=16/18.
 
+The single-size `AllCountOnlyN18Benchmark`, `UniqueCountPackedBenchmark`, and `NQueenBench` use fixed defaults of N=18, 16, and 20 respectively. Their reports no longer include a `BoardSize` parameter column; multi-size benchmarks retain theirs.
+
 ## Commands
 
 ```powershell

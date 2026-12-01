@@ -5,8 +5,7 @@ namespace NQueen.Benchmarking;
 [RankColumn]
 public class AllCountOnlyN18Benchmark
 {
-    [Params(18)]
-    public int BoardSize { get; set; }
+    public int BoardSize { get; set; } = 18;
 
     private readonly ISolutionFormatter _formatter = new NoopFormatter();
 

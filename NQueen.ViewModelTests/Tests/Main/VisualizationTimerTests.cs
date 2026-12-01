@@ -58,8 +58,7 @@ public class VisualizationTimerTests
     [InlineData(4, 5)]
     [InlineData(5, 5)]
     [InlineData(8, 8)]
-    public void WhenDelayChangesThenViewModelAndSolverReceiveClampedValue(int requested, int expected)
-    {
+    public void WhenDelayChangesThenViewModelAndSolverReceiveClampedValue(int requested, int expected) =>
         WpfTestHost.Run(() =>
         {
             var formatter = new Mock<ISolutionFormatter>().Object;
@@ -74,7 +73,6 @@ public class VisualizationTimerTests
             vm.DelayInMilliseconds.ShouldBe(expected);
             solver.DelayInMillisec.ShouldBe(expected);
         });
-    }
 
     private static (MainViewModel Vm, TaskCompletionSource<bool> Completed) StartOnDispatcher(
         int boardSize, SolutionMode mode, int delayMs)

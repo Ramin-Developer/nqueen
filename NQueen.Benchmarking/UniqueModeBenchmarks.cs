@@ -5,8 +5,7 @@ namespace NQueen.Benchmarking;
 /// </summary>
 public class UniqueCountPackedBenchmark
 {
-    [Params(16)]
-    public int BoardSize { get; set; }
+    public int BoardSize { get; set; } = 16;
 
     private readonly ISolutionFormatter _formatter = new NoopFormatter();
 

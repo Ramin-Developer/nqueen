@@ -3,20 +3,20 @@ namespace NQueen.GUI.ViewModels;
 public partial class ChessboardViewModel : ObservableObject
 {
     [ObservableProperty]
-    private ObservableCollection<SquareViewModel> _squares = [];
+    public partial ObservableCollection<SquareViewModel> Squares { get; set; } = [];
 
     [ObservableProperty]
-    private double _windowWidth;
+    public partial double WindowWidth { get; set; }
 
     [ObservableProperty]
-    private double _windowHeight;
+    public partial double WindowHeight { get; set; }
 
     // The grid dimension (columns == rows) that matches the currently populated Squares collection.
     // Bound by the UniformGrid in ChessboardView so the layout dimension and the squares are always
     // updated together from CreateSquares, preventing transient distortion when board size, solution
     // mode, or display mode change in different orders.
     [ObservableProperty]
-    private int _boardDimension;
+    public partial int BoardDimension { get; set; }
 
     public string QueenImagePath { get; } = BoardSettings.QueenImageResource;
 
