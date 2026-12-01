@@ -1,6 +1,7 @@
 # Baseline Simulation Results
 
-Reference timings for comparing later optimizations and .NET upgrades.
+Reference timings for comparing later optimizations and .NET upgrades. The latest recorded .NET 11 measurements are in the runtime comparison below; the following manual baseline predates the upgrade.
+
 Source: `Elapsed Times - Max N = 27.xlsm` (user's desktop run, saved 2026-11-08).
 
 | Item | Value |

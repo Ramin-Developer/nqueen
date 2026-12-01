@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Benchmark documentation** (`docs/benchmark-current-baseline`): linked the existing .NET 11 / C# 15 runtime comparison from the benchmark guide and marked older .NET 10 profile timings as historical. No benchmarks were rerun.
+
 - **GUI coverage follow-up** (`test/gui-coverage-followup`): added tests for square properties and change notifications, window closing, and a missing chessboard view. Release non-slow coverage run passed 791 tests; the merged report measured GUI 91.9% line / 75.7% branch, with `SquareViewModel` and `MainWindow` at 100% line coverage.
 
 - **.NET 10 / .NET 11 GA benchmarks** (`docs/runtime-comparison`): recorded N=16–18 Unique/All CountOnly results and a multi-launch N=17 All repeat in `docs/BASELINE-RESULTS.md`. The repeat showed about a 1.3% difference in favor of .NET 11 on the measured machine; results are workload-dependent.
