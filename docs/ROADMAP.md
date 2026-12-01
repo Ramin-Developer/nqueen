@@ -44,11 +44,12 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Latest release | **1.0.0** — 2026-05-29 (merged from `refactor/consolidate`) |
 | Active branch | `main` — solver-mode parity track complete (through PR #58); no track in flight. |
 | Target framework | .NET 11 / C# 15 (`net11.0` / `net11.0-windows` for GUI) |
-| Test count | **800 / 800 passing** (Unit 607 + ViewModel 193, non-Slow; `fix/cancelled-window-close-lifecycle`). |
+| Test count | **801 / 801 passing** (Unit 607 + ViewModel 194, non-Slow; `fix/cancel-simulation-on-dispose`). |
 | Code coverage | Last measured before the visualization refactor: **93.9 % line / 82.9 % branch** (merged Cobertura report including TestShared, 791 non-Slow tests, Release). GUI: **91.9 % line / 75.7 % branch**; `SquareViewModel` and `MainWindow` 100 % line, `App` 53.8 % line (host wiring). Refresh with `dotnet test -c Release --filter "Category!=Slow" --coverage --coverage-output-format cobertura` + `reportgenerator`. Visualization coverage can vary between runs. |
 | Build status | 0 errors / 0 reported warnings (full solution build); style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Cancel simulation on disposal**: signal cancellation and release a paused solver; defer run-owned cleanup until the task exits and ignore late callbacks.
 - **Canceled window close lifecycle**: retain the MainViewModel if a `Closing` handler cancels closure; regression-tested canceled then successful close.
 - **Chessboard lookup investigation**: direct scanning saved allocations but no user-visible gain was established; production lookup unchanged. See `NQueen.Benchmarking/README.md` for measurements and limitations.
 - **GUI startup diagnostics**: preserve original startup exceptions instead of mislabeling all failures as dependency registration.

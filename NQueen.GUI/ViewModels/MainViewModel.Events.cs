@@ -218,7 +218,7 @@ public sealed partial class MainViewModel
     // through _uiDispatcher exactly as the event handler did.
     private void OnSolutionFoundReported(SolutionFoundInfo info)
     {
-        if (CancellationTokenSource?.IsCancellationRequested == true || !IsSimulating) return;
+        if (_disposed || CancellationTokenSource?.IsCancellationRequested == true || !IsSimulating) return;
         if (info.Solution.Length == 0) return;
 
         int id = _batchedSolutions.Count + 1;
@@ -244,11 +244,14 @@ public sealed partial class MainViewModel
     // run's callbacks can no longer reach this instance.
     private void OnProgressReported(ProgressInfo info)
     {
-        if (CancellationTokenSource?.IsCancellationRequested == true)
+        if (_disposed || CancellationTokenSource?.IsCancellationRequested == true)
             return;
 
         _uiDispatcher.Invoke(() =>
         {
+            if (_disposed)
+                return;
+
             if (SolutionMode == SolutionMode.Single && DisplayMode == DisplayMode.Visualize)
             {
                 ProgressVisibility = Visibility.Visible;
