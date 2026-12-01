@@ -66,6 +66,20 @@ Manual GUI/console timings are useful context but should not replace BenchmarkDo
 
 Historical manual observations, including N=20, are recorded in [baseline results](../docs/BASELINE-RESULTS.md); they are not .NET 11 measurements.
 
+### Chessboard lookup exploration
+
+A temporary Release/.NET 11 Stopwatch harness compared `ChessboardViewModel.PlaceQueens` with a direct first-match scan on an i7-14700K. It used synthetic positions, three process launches, nine alternating-order rounds per size, and a longer N=4 warm-up to reduce tiering effects. The direct scan retained the per-position search and compared image paths against the original before timing. No WPF bindings or rendering were included.
+
+| Board size | Original, us/call | Direct scan, us/call | Original / scan, bytes/call |
+|---|---:|---:|---:|
+| 4 | 0.119–0.134 | 0.092–0.104 | 864 / 544 |
+| 8 | 0.476–0.483 | 0.381–0.397 | 1,792 / 1,088 |
+| 10 | 0.918–0.954 | 0.792–0.822 | 2,224 / 1,360 |
+| 20 | 5.860–6.982 | 6.719–6.994 | 4,320 / 2,720 |
+| 37 | 42.293–42.999 | 41.543–42.736 | 7,992 / 5,032 |
+
+These are ranges of process medians, not BenchmarkDotNet confidence intervals. The direct scan saved allocations and fractions of a microsecond at N=4–10; N=20 timings were inconsistent and N=37 was similar. A per-call dictionary prototype also allocated substantially more and slowed N=4. Neither establishes a user-visible improvement, so no production change was made. `Squares` is publicly mutable and can contain duplicates; any future index must preserve first-match and mutation behavior.
+
 Manual command-line validation path:
 
 ```powershell
