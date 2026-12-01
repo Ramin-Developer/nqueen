@@ -12,6 +12,7 @@ BenchmarkDotNet harness for solver performance investigations. Run benchmarks fr
 | `unique` | `UniqueFastHalfBoardEvenOddBenchmark` | Unique CountOnly half-board baseline at N=16/17/18 |
 | `all` | `AllCountOnlyParallelScalingBenchmark`, `AllCountOnlyRecursiveVsIterativeBenchmark` | All CountOnly parallel and iterative-vs-recursive baselines |
 | `frontend` | `FrontEndInvocationPathBenchmark` | GUI-style vs console-style invocation comparison |
+| `parity` | `ModeParityBenchmark` | Solver mode and storage-mode comparison |
 | `console` | `ConsolePruningImpactAllBenchmark`, `ConsolePruningImpactUniqueBenchmark` | Historical console pruning comparison |
 
 ## Commands
@@ -37,9 +38,13 @@ dotnet run -c Release --project NQueen.Benchmarking -- --filter *UniqueFastHalfB
 
 Set `BENCHMARK_MODE=1` to force BenchmarkDotNet assembly-switcher behavior even without `--` arguments.
 
-## Fresh local baseline
+## .NET 11 upgrade measurements
 
-Measured on 2026-10-01 with BenchmarkDotNet 0.15.8, Windows 11 10.0.26300.9550, Intel Core i7-14700K, .NET SDK 10.0.401, and .NET 10.0.12 runtime.
+The post-upgrade [.NET 10 / C# 14 vs .NET 11 / C# 15 comparison](../docs/BASELINE-RESULTS.md#net-10-vs-net-11-countonly-comparison-2026-11-22) measured Unique and All CountOnly at N=16–18 on 2026-11-22. Results showed small, workload-dependent differences; a repeated N=17 All comparison averaged about 1.3% faster on .NET 11. The comparison used a temporary harness, not the named profiles above; see the report for the configuration, validation and limitations. It does not isolate a C# language-version effect.
+
+## Historical local profile baseline (.NET 10)
+
+Measured on 2026-10-01 with BenchmarkDotNet 0.15.8, Windows 11 10.0.26300.9550, Intel Core i7-14700K, .NET SDK 10.0.401, and .NET 10.0.12 runtime. These predate subsequent solver changes and are not a current .NET 11 profile baseline; rerun the named profiles before using them for comparisons.
 
 | Profile | Benchmark | BoardSize | Mean | Error | StdDev |
 |---|---|---:|---:|---:|---:|
@@ -57,7 +62,7 @@ Measured on 2026-10-01 with BenchmarkDotNet 0.15.8, Windows 11 10.0.26300.9550, 
 
 Manual GUI/console timings are useful context but should not replace BenchmarkDotNet baselines. Keep N=20 Unique CountOnly available as a real simulation path; verify the displayed count against `ExpectedSolutionCounts.GetUnique(20)` (`4,878,666,808`) before using a manual timing as evidence.
 
-Recent user-reported manual observation to recheck on the same machine: N=20 Unique CountOnly, elapsed `641.5 s`, memory `190 MB`.
+Historical manual observations, including N=20, are recorded in [baseline results](../docs/BASELINE-RESULTS.md); they are not .NET 11 measurements.
 
 Manual command-line validation path:
 

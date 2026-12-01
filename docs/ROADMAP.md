@@ -49,6 +49,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | 0 errors / 0 reported warnings (full solution build); style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Benchmark documentation**: linked the post-upgrade comparison from the benchmark guide and labeled pre-upgrade profile results as historical.
 - **GUI coverage follow-up**: square property notifications and window lifecycle/error-path tests; refreshed coverage after the .NET 11 upgrade.
 - **.NET 10 / .NET 11 GA comparison**: N=16–18 Unique/All and a repeated N=17 All run are recorded in `docs/BASELINE-RESULTS.md`.
 - **.NET 11 / C# 15 upgrade** (`upgrade/dotnet11-csharp15`), including CI and Microsoft.Extensions packages.
