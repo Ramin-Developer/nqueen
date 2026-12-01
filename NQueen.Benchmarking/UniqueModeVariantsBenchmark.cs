@@ -1,11 +1,12 @@
 namespace NQueen.Benchmarking;
 
 /// <summary>
-/// Compares Unique mode count-only vs materialise across the fast half-board region (N=16-20).
+/// Compares Unique count-only and capped materialization at N=16-20; both count using
+/// the symmetry-class counter.
 /// </summary>
 public class UniqueModeVariantsBenchmark
 {
-    // Extended range to cover the full CountUniqueSymmetryClass region (N=16..20).
+    // Includes both even and odd board sizes below the lookup threshold.
     [Params(16, 17, 18, 19, 20)]
     public int BoardSize { get; set; }
 

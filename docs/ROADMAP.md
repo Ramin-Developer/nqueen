@@ -49,6 +49,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | 0 errors / 0 reported warnings (full solution build); style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Benchmark path documentation**: corrected current solver routing descriptions without renaming benchmarks or their result labels.
 - **Benchmark documentation**: linked the post-upgrade comparison from the benchmark guide and labeled pre-upgrade profile results as historical.
 - **GUI coverage follow-up**: square property notifications and window lifecycle/error-path tests; refreshed coverage after the .NET 11 upgrade.
 - **.NET 10 / .NET 11 GA comparison**: N=16–18 Unique/All and a repeated N=17 All run are recorded in `docs/BASELINE-RESULTS.md`.
@@ -679,6 +680,9 @@ effort × expected impact.
 
 ### Small wins, low risk
 
+- **Simplify visualization logic**: remove duplicated rendering conditions and delay clamping while preserving animation behavior and tests.
+- **Centralize shared project settings**: assess consolidating C# language settings while preserving Windows-specific targets.
+- **Improve GUI startup diagnostics**: distinguish dependency registration failures from window creation or display failures.
 - ~~**`.editorconfig` consolidation — delete dead `.editconfig` and merge its rules.**~~
   _Shipped on `chore/editorconfig-consolidation`. See `CHANGELOG.md [Unreleased] → Chore`._
 

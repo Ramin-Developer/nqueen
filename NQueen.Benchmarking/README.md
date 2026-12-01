@@ -9,11 +9,13 @@ BenchmarkDotNet harness for solver performance investigations. Run benchmarks fr
 | Profile | Benchmarks | Purpose |
 |---|---|---|
 | `canonical` | `UniqueFastHalfBoardEvenOddBenchmark`, `AllCountOnlyParallelScalingBenchmark`, `AllCountOnlyRecursiveVsIterativeBenchmark`, `FrontEndInvocationPathBenchmark` | Default evidence set before solver-performance work |
-| `unique` | `UniqueFastHalfBoardEvenOddBenchmark` | Unique CountOnly half-board baseline at N=16/17/18 |
-| `all` | `AllCountOnlyParallelScalingBenchmark`, `AllCountOnlyRecursiveVsIterativeBenchmark` | All CountOnly parallel and iterative-vs-recursive baselines |
+| `unique` | `UniqueFastHalfBoardEvenOddBenchmark` | Unique CountOnly symmetry-class baseline at N=16/17/18 |
+| `all` | `AllCountOnlyParallelScalingBenchmark`, `AllCountOnlyRecursiveVsIterativeBenchmark` | All CountOnly symmetry-class baseline and direct bitboard iterative-vs-recursive comparison |
 | `frontend` | `FrontEndInvocationPathBenchmark` | GUI-style vs console-style invocation comparison |
 | `parity` | `ModeParityBenchmark` | Solver mode and storage-mode comparison |
 | `console` | `ConsolePruningImpactAllBenchmark`, `ConsolePruningImpactUniqueBenchmark` | Historical console pruning comparison |
+
+Some benchmark class names and result labels retain historical half-board or packed-set terminology. The current Unique and All CountOnly solver paths use symmetry classes for N=8–20; N=21 and above uses known-count lookup when available. The direct bitboard comparison measures a separate utility path, not the All solver path at N=16/18.
 
 ## Commands
 

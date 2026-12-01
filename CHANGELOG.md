@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Benchmark path documentation** (`docs/benchmark-path-accuracy`): corrected descriptions of symmetry-class, bitboard, and lookup routes while retaining historical benchmark names and result labels.
+
 - **Benchmark documentation** (`docs/benchmark-current-baseline`): linked the existing .NET 11 / C# 15 runtime comparison from the benchmark guide and marked older .NET 10 profile timings as historical. No benchmarks were rerun.
 
 - **GUI coverage follow-up** (`test/gui-coverage-followup`): added tests for square properties and change notifications, window closing, and a missing chessboard view. Release non-slow coverage run passed 791 tests; the merged report measured GUI 91.9% line / 75.7% branch, with `SquareViewModel` and `MainWindow` at 100% line coverage.
