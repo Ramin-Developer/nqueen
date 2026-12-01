@@ -24,6 +24,30 @@ public class MainViewModelNegativeTests
     }
 
     [Fact]
+    public async Task Dispose_ShouldCancelAnActiveSimulation()
+    {
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var mockSolver = new Mock<ISolver>();
+        mockSolver
+            .Setup(s => s.GetSimResultsAsync(It.IsAny<SimulationContext>()))
+            .Returns<SimulationContext>(async context =>
+            {
+                started.TrySetResult(context.Cancellation);
+                await Task.Delay(Timeout.InfiniteTimeSpan, context.Cancellation);
+                return new SimulationResults([], 0);
+            });
+
+        var viewModel = TestHelpers.CreateMainViewModelWithMock(mockSolver.Object);
+        var runTask = viewModel.SimulateCommand.ExecuteAsync(null);
+        var cancellationToken = await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        viewModel.Dispose();
+
+        cancellationToken.IsCancellationRequested.ShouldBeTrue();
+        await runTask.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public void MainViewModel_ShouldThrowException_WhenSolverIsNull()
     {
         // Arrange

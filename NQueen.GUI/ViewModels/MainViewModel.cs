@@ -117,9 +117,25 @@ public sealed partial class MainViewModel :
 
         if (disposing)
         {
-            CancellationTokenSource?.Dispose();
-            _pauseGate?.Dispose();
-            _pauseGate = null;
+            _disposed = true;
+            var simulationIsRunning = IsSimulating;
+
+            if (simulationIsRunning)
+            {
+                IsPaused = false;
+                _pauseGate?.Set();
+                CancellationTokenSource?.Cancel();
+                IsSimulating = false;
+                IsSingleRunning = false;
+                StopVisualizationTimer();
+            }
+            else
+            {
+                CancellationTokenSource?.Dispose();
+                _pauseGate?.Dispose();
+                _pauseGate = null;
+            }
+
             ObservableSolutions.Clear();
             ChessboardVm?.Squares.Clear();
 
@@ -128,8 +144,10 @@ public sealed partial class MainViewModel :
             ChessboardVm = null!;
             InputViewModel = null!;
         }
-
-        _disposed = true;
+        else
+        {
+            _disposed = true;
+        }
     }
 
     private void Initialize(
@@ -169,7 +187,7 @@ public sealed partial class MainViewModel :
 
     private InputViewModel InputViewModel { get; set; }
 
-    private bool _disposed;
+    private volatile bool _disposed;
 
     private CancellationTokenSource CancellationTokenSource { get; set; }
 

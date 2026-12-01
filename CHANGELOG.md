@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Cancel simulation on disposal** (`fix/cancel-simulation-on-dispose`): signal cancellation and release a paused solver when the MainViewModel is disposed; defer run-owned cleanup until the simulation unwinds and ignore late progress/solution callbacks.
+
 - **Canceled window close lifecycle** (`fix/cancelled-window-close-lifecycle`): keep the MainViewModel alive when a `Closing` handler cancels window closure; added a regression test for canceled then successful close.
 
 - **Chessboard lookup investigation** (`perf/chessboard-lookup-evaluation`): documented exploratory direct-scan and dictionary measurements; no production change or user-visible gain established.

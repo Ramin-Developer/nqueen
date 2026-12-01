@@ -37,12 +37,10 @@ public sealed partial class MainViewModel
             ParallelRootSplitDepth = bitmask.ParallelRootSplitDepth;
         }
 
-        // Capture the token up front: Cancel() disposes and replaces the CTS, so reading
-        // CancellationTokenSource.Token after the await could observe a fresh, uncancelled source.
-        // The captured token is the single cancellation source of truth for the run — the solver
-        // reads it via SimulationContext.Cancellation, and every post-await guard below reads the
-        // same local so a mid-await Cancel() (which replaces the CTS) is still observed.
-        var cancellationToken = CancellationTokenSource.Token;
+        // Capture both the source and token for this run: Cancel() disposes and replaces the source,
+        // while disposal of the view model must defer disposing this source until the run unwinds.
+        var runCancellationSource = CancellationTokenSource;
+        var cancellationToken = runCancellationSource.Token;
 
         // High-frequency QueenPlaced stream (Stage 4): a conflating, keep-latest channel drained by
         // the visualization DispatcherTimer. Only wired in Visualize mode; Hide/CountOnly runs leave
@@ -133,7 +131,11 @@ public sealed partial class MainViewModel
             _pauseGate?.Dispose();
             _pauseGate = null;
 
-            if (cancellationToken.IsCancellationRequested)
+            if (_disposed)
+            {
+                runCancellationSource.Dispose();
+            }
+            else if (cancellationToken.IsCancellationRequested)
             {
                 IsSimulating = false;
                 IsSingleRunning = false;
