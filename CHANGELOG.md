@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GUI startup diagnostics** (`fix/gui-startup-diagnostics`): preserve original startup exceptions and their stack traces instead of labeling every failure as dependency registration; added a startup failure regression test.
+
 - **Chessboard cleanup** (`refactor/chessboard-unused-code`): removed the unused chessboard dispatcher dependency and an unreachable visualization render branch; added a regression test for replacing and clearing queen positions.
 
 - **Centralized C# language version** (`chore/centralize-language-version`): moved C# 15 configuration to the root `Directory.Build.props`; project target frameworks remain unchanged.

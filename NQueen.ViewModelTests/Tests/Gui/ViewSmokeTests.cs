@@ -10,6 +10,30 @@ public class ViewSmokeTests
     private static bool Hosted<T>(FrameworkElement owner, string name) =>
         owner.FindName(name) is ContentControl { Content: T };
 
+    [Fact]
+    public void WhenStartupHandlerFailsThenOriginalExceptionIsPreserved()
+    {
+        WpfTestHost.Run(() =>
+        {
+            var app = Application.Current;
+            var failure = new InvalidOperationException("Startup handler failed.");
+            StartupEventHandler handler = (_, _) => throw failure;
+            app.Startup += handler;
+            try
+            {
+                var startup = typeof(NQueen.GUI.App).GetMethod("OnStartup", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                var args = (StartupEventArgs)Activator.CreateInstance(typeof(StartupEventArgs), nonPublic: true)!;
+
+                var error = Should.Throw<TargetInvocationException>(() => startup.Invoke(app, [args]));
+                error.InnerException.ShouldBeSameAs(failure);
+            }
+            finally
+            {
+                app.Startup -= handler;
+            }
+        });
+    }
+
     [Theory]
     [InlineData(typeof(ChessboardView))]
     [InlineData(typeof(InputPanel))]
