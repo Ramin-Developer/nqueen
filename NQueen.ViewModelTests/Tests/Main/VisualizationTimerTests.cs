@@ -51,6 +51,31 @@ public class VisualizationTimerTests
         applied.ShouldBe(SimulationSettings.MinDelayInMilliseconds);
     }
 
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(0, 0)]
+    [InlineData(1, 5)]
+    [InlineData(4, 5)]
+    [InlineData(5, 5)]
+    [InlineData(8, 8)]
+    public void WhenDelayChangesThenViewModelAndSolverReceiveClampedValue(int requested, int expected)
+    {
+        WpfTestHost.Run(() =>
+        {
+            var formatter = new Mock<ISolutionFormatter>().Object;
+            using var solver = new BitmaskSolver(6, SolutionMode.Single, DisplayMode.Visualize, formatter);
+            using var vm = TestHelpers.CreateMainViewModelWithMock(
+                solver, new SimulationContext(6, SolutionMode.Single, DisplayMode.Visualize),
+                solutionFormatter: formatter);
+            vm.DelayInMilliseconds = 10;
+
+            vm.DelayInMilliseconds = requested;
+
+            vm.DelayInMilliseconds.ShouldBe(expected);
+            solver.DelayInMillisec.ShouldBe(expected);
+        });
+    }
+
     private static (MainViewModel Vm, TaskCompletionSource<bool> Completed) StartOnDispatcher(
         int boardSize, SolutionMode mode, int delayMs)
     {

@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Visualization timer cleanup** (`refactor/visualization-timer`): consolidated delay clamping and duplicate render conditions without changing channel-draining behavior; added delay-boundary regression tests.
+
 - **Benchmark path documentation** (`docs/benchmark-path-accuracy`): corrected descriptions of symmetry-class, bitboard, and lookup routes while retaining historical benchmark names and result labels.
 
 - **Benchmark documentation** (`docs/benchmark-current-baseline`): linked the existing .NET 11 / C# 15 runtime comparison from the benchmark guide and marked older .NET 10 profile timings as historical. No benchmarks were rerun.

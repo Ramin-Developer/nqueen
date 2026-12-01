@@ -69,6 +69,7 @@
 
 ### Standing Rules (all sessions)
 - Persist every user decision/answer here; never re-ask the same type of question.
+- Run relevant tests after each completed task to verify correctness.
 - Minimize resources: reuse one terminal; never spawn multiple Developer PowerShell/terminal windows.
 - Minimize token usage to the absolute minimum.
 - Create a branch per relevant task; finish with a fully filled PR link.

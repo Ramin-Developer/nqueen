@@ -44,11 +44,12 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Latest release | **1.0.0** — 2026-05-29 (merged from `refactor/consolidate`) |
 | Active branch | `main` — solver-mode parity track complete (through PR #58); no track in flight. |
 | Target framework | .NET 11 / C# 15 (`net11.0` / `net11.0-windows` for GUI) |
-| Test count | **791 / 791 passing** (Unit 607 + ViewModel 184, non-Slow; `test/gui-coverage-followup`). |
-| Code coverage | **93.9 % line / 82.9 % branch** (merged Cobertura report including TestShared, 791 non-Slow tests, Release). GUI: **91.9 % line / 75.7 % branch**; `SquareViewModel` and `MainWindow` 100 % line, `App` 53.8 % line (host wiring). Refresh with `dotnet test -c Release --filter "Category!=Slow" --coverage --coverage-output-format cobertura` + `reportgenerator`. Visualization coverage can vary between runs. |
+| Test count | **797 / 797 passing** (Unit 607 + ViewModel 190, non-Slow; `refactor/visualization-timer`). |
+| Code coverage | Last measured before the visualization refactor: **93.9 % line / 82.9 % branch** (merged Cobertura report including TestShared, 791 non-Slow tests, Release). GUI: **91.9 % line / 75.7 % branch**; `SquareViewModel` and `MainWindow` 100 % line, `App` 53.8 % line (host wiring). Refresh with `dotnet test -c Release --filter "Category!=Slow" --coverage --coverage-output-format cobertura` + `reportgenerator`. Visualization coverage can vary between runs. |
 | Build status | 0 errors / 0 reported warnings (full solution build); style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Visualization timer cleanup**: consolidated delay clamping and rendering conditions; preserved delayed and no-delay channel behavior.
 - **Benchmark path documentation**: corrected current solver routing descriptions without renaming benchmarks or their result labels.
 - **Benchmark documentation**: linked the post-upgrade comparison from the benchmark guide and labeled pre-upgrade profile results as historical.
 - **GUI coverage follow-up**: square property notifications and window lifecycle/error-path tests; refreshed coverage after the .NET 11 upgrade.
@@ -680,7 +681,6 @@ effort × expected impact.
 
 ### Small wins, low risk
 
-- **Simplify visualization logic**: remove duplicated rendering conditions and delay clamping while preserving animation behavior and tests.
 - **Centralize shared project settings**: assess consolidating C# language settings while preserving Windows-specific targets.
 - **Improve GUI startup diagnostics**: distinguish dependency registration failures from window creation or display failures.
 - ~~**`.editorconfig` consolidation — delete dead `.editconfig` and merge its rules.**~~
