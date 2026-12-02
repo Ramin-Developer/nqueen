@@ -20,6 +20,7 @@ public sealed partial class MainViewModel
         // the visualization DispatcherTimer. Only wired in Visualize mode; Hide/CountOnly runs leave
         // it null so the solver pays no copy cost. Declared here so it can be completed in finally.
         Channel<QueenPlacedInfo>? queenChannel = null;
+        bool failed = false;
 
         try
         {
@@ -113,9 +114,13 @@ public sealed partial class MainViewModel
             }
             else
             {
+                failed = true;
                 Debug.WriteLine($"[SimulateAsync] Exception: {ex}");
-                MessageBox.Show($"An error occurred during simulation: {ex.Message}", "Error",
-                    MessageBoxButton.OK, MessageBoxImage.Error);
+                try { runCancellationSource.Cancel(); }
+                catch (AggregateException cancelException) { Debug.WriteLine($"[SimulateAsync] Cancellation callback exception: {cancelException}"); }
+                if (!SuppressUserDialogs)
+                    MessageBox.Show($"An error occurred during simulation: {ex.Message}", "Error",
+                        MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         finally
@@ -131,6 +136,20 @@ public sealed partial class MainViewModel
 
             if (!_disposed && cancellationToken.IsCancellationRequested)
             {
+                if (failed)
+                {
+                    StopVisualizationTimer();
+                    StopProgressHeartbeat();
+                    _batchedSolutions.Clear();
+                    ResetSimulationState();
+                    _progressPercent = 0;
+                    _progressFinalized = false;
+                    _hasProgressTick = false;
+                    OnPropertyChanged(nameof(ProgressPercent));
+                    ChessboardVm.ClearImages();
+                    SimulationResults = new SimulationResults([], 0);
+                    IsIdle = true;
+                }
                 IsSimulating = false;
                 IsSingleRunning = false;
                 IsInInputMode = true;
