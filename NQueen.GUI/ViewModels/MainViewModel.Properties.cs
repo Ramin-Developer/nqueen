@@ -15,8 +15,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     // The delay slider is only meaningful in Visualize mode and must stay fixed at the value
     // decided before the run starts, because changing it mid-simulation has little effect on the
-    // already-running engine. Keep it enabled only when visualizing and not simulating.
-    public bool CanEditDelaySlider => DisplayMode == DisplayMode.Visualize && !IsSimulating;
+    // already-running engine. Keep it enabled only when visualizing and in input mode.
+    public bool CanEditDelaySlider => DisplayMode == DisplayMode.Visualize && IsInInputMode && !IsSimulating;
 
     [ObservableProperty]
     private string _progressLabel = string.Empty;
@@ -147,6 +147,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(CanChangeStorageMode));
         OnPropertyChanged(nameof(CanEditDisplayMode));
         OnPropertyChanged(nameof(CanEditDelay));
+        OnPropertyChanged(nameof(CanEditDelaySlider));
     }
 
     [ObservableProperty]
