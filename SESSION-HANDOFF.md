@@ -1,5 +1,7 @@
 # Session Handoff: NuGet Package Maintenance & GUI Fixes
 
+> **Historical snapshot (2026-06-23):** branch, dependency, test, and next-step details below are not current. For current project state, use [docs/ROADMAP.md](docs/ROADMAP.md); for current package versions, use `Directory.Packages.props`.
+
 ## STATUS: ✅ DEPENDENCIES UPDATED (2026-06-23)
 
 **Branch**: `fix/gui-issues` (created from updated `main`)  
