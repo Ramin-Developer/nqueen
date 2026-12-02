@@ -64,9 +64,9 @@ Measured on 2026-10-01 with BenchmarkDotNet 0.15.8, Windows 11 10.0.26300.9550, 
 
 ## Manual validation context
 
-Manual GUI/console timings are useful context but should not replace BenchmarkDotNet baselines. Keep N=20 Unique CountOnly available as a real simulation path; verify the displayed count against `ExpectedSolutionCounts.GetUnique(20)` (`4,878,666,808`) before using a manual timing as evidence.
+Manual GUI/console timings are useful context but should not replace BenchmarkDotNet baselines. Include N=19 occasionally in solver comparisons, verifying Unique `621,012,754` and All `4,968,057,848` and using matched run conditions. Keep N=20 Unique CountOnly available as a real simulation path; verify the displayed count against `ExpectedSolutionCounts.GetUnique(20)` (`4,878,666,808`) before using a manual timing as evidence.
 
-Historical manual observations, including N=20, are recorded in [baseline results](../docs/BASELINE-RESULTS.md); they are not .NET 11 measurements.
+Historical manual observations and the exploratory .NET 11 N=19 reference are recorded in [baseline results](../docs/BASELINE-RESULTS.md).
 
 ### Chessboard lookup exploration
 

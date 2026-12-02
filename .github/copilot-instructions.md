@@ -64,6 +64,7 @@
 
 ### Performance Optimization
 - Engage profiler/measurement workflow only for explicit performance tasks.
+- Include N=19 occasionally in solver performance comparisons, with matching conditions and verified counts; avoid treating isolated timings as proof of a gain.
 
 ### General Guidelines
 - Keep responses extremely concise and provide only short summaries unless explicitly asking for detail.

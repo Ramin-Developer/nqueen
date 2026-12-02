@@ -13,6 +13,8 @@ public sealed partial class MainViewModel
             return;
 
         _simulationInFlight = true;
+        var progressRun = new object();
+        _activeProgressRun = progressRun;
         var runCancellationSource = CancellationTokenSource;
         var cancellationToken = runCancellationSource.Token;
 
@@ -65,7 +67,7 @@ public sealed partial class MainViewModel
             ManageSimulationStatus(SimulationStatus.Started);
             UpdateUiState();
 
-            var progress = new Progress<ProgressInfo>(info => OnProgressReported(info, cancellationToken));
+            var progress = new Progress<ProgressInfo>(info => OnProgressReported(info, cancellationToken, progressRun));
             var solutionSink = new SynchronousProgress<SolutionFoundInfo>(OnSolutionFoundReported);
 
             if (DisplayMode == DisplayMode.Visualize)
@@ -125,6 +127,8 @@ public sealed partial class MainViewModel
         }
         finally
         {
+            _activeProgressRun = null;
+
             // Signal no more placements will be written; the drain timer is stopped via
             // StopVisualizationTimer in the status transitions below / cancel path.
             queenChannel?.Writer.TryComplete();
