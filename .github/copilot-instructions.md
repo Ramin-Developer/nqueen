@@ -68,6 +68,7 @@
 
 ### General Guidelines
 - Keep responses extremely concise and provide only short summaries unless explicitly asking for detail.
+- Defer the suite-wide review for consolidating related tests until the current tasks are finished; parameterize only where clarity and coverage are preserved.
 
 ### Standing Rules (all sessions)
 - Persist every user decision/answer here; never re-ask the same type of question.
