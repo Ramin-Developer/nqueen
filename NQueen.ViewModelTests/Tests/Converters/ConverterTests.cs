@@ -59,21 +59,14 @@ public class ConverterTests
 
     // ── NullImageConverter ────────────────────────────────────────────────────
 
-    [Fact]
-    public void NullImage_NullValue_ReturnsUnsetValue()
-    {
-        var converter = new NullImageConverter();
-        converter.Convert(null!, typeof(object), null!, s_culture)
-            .ShouldBe(DependencyProperty.UnsetValue);
-    }
-
     [Theory]
+    [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void NullImage_BlankString_ReturnsUnsetValue(string input)
+    public void NullImage_BlankOrNull_ReturnsUnsetValue(string? input)
     {
         var converter = new NullImageConverter();
-        converter.Convert(input, typeof(object), null!, s_culture)
+        converter.Convert(input!, typeof(object), null!, s_culture)
             .ShouldBe(DependencyProperty.UnsetValue);
     }
 
