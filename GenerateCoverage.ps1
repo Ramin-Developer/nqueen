@@ -1,5 +1,5 @@
 # GenerateCoverage.ps1
-# Runs all test projects with coverlet, merges results, and generates an HTML report.
+# Runs the fast test subset with Microsoft.Testing.Platform coverage and generates an HTML report.
 # Output: CoverageReport/ (tracked by Git)
 
 Set-StrictMode -Version Latest
@@ -19,17 +19,22 @@ New-Item -ItemType Directory -Path $rawDir | Out-Null
 Write-Host "`n--- Running UnitTests with coverage ---" -ForegroundColor Cyan
 dotnet test $unitProj `
     --configuration Release `
-    --filter "Category!=Slow" `
-    --collect:"XPlat Code Coverage" `
+    --filter "Speed!=Slow&Speed!=Heavy&SkipInCI!=true" `
     --results-directory "$rawDir\UnitTests" `
-    -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+    --coverage `
+    --coverage-output-format cobertura `
+    --coverage-output coverage.cobertura.xml
+if ($LASTEXITCODE -ne 0) { throw "UnitTests coverage failed with exit code $LASTEXITCODE." }
 
 Write-Host "`n--- Running ViewModelTests with coverage ---" -ForegroundColor Cyan
 dotnet test $vmProj `
     --configuration Release `
-    --collect:"XPlat Code Coverage" `
+    --filter "Speed!=Slow&Speed!=Heavy&SkipInCI!=true" `
     --results-directory "$rawDir\ViewModelTests" `
-    -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+    --coverage `
+    --coverage-output-format cobertura `
+    --coverage-output coverage.cobertura.xml
+if ($LASTEXITCODE -ne 0) { throw "ViewModelTests coverage failed with exit code $LASTEXITCODE." }
 
 # Collect all coverage.cobertura.xml files
 $reports = Get-ChildItem -Path $rawDir -Recurse -Filter "coverage.cobertura.xml" |
@@ -49,5 +54,6 @@ reportgenerator `
     "-reporttypes:Html;Badges" `
     "-assemblyfilters:+NQueen.Domain;+NQueen.Kernel;+NQueen.Shared" `
     "-title:NQueen Code Coverage"
+if ($LASTEXITCODE -ne 0) { throw "Report generation failed with exit code $LASTEXITCODE." }
 
 Write-Host "`nDone! Open CoverageReport\index.html to view the report." -ForegroundColor Green

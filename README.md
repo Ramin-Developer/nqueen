@@ -101,8 +101,8 @@ From the repository root:
 # Restore and build the whole solution
 dotnet build --configuration Release
 
-# Run all tests (fast subset — skips heavy enumeration tests)
-dotnet test --configuration Release --filter "Category!=Slow"
+# Run the fast CI subset (excludes Slow, Heavy and SkipInCI tests)
+dotnet test --configuration Release --filter "Speed!=Slow&Speed!=Heavy&SkipInCI!=true"
 
 # Run every test including slow enumeration tests
 dotnet test --configuration Release

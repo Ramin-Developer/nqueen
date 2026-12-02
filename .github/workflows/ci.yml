@@ -12,10 +12,9 @@ env:
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
 
 jobs:
-  # Fast merge gate: build + run the non-Slow tests WITHOUT coverage instrumentation.
-  # Coverage collection (coverlet) instruments every line of the recursive solver hot
-  # paths, which turns an ~8s local suite into ~45 min on a 2-core runner. Keeping
-  # coverage out of this job lets PRs go green in a couple of minutes.
+  # Fast merge gate: exclude Slow, Heavy, and SkipInCI tests without coverage instrumentation.
+  # Coverage instrumentation adds substantial cost to recursive solver hot paths,
+  # so it runs separately and does not block pull requests.
   build-test:
     name: Build & Test (fast gate)
     runs-on: windows-latest
@@ -48,7 +47,7 @@ jobs:
           dotnet test
           --no-build
           --configuration Release
-          --filter "Category!=Slow"
+          --filter "Speed!=Slow&Speed!=Heavy&SkipInCI!=true"
           --verbosity minimal
 
   # Non-blocking coverage report. Runs only on pushes to main (e.g. after a PR merge)
@@ -90,7 +89,7 @@ jobs:
           dotnet test
           --no-build
           --configuration Release
-          --filter "Category!=Slow"
+          --filter "Speed!=Slow&Speed!=Heavy&SkipInCI!=true"
           --results-directory TestResults
           --verbosity minimal
           --coverage

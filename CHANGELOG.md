@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Fast test filtering** (`fix/test-speed-filters`): use the `Speed` and `SkipInCI` traits for CI and coverage selection instead of `Category!=Slow`, which did not exclude tests tagged `Speed=Slow`. Update the local coverage script for Microsoft.Testing.Platform and check command failures. The selected coverage subset changes; historical coverage remains unchanged and is not directly comparable.
+
 - **Completed-run progress isolation** (`fix/stale-progress-after-completion`): discard delayed progress from completed simulations, preventing it from reopening progress or changing a later run's percentage. Recorded an exploratory N=19 reference and the preference to include N=19 occasionally in solver comparisons.
 
 - **Simulation failure handling** (`fix/simulation-failure-state`): report solver failures without signaling successful completion or displaying stale results; clear partial output and ignore late progress while allowing a retry.
