@@ -109,7 +109,8 @@ public partial class BitmaskSolver(ISolutionFormatter solutionFormatter,
     public bool EnableHalfBoardRestriction { get; set; } = false;
 
     /// <summary>Serializes calls on this solver instance, including installation of each call's context.</summary>
-    /// <remarks>Do not change solver configuration or dispose the instance while calls are in flight.</remarks>
+    /// <remarks>Per-call sinks, cancellation, and pause gate are cleared after the run. Do not change solver
+    /// configuration or dispose the instance while calls are in flight.</remarks>
     public Task<SimulationResults> GetSimResultsAsync(SimulationContext simContext) =>
         Task.Run(() =>
         {
@@ -123,7 +124,18 @@ public partial class BitmaskSolver(ISolutionFormatter solutionFormatter,
                 _onSolutionFound = simContext.OnSolutionFound;
                 _onQueenPlaced = simContext.OnQueenPlaced;
                 _pauseGate = simContext.PauseGate;
-                return Solve();
+                try
+                {
+                    return Solve();
+                }
+                finally
+                {
+                    _onProgress = null;
+                    _onSolutionFound = null;
+                    _onQueenPlaced = null;
+                    _cancellation = default;
+                    _pauseGate = null;
+                }
             }
         });
 

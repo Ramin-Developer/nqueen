@@ -44,11 +44,12 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Latest release | **1.0.0** — 2026-05-29 (merged from `refactor/consolidate`) |
 | Active branch | `main` — solver-mode parity track complete (through PR #58); no track in flight. |
 | Target framework | .NET 11 / C# 15 (`net11.0` / `net11.0-windows` for GUI) |
-| Test count | **810 / 810 passing** (Unit 609 + ViewModel 201, non-Slow; `fix/solver-concurrent-context-isolation`). |
+| Test count | **813 / 813 passing** (Unit 612 + ViewModel 201, non-Slow; `fix/clear-solver-run-context`). |
 | Code coverage | Last measured before the visualization refactor: **93.9 % line / 82.9 % branch** (merged Cobertura report including TestShared, 791 non-Slow tests, Release). GUI: **91.9 % line / 75.7 % branch**; `SquareViewModel` and `MainWindow` 100 % line, `App` 53.8 % line (host wiring). Refresh with `dotnet test -c Release --filter "Category!=Slow" --coverage --coverage-output-format cobertura` + `reportgenerator`. Visualization coverage can vary between runs. |
 | Build status | 0 errors / 0 reported warnings (full solution build); style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Solver run-context cleanup**: clear per-call cancellation, callbacks and pause gate when asynchronous calls finish or fail, preventing stale state in later direct solves.
 - **Solver call isolation**: serialize context assignment and solving for concurrent calls on one solver instance; configuration and disposal remain caller-managed.
 - **Canceled-run isolation**: wait for a canceled solver to exit before allowing input changes or another simulation; retain run-owned cancellation and pause resources until cleanup.
 - **Framework and documentation refresh**: updated the GUI title and GitHub About description to .NET 11 / C# 15, corrected README details, and labeled historical documents.
