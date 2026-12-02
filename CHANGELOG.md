@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Solver run-context cleanup** (`fix/clear-solver-run-context`): release per-call cancellation, notification sinks, and pause gate after each asynchronous run, including failed runs, so later direct solves cannot inherit stale state.
+
 - **Solver call isolation** (`fix/solver-concurrent-context-isolation`): serialize per-call context assignment with solving on the same solver instance, preventing concurrent calls from replacing each other's cancellation tokens, board sizes, or notification sinks. Solver configuration and disposal must still wait for calls to finish.
 
 - **Canceled-run isolation** (`fix/serialize-canceled-simulation`): keep Simulate and input controls disabled until a canceled solver exits, prevent direct overlapping starts, and retain its cancellation source and pause gate until cleanup. Canceled results no longer replace the current result.
