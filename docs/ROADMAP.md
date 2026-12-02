@@ -44,11 +44,12 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Latest release | **1.0.0** — 2026-05-29 (merged from `refactor/consolidate`) |
 | Active branch | `main` — solver-mode parity track complete (through PR #58); no track in flight. |
 | Target framework | .NET 11 / C# 15 (`net11.0` / `net11.0-windows` for GUI) |
-| Test count | **819 / 819 passing** (Unit 612 + ViewModel 207, unfiltered Release); **773 / 773 passing** (Unit 566 + ViewModel 207, fast CI subset; `fix/test-speed-filters`). Earlier runs labeled non-Slow used an incorrect `Category!=Slow` filter. |
-| Code coverage | Last measured before the visualization refactor: **93.9 % line / 82.9 % branch** (merged Cobertura report including TestShared, 791 tests, Release). The former `Category!=Slow` filter did not reliably exclude slow tests. GUI: **91.9 % line / 75.7 % branch**; `SquareViewModel` and `MainWindow` 100 % line, `App` 53.8 % line (host wiring). Refresh with `dotnet test -c Release --filter "Speed!=Slow&Speed!=Heavy&SkipInCI!=true" --coverage --coverage-output-format cobertura` + `reportgenerator`; the changed test selection can affect coverage. |
+| Test count | **819 / 819 passing** (Unit 612 + ViewModel 207, unfiltered Release); **773 / 773 passing** (Unit 566 + ViewModel 207, fast CI subset with coverage). Earlier runs labeled non-Slow used an incorrect `Category!=Slow` filter. |
+| Code coverage | **94.4 % line / 82.6 % branch** (merged Cobertura report including TestShared, 773 fast-subset tests, Release, 2026-12-02). GUI: **94.2 % line / 79.8 % branch**. The previous 93.9 % / 82.9 % measurement used an ineffective `Category!=Slow` filter and is not directly comparable. Run both test projects with `--filter "Speed!=Slow&Speed!=Heavy&SkipInCI!=true" --coverage --coverage-output-format cobertura` and merge their reports with `reportgenerator`. |
 | Build status | 0 errors / 0 reported warnings (full solution build); style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Fast-subset coverage refresh**: recorded coverage after correcting the test filter; historical figures are not directly comparable.
 - **Fast test filtering**: CI and coverage commands exclude the actual Slow, Heavy and SkipInCI traits; earlier incorrectly labeled runs are identified.
 - **Completed-run progress isolation**: ignore progress from completed runs, including after a subsequent run starts.
 - **Simulation failure handling**: report solver failures without signaling completion or leaving stale results, and allow retry after cleanup.
@@ -696,6 +697,7 @@ effort × expected impact.
 
 ### Small wins, low risk
 
+- **Review related tests for parameterization** after the current tasks are finished. Combine cases only where it improves clarity and maintainability, and preserve distinct coverage and useful failure diagnostics.
 - ~~**`.editorconfig` consolidation — delete dead `.editconfig` and merge its rules.**~~
   _Shipped on `chore/editorconfig-consolidation`. See `CHANGELOG.md [Unreleased] → Chore`._
 

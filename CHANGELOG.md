@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Fast-subset coverage refresh** (`docs/refresh-fast-coverage`): the corrected Release selection passed 773 tests and measured 94.4% line / 82.6% branch overall, including TestShared; GUI measured 94.2% / 79.8%. Historical results used a different test selection and are not directly comparable. Recorded the deferred review of related tests for useful parameterization.
+
 - **Fast test filtering** (`fix/test-speed-filters`): use the `Speed` and `SkipInCI` traits for CI and coverage selection instead of `Category!=Slow`, which did not exclude tests tagged `Speed=Slow`. Update the local coverage script for Microsoft.Testing.Platform and check command failures. The selected coverage subset changes; historical coverage remains unchanged and is not directly comparable.
 
 - **Completed-run progress isolation** (`fix/stale-progress-after-completion`): discard delayed progress from completed simulations, preventing it from reopening progress or changing a later run's percentage. Recorded an exploratory N=19 reference and the preference to include N=19 occasionally in solver comparisons.
