@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Simulation failure handling** (`fix/simulation-failure-state`): report solver failures without signaling successful completion or displaying stale results; clear partial output and ignore late progress while allowing a retry.
+
 - **Solver run-context cleanup** (`fix/clear-solver-run-context`): release per-call cancellation, notification sinks, and pause gate after each asynchronous run, including failed runs, so later direct solves cannot inherit stale state.
 
 - **Solver call isolation** (`fix/solver-concurrent-context-isolation`): serialize per-call context assignment with solving on the same solver instance, preventing concurrent calls from replacing each other's cancellation tokens, board sizes, or notification sinks. Solver configuration and disposal must still wait for calls to finish.
