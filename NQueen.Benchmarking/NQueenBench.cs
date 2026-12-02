@@ -4,8 +4,7 @@ namespace NQueen.Benchmarking;
 [ThreadingDiagnoser]
 public class NQueenBench
 {
-    [Params(20)]
-    public int BoardSize { get; set; }
+    public int BoardSize { get; set; } = 20;
 
     [Benchmark]
     public long CountOnly() => BitboardNQueenSolver.CountSolutions(BoardSize, parallel: true);

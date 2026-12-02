@@ -11,14 +11,13 @@ public class ViewSmokeTests
         owner.FindName(name) is ContentControl { Content: T };
 
     [Fact]
-    public void WhenStartupHandlerFailsThenOriginalExceptionIsPreserved()
-    {
+    public void WhenStartupHandlerFailsThenOriginalExceptionIsPreserved() =>
         WpfTestHost.Run(() =>
         {
             var app = Application.Current;
             var failure = new InvalidOperationException("Startup handler failed.");
-            StartupEventHandler handler = (_, _) => throw failure;
-            app.Startup += handler;
+            void Handler(object sender, StartupEventArgs args) => throw failure;
+            app.Startup += Handler;
             try
             {
                 var startup = typeof(NQueen.GUI.App).GetMethod("OnStartup", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -29,10 +28,9 @@ public class ViewSmokeTests
             }
             finally
             {
-                app.Startup -= handler;
+                app.Startup -= Handler;
             }
         });
-    }
 
     [Theory]
     [InlineData(typeof(ChessboardView))]
@@ -91,8 +89,7 @@ public class ViewSmokeTests
     }
 
     [Fact]
-    public void WhenMainWindowLoadedWithoutChessboardThenThrows()
-    {
+    public void WhenMainWindowLoadedWithoutChessboardThenThrows() =>
         WpfTestHost.Run(() =>
         {
             using var provider = (ServiceProvider)GuiServiceCollectionExtensions.BuildGuiServiceProvider();
@@ -103,11 +100,9 @@ public class ViewSmokeTests
                 () => window.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent)));
             error.Message.ShouldBe("chessboardPlaceholder.Content is not a ChessboardView.");
         });
-    }
 
     [Fact]
-    public void WhenMainWindowClosedThenViewModelIsReleased()
-    {
+    public void WhenMainWindowClosedThenViewModelIsReleased() =>
         WpfTestHost.Run(() =>
         {
             using var provider = (ServiceProvider)GuiServiceCollectionExtensions.BuildGuiServiceProvider();
@@ -118,26 +113,23 @@ public class ViewSmokeTests
             window.MainViewModel.ShouldBeNull();
             window.Dispose();
         });
-    }
 
     [Fact]
-    public void WhenMainWindowCloseIsCancelledThenViewModelRemainsAvailable()
-    {
+    public void WhenMainWindowCloseIsCancelledThenViewModelRemainsAvailable() =>
         WpfTestHost.Run(() =>
         {
             using var provider = (ServiceProvider)GuiServiceCollectionExtensions.BuildGuiServiceProvider();
             var window = provider.GetRequiredService<MainWindow>();
-            System.ComponentModel.CancelEventHandler cancelClose = (_, args) => args.Cancel = true;
-            window.Closing += cancelClose;
+            static void CancelClose(object? sender, System.ComponentModel.CancelEventArgs args) => args.Cancel = true;
+            window.Closing += CancelClose;
 
             window.Close();
 
             window.MainViewModel.ShouldNotBeNull();
-            window.Closing -= cancelClose;
+            window.Closing -= CancelClose;
             window.Close();
             window.MainViewModel.ShouldBeNull();
         });
-    }
 
     [Fact]
     public void WhenMainWindowDisposedTwiceThenViewModelIsReleased()

@@ -264,7 +264,7 @@ public sealed partial class MainViewModel
         });
     }
 
-    private static int ComputeValidDepth(Span<int> span, int max)
+    private static int ComputeValidDepth(ReadOnlySpan<int> span, int max)
     {
         int depth = 0;
         for (int col = 0; col < max; col++)

@@ -3,13 +3,36 @@ namespace NQueen.ViewModelTests.Tests.Main;
 [Trait("Category", "Chessboard")]
 public class ChessboardViewModelTests
 {
-    private static ChessboardViewModel CreateChessboard(double windowSize = 800)
+    private static ChessboardViewModel CreateChessboard(double windowSize = 800) => new()
     {
-        return new ChessboardViewModel
-        {
-            WindowWidth = windowSize,
-            WindowHeight = windowSize,
-        };
+        WindowWidth = windowSize,
+        WindowHeight = windowSize,
+    };
+
+    [Fact]
+    public void ObservableProperties_ShouldInitializeAndNotifyOnlyOnChanges()
+    {
+        var chessboard = new ChessboardViewModel();
+        chessboard.Squares.ShouldBeEmpty();
+        chessboard.WindowWidth.ShouldBe(0);
+        chessboard.WindowHeight.ShouldBe(0);
+        chessboard.BoardDimension.ShouldBe(0);
+
+        var changes = new List<string?>();
+        chessboard.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+        var squares = new System.Collections.ObjectModel.ObservableCollection<SquareViewModel>();
+        chessboard.Squares = squares;
+        chessboard.Squares = squares;
+        chessboard.WindowWidth = 640;
+        chessboard.WindowWidth = 640;
+        chessboard.WindowHeight = 480;
+        chessboard.WindowHeight = 480;
+        chessboard.BoardDimension = 4;
+        chessboard.BoardDimension = 4;
+
+        chessboard.Squares.ShouldBeSameAs(squares);
+        changes.ShouldBe([nameof(chessboard.Squares), nameof(chessboard.WindowWidth),
+            nameof(chessboard.WindowHeight), nameof(chessboard.BoardDimension)]);
     }
 
     [Theory]
