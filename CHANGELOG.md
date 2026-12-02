@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Solver call isolation** (`fix/solver-concurrent-context-isolation`): serialize per-call context assignment with solving on the same solver instance, preventing concurrent calls from replacing each other's cancellation tokens, board sizes, or notification sinks. Solver configuration and disposal must still wait for calls to finish.
+
 - **Canceled-run isolation** (`fix/serialize-canceled-simulation`): keep Simulate and input controls disabled until a canceled solver exits, prevent direct overlapping starts, and retain its cancellation source and pause gate until cleanup. Canceled results no longer replace the current result.
 
 - **Framework and documentation refresh** (`docs/framework-version-refresh`): updated the GUI title to .NET 11 / C# 15, corrected README navigation and platform details, and marked older reports as historical; the GitHub repository About description also reflects the current framework and language.
