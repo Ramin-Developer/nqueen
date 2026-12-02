@@ -65,7 +65,7 @@ public sealed partial class MainViewModel
             ManageSimulationStatus(SimulationStatus.Started);
             UpdateUiState();
 
-            var progress = new Progress<ProgressInfo>(OnProgressReported);
+            var progress = new Progress<ProgressInfo>(info => OnProgressReported(info, cancellationToken));
             var solutionSink = new SynchronousProgress<SolutionFoundInfo>(OnSolutionFoundReported);
 
             if (DisplayMode == DisplayMode.Visualize)

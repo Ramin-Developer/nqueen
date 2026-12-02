@@ -1,13 +1,8 @@
 # Plan — Migrating Solver Events to Push-Sink Callbacks
 
-> **Status:** Proposed (not started). Authored on branch `test/suite-review` for a *future*
-> iteration. This document is the canonical spec for replacing the solver's `event`-based
-> notification surface with per-call push sinks (`IProgress<T>` + `CancellationToken`, with a
-> conflating `Channel<T>` for the high-frequency animation stream).
->
-> **Convention.** When this work ships, fold the entry into `CHANGELOG.md` `[Unreleased]` and
-> update `docs/ROADMAP.md` in the *same commit* (see "How to keep this document honest" in the
-> roadmap). Delete or archive this file once the migration is complete.
+> **Historical plan:** The event-to-sink migration has shipped. The remaining sections describe the
+> pre-migration design and proposed steps, not the current interfaces or active work. For current
+> state, see [ROADMAP.md](ROADMAP.md) and `.github/copilot-instructions.md`.
 
 ---
 

@@ -6,7 +6,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-- **Framework version information** (`docs/framework-version-refresh`): updated the GUI title to .NET 11 / C# 15 and corrected README test and platform information; the GitHub repository About description also reflects the current framework and language.
+- **Framework and documentation refresh** (`docs/framework-version-refresh`): updated the GUI title to .NET 11 / C# 15, corrected README navigation and platform details, and marked older reports as historical; the GitHub repository About description also reflects the current framework and language.
+
+- **Canceled-run progress** (`fix/stale-progress-after-cancel`): discard queued progress from a canceled simulation, including after a new run starts; added dispatcher-based regression tests.
 
 - **IDE suggestion cleanup** (`refactor/address-ide-suggestions`): modernized chessboard observable properties, made the visualization prefix input read-only, simplified test syntax, and replaced single-value benchmark parameters with fixed defaults. Those single-size benchmark reports no longer show a `BoardSize` parameter column.
 

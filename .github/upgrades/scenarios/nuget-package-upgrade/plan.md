@@ -1,5 +1,8 @@
 # NuGet Package Upgrade Plan
 
+> Historical plan for a completed upgrade; consult `Directory.Packages.props` and
+> `docs/ROADMAP.md` for current versions and project state.
+
 ## Overview
 
 **Target**: Bump 3 centrally managed packages to latest stable, then apply safe C# 14 modernizations.

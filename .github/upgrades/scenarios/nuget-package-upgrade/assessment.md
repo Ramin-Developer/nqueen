@@ -1,5 +1,8 @@
 # NuGet package upgrade assessment
 
+> Historical assessment for a completed upgrade; consult `Directory.Packages.props` and
+> `docs/ROADMAP.md` for current versions and project state.
+
 _Mode: **quick assessment** — package API diffs only; no per-project source scan was run._
 
 ## Recommended versions

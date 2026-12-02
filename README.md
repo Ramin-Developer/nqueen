@@ -66,7 +66,7 @@ NQueen/
 ├── docs/                   ROADMAP.md, GUI audit, benchmark artefacts
 ├── .github/workflows/      CI (build-test fast gate + non-blocking coverage report)
 ├── README.md
-└── LICENSE
+└── LICENSE.txt
 ```
 
 ---
@@ -136,3 +136,11 @@ dotnet run -c Release -- --filter "*FrontEndInvocationPathBenchmark*"
 
 Key benchmark classes: `FrontEndInvocationPathBenchmark`, `UniqueFastHalfBoardEvenOddBenchmark`,
 `AllCountOnlyRecursiveVsIterativeBenchmark`.
+
+## Contributing
+
+Open an issue or pull request and run the relevant tests before submitting changes.
+
+## License
+
+See [LICENSE.txt](LICENSE.txt).

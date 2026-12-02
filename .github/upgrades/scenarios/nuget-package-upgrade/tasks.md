@@ -1,5 +1,7 @@
 # NuGet Package Upgrade Progress
 
+> Historical progress snapshot for a completed upgrade; see `docs/ROADMAP.md` for current work.
+
 **Progress**: 1/5 tasks complete <progress value="20" max="100"></progress> 20%
 **Status**: In Progress - Task 02-collection-expressions
 Bump 3 centrally managed packages, then apply safe C# 14 modernizations.

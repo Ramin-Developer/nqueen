@@ -1,6 +1,9 @@
 # GUI Layout Consolidation Report
 
-**Project:** NQueen.GUI  
+> **Historical audit:** This report captures an earlier layout review. Its findings, inventory,
+> and recommendations may no longer reflect the current UI; see [ROADMAP.md](ROADMAP.md) for current state.
+
+**Project:** NQueen.GUI
 **Date:** 2025-01-XX  
 **Purpose:** Comprehensive audit of layout consistency, spacing tokens, sizing conventions, and visual alignment across all WPF views.
 

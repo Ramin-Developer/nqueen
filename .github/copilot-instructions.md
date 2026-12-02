@@ -25,8 +25,8 @@
   `BitmaskSolver.cs`, `BitmaskSolver.All.cs`, `BitmaskSolver.Single.cs`, `BitmaskSolver.Unique.cs`,
   `BitmaskSolver.CountUnique.cs`, `BitmaskSolver.Materialize.cs`.
 - `BitboardNQueenSolver` is a `static` pure-count utility used internally by `BitmaskSolver`.
-- Sink payload records (`ProgressInfo`, `SolutionFoundInfo`, `QueenPlacedInfo`) use `Memory<int>`
-  (not `int[]`) for the board buffer and live in `NQueen.Domain.Context`.
+- Sink payload records live in `NQueen.Domain.Context`. `SolutionFoundInfo` and
+  `QueenPlacedInfo` use `Memory<int>` for the board buffer; `ProgressInfo` carries a percentage.
 
 ### Interface Conventions
 - `ISolverFrontEnd` — `DelayInMillisec` + `ProgressValue`; implemented by `BitmaskSolver`.
@@ -34,8 +34,9 @@
   `GetSimResultsAsync(SimulationContext)`; implemented by `BitmaskSolver`.
 - Notifications and cancellation flow per-call via `SimulationContext`:
   `IProgress<ProgressInfo>` (progress), `IProgress<SolutionFoundInfo>` (solutions, synchronous
-  via `SynchronousProgress<T>`), `ChannelWriter<QueenPlacedInfo>` (animation, conflating
-  bounded channel with `DropOldest`), and a `CancellationToken`.
+  via `SynchronousProgress<T>`), `ChannelWriter<QueenPlacedInfo>` (animation), and a
+  `CancellationToken`. The GUI uses an unbounded FIFO when delay is positive and a conflating
+  bounded channel with `DropOldest` when delay is zero.
 - `ISolver` combines both: `ISolverBackEnd + ISolverFrontEnd`.
 
 ### Coding Style
