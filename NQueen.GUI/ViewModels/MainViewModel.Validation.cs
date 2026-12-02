@@ -5,20 +5,12 @@ public sealed partial class MainViewModel : ObservableObject, INotifyDataErrorIn
     public string? BoardSizeError =>
         GetErrors(nameof(BoardSizeText)).OfType<string>().FirstOrDefault();
 
-    // Ensures that after a cancellation we revalidate and, if the AsyncRelayCommand
-    // is stuck in a running state, we rebuild it so the Simulate button re-enables.
     private void HandlePostCancel()
     {
-        if (SimulateCommand is AsyncRelayCommand arc && arc.IsRunning)
-        {
-            SimulateCommand = new AsyncRelayCommand(SimulateAsync, CanSimulate);
-            OnPropertyChanged(nameof(SimulateCommand));
-        }
         ValidateProperty(nameof(BoardSizeText));
         if (IsValid)
         {
             IsIdle = true;
-            IsInInputMode = true;
             IsSimulating = false;
             IsOutputReady = false;
         }

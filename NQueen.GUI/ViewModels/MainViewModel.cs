@@ -118,9 +118,7 @@ public sealed partial class MainViewModel :
         if (disposing)
         {
             _disposed = true;
-            var simulationIsRunning = IsSimulating;
-
-            if (simulationIsRunning)
+            if (_simulationInFlight)
             {
                 IsPaused = false;
                 _pauseGate?.Set();
@@ -188,6 +186,7 @@ public sealed partial class MainViewModel :
     private InputViewModel InputViewModel { get; set; }
 
     private volatile bool _disposed;
+    private bool _simulationInFlight;
 
     private CancellationTokenSource CancellationTokenSource { get; set; }
 

@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Canceled-run isolation** (`fix/serialize-canceled-simulation`): keep Simulate and input controls disabled until a canceled solver exits, prevent direct overlapping starts, and retain its cancellation source and pause gate until cleanup. Canceled results no longer replace the current result.
+
 - **Framework and documentation refresh** (`docs/framework-version-refresh`): updated the GUI title to .NET 11 / C# 15, corrected README navigation and platform details, and marked older reports as historical; the GitHub repository About description also reflects the current framework and language.
 
 - **Canceled-run progress** (`fix/stale-progress-after-cancel`): discard queued progress from a canceled simulation, including after a new run starts; added dispatcher-based regression tests.

@@ -154,6 +154,114 @@ public class VisualizationTimerTests
         }
     }
 
+    [Fact]
+    public async Task WhenCancelledRunIsStillFinishingThenRestartWaitsForItsCompletion()
+    {
+        var firstRelease = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondRelease = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var contexts = new List<SimulationContext>();
+        var solver = new Mock<ISolver>();
+        solver.Setup(s => s.GetSimResultsAsync(It.IsAny<SimulationContext>()))
+            .Returns<SimulationContext>(async context =>
+            {
+                contexts.Add(context);
+                await (contexts.Count == 1 ? firstRelease.Task : secondRelease.Task);
+                return new SimulationResults([], 0);
+            });
+
+        MainViewModel? vm = null;
+        SimulationResults? previousResults = null;
+        Task? firstRun = null;
+        Task? secondRun = null;
+        try
+        {
+            WpfTestHost.Run(() =>
+            {
+                vm = TestHelpers.CreateMainViewModelWithMock(
+                    solver.Object, new SimulationContext(6, SolutionMode.Single, DisplayMode.Visualize));
+                previousResults = vm.SimulationResults;
+                firstRun = vm.SimulateCommand.ExecuteAsync(null);
+                vm.TogglePauseCommand.Execute(null);
+                contexts[0].PauseGate!.IsSet.ShouldBeFalse();
+                vm.CancelCommand.Execute(null);
+                contexts[0].PauseGate!.IsSet.ShouldBeTrue();
+                contexts[0].Cancellation.WaitHandle.WaitOne(0).ShouldBeTrue();
+                vm.IsInInputMode.ShouldBeFalse();
+                vm.CanEditDelaySlider.ShouldBeFalse();
+                vm.SimulateCommand.CanExecute(null).ShouldBeFalse();
+                vm.SimulateCommand.ExecuteAsync(null).IsCompleted.ShouldBeTrue();
+                contexts.Count.ShouldBe(1);
+            });
+
+            firstRelease.TrySetResult(true);
+            await firstRun!.WaitAsync(s_timeout);
+            WpfTestHost.Run(() =>
+            {
+                vm!.SimulationResults.ShouldBeSameAs(previousResults);
+                vm.IsInInputMode.ShouldBeTrue();
+                vm.CanEditDelaySlider.ShouldBeTrue();
+                vm.SimulateCommand.CanExecute(null).ShouldBeTrue();
+                secondRun = vm.SimulateCommand.ExecuteAsync(null);
+                contexts.Count.ShouldBe(2);
+                contexts[1].Cancellation.IsCancellationRequested.ShouldBeFalse();
+                contexts[1].PauseGate!.IsSet.ShouldBeTrue();
+                vm.IsSimulating.ShouldBeTrue();
+            });
+        }
+        finally
+        {
+            firstRelease.TrySetResult(true);
+            secondRelease.TrySetResult(true);
+            if (firstRun != null)
+                await firstRun.WaitAsync(s_timeout);
+            if (secondRun != null)
+                await secondRun.WaitAsync(s_timeout);
+            WpfTestHost.Run(() => vm?.Dispose());
+        }
+    }
+
+    [Fact]
+    public async Task WhenDisposedAfterCancelThenRunResourcesRemainAvailableUntilSolverExits()
+    {
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        SimulationContext? captured = null;
+        var solver = new Mock<ISolver>();
+        solver.Setup(s => s.GetSimResultsAsync(It.IsAny<SimulationContext>()))
+            .Returns<SimulationContext>(async context =>
+            {
+                captured = context;
+                await release.Task;
+                return new SimulationResults([], 0);
+            });
+
+        MainViewModel? vm = null;
+        Task? run = null;
+        try
+        {
+            WpfTestHost.Run(() =>
+            {
+                vm = TestHelpers.CreateMainViewModelWithMock(
+                    solver.Object, new SimulationContext(6, SolutionMode.Single, DisplayMode.Visualize));
+                run = vm.SimulateCommand.ExecuteAsync(null);
+                vm.TogglePauseCommand.Execute(null);
+                vm.CancelCommand.Execute(null);
+                vm.Dispose();
+                captured!.PauseGate!.IsSet.ShouldBeTrue();
+                captured.Cancellation.WaitHandle.WaitOne(0).ShouldBeTrue();
+                vm.SimulateCommand.CanExecute(null).ShouldBeFalse();
+                vm.SimulateCommand.ExecuteAsync(null).IsCompleted.ShouldBeTrue();
+                solver.Verify(s => s.GetSimResultsAsync(It.IsAny<SimulationContext>()), Times.Once);
+            });
+        }
+        finally
+        {
+            release.TrySetResult(true);
+            if (run != null)
+                await run.WaitAsync(s_timeout);
+            WpfTestHost.Run(() => vm?.Dispose());
+        }
+    }
+
     [Theory]
     [InlineData(-1, 0)]
     [InlineData(0, 0)]
