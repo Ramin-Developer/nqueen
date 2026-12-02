@@ -187,6 +187,7 @@ public sealed partial class MainViewModel :
 
     private volatile bool _disposed;
     private bool _simulationInFlight;
+    private volatile object? _activeProgressRun;
 
     private CancellationTokenSource CancellationTokenSource { get; set; }
 

@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Completed-run progress isolation** (`fix/stale-progress-after-completion`): discard delayed progress from completed simulations, preventing it from reopening progress or changing a later run's percentage. Recorded an exploratory N=19 reference and the preference to include N=19 occasionally in solver comparisons.
+
 - **Simulation failure handling** (`fix/simulation-failure-state`): report solver failures without signaling successful completion or displaying stale results; clear partial output and ignore late progress while allowing a retry.
 
 - **Solver run-context cleanup** (`fix/clear-solver-run-context`): release per-call cancellation, notification sinks, and pause gate after each asynchronous run, including failed runs, so later direct solves cannot inherit stale state.

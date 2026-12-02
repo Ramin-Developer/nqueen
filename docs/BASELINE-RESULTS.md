@@ -24,6 +24,17 @@ Source: `Elapsed Times - Max N = 27.xlsm` (user's desktop run, saved 2026-11-08)
 Single mode: 0 s (below display resolution) for N=1..27. N <= 15 Unique/All: 0 s (below display resolution).
 Memory is the process working set rounded to 10 MB (`NumericUtility.UpdateMemoryUsage`).
 
+## N=19 exploratory reference (2026-12-02)
+
+One cold process per mode, run sequentially in Release using the console CountOnly path on the i7-14700K (20 cores / 28 threads), .NET 11.0.0, SDK 11.0.100, solver source at `050d952`. Events were disabled; elapsed time is the solver-reported value rounded to 0.1 s. The expected counts were verified.
+
+| Mode | Count | Elapsed (s) | Half-board flag |
+|---|---:|---:|---|
+| Unique | 621,012,754 | 24.1 | Off |
+| All | 4,968,057,848 | 24.0 | On |
+
+Commands: `dotnet run -c Release --no-build --project NQueen.Console -- --mode unique --size 19 --count-only` and the same command with `--mode all`. This single-run reference is not a BenchmarkDotNet result and cannot establish a speed change against the historical .NET 10 workbook: its configuration was not recorded and process/load variation was not measured. For a speed claim, repeat matched baseline and candidate runs under controlled conditions.
+
 ## .NET 10 vs .NET 11 CountOnly comparison (2026-11-22)
 
 Release builds of the same solver source at commit `031e087` were measured on the i7-14700K desktop with SDK 11.0.100 and BenchmarkDotNet 0.16.0-preview.2. The temporary comparison projects targeted .NET 10.0.15 / C# 14 and .NET 11.0.0 / C# 15, respectively; package versions and solver source were otherwise the same. Each case used one process launch, three warmups and 15 measured iterations. BenchmarkDotNet may exclude upper outliers.
