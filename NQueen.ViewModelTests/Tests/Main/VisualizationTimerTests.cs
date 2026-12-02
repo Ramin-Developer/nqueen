@@ -52,6 +52,109 @@ public class VisualizationTimerTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WhenProgressIsQueuedAroundCancelThenProgressRemainsHidden(bool reportBeforeCancel)
+    {
+        var release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        SimulationContext? captured = null;
+        var solver = new Mock<ISolver>();
+        solver.Setup(s => s.GetSimResultsAsync(It.IsAny<SimulationContext>()))
+            .Returns<SimulationContext>(async context =>
+            {
+                captured = context;
+                await release.Task;
+                return new SimulationResults([], 0);
+            });
+
+        MainViewModel? vm = null;
+        Task? run = null;
+        try
+        {
+            WpfTestHost.Run(() =>
+            {
+                vm = TestHelpers.CreateMainViewModelWithMock(
+                    solver.Object, new SimulationContext(6, SolutionMode.All, DisplayMode.Hide));
+                run = vm.SimulateCommand.ExecuteAsync(null);
+                captured.ShouldNotBeNull();
+                if (reportBeforeCancel)
+                    captured.OnProgress!.Report(new ProgressInfo(75));
+                vm.CancelCommand.Execute(null);
+                if (!reportBeforeCancel)
+                    captured.OnProgress!.Report(new ProgressInfo(75));
+            });
+
+            await WpfTestHost.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
+            WpfTestHost.Run(() =>
+            {
+                vm!.ProgressValue.ShouldBe(0);
+                vm.ProgressVisibility.ShouldBe(Visibility.Collapsed);
+                vm.ProgressLabelVisibility.ShouldBe(Visibility.Collapsed);
+            });
+        }
+        finally
+        {
+            release.TrySetResult(true);
+            if (run != null)
+                await run.WaitAsync(s_timeout);
+            WpfTestHost.Run(() => vm?.Dispose());
+        }
+    }
+
+    [Fact]
+    public async Task WhenPreviousRunReportsAfterRestartThenCurrentProgressIsUnaffected()
+    {
+        var firstRelease = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondRelease = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var contexts = new List<SimulationContext>();
+        var solver = new Mock<ISolver>();
+        solver.Setup(s => s.GetSimResultsAsync(It.IsAny<SimulationContext>()))
+            .Returns<SimulationContext>(async context =>
+            {
+                contexts.Add(context);
+                await (contexts.Count == 1 ? firstRelease.Task : secondRelease.Task);
+                return new SimulationResults([], 0);
+            });
+
+        MainViewModel? vm = null;
+        Task? firstRun = null;
+        Task? secondRun = null;
+        try
+        {
+            WpfTestHost.Run(() =>
+            {
+                vm = TestHelpers.CreateMainViewModelWithMock(
+                    solver.Object, new SimulationContext(6, SolutionMode.All, DisplayMode.Hide));
+                firstRun = vm.SimulateCommand.ExecuteAsync(null);
+                vm.CancelCommand.Execute(null);
+            });
+            firstRelease.TrySetResult(true);
+            await firstRun!.WaitAsync(s_timeout);
+
+            WpfTestHost.Run(() =>
+            {
+                secondRun = vm!.SimulateCommand.ExecuteAsync(null);
+                contexts.Count.ShouldBe(2);
+                contexts[1].OnProgress!.Report(new ProgressInfo(20));
+                contexts[0].OnProgress!.Report(new ProgressInfo(75));
+            });
+
+            await WpfTestHost.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Background);
+            WpfTestHost.Run(() => vm!.ProgressValue.ShouldBe(0.20));
+        }
+        finally
+        {
+            firstRelease.TrySetResult(true);
+            secondRelease.TrySetResult(true);
+            if (firstRun != null)
+                await firstRun.WaitAsync(s_timeout);
+            if (secondRun != null)
+                await secondRun.WaitAsync(s_timeout);
+            WpfTestHost.Run(() => vm?.Dispose());
+        }
+    }
+
+    [Theory]
     [InlineData(-1, 0)]
     [InlineData(0, 0)]
     [InlineData(1, 5)]
