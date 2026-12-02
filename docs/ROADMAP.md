@@ -44,11 +44,12 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Latest release | **1.0.0** — 2026-05-29 (merged from `refactor/consolidate`) |
 | Active branch | `main` — solver-mode parity track complete (through PR #58); no track in flight. |
 | Target framework | .NET 11 / C# 15 (`net11.0` / `net11.0-windows` for GUI) |
-| Test count | **802 / 802 passing** (Unit 607 + ViewModel 195, non-Slow; `refactor/address-ide-suggestions`). |
+| Test count | **803 / 803 passing** (Unit 607 + ViewModel 196, non-Slow; `docs/framework-version-refresh`). |
 | Code coverage | Last measured before the visualization refactor: **93.9 % line / 82.9 % branch** (merged Cobertura report including TestShared, 791 non-Slow tests, Release). GUI: **91.9 % line / 75.7 % branch**; `SquareViewModel` and `MainWindow` 100 % line, `App` 53.8 % line (host wiring). Refresh with `dotnet test -c Release --filter "Category!=Slow" --coverage --coverage-output-format cobertura` + `reportgenerator`. Visualization coverage can vary between runs. |
 | Build status | 0 errors / 0 reported warnings (full solution build); style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Framework version information**: updated the GUI title and GitHub About description to .NET 11 / C# 15; refreshed README test and platform details.
 - **IDE suggestion cleanup**: migrated chessboard observable properties, tightened a read-only span, and simplified single-size benchmarks and test syntax.
 - **Cancel simulation on disposal**: signal cancellation and release a paused solver; defer run-owned cleanup until the task exits and ignore late callbacks.
 - **Canceled window close lifecycle**: retain the MainViewModel if a `Closing` handler cancels closure; regression-tested canceled then successful close.

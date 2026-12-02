@@ -46,7 +46,7 @@ Results are streamed in real time to both a WPF chessboard visualisation and a s
 | **WPF UI** | MVVM front end — animated queen placement, solution list, board-size selector, progress bar |
 | **Console runner** | Headless runner for scripted experiments; comparable hide-mode paths share the same solver configurator as the GUI |
 | **Benchmarks** | BenchmarkDotNet suite (`FrontEndInvocationPathBenchmark`, `UniqueFastHalfBoardEvenOddBenchmark`, …) |
-| **Tests** | 667 passing tests across unit, view-model, and shared test infrastructure |
+| **Tests** | Unit and ViewModel test suites; see the [roadmap](docs/ROADMAP.md#current-state) for the latest verified count |
 
 ---
 
@@ -88,8 +88,8 @@ NQueen/
 | Requirement | Version |
 |---|---|
 | .NET SDK | **11.0** or later |
-| OS (GUI) | Windows 10 / 11 (`net11.0-windows`) |
-| OS (Console / tests) | Windows, Linux, or macOS |
+| OS (GUI / ViewModel tests) | Windows 10 / 11 (`net11.0-windows`) |
+| OS (Console / unit tests) | Windows, Linux, or macOS |
 
 ---
 

@@ -75,6 +75,19 @@ public class ViewSmokeTests
     }
 
     [Fact]
+    public void WhenMainWindowConstructedThenTitleShowsCurrentFrameworkAndLanguage()
+    {
+        var title = WpfTestHost.Run(() =>
+        {
+            using var provider = (ServiceProvider)GuiServiceCollectionExtensions.BuildGuiServiceProvider();
+            using var window = provider.GetRequiredService<MainWindow>();
+            return window.Title;
+        });
+
+        title.ShouldContain(".NET 11 / C# 15");
+    }
+
+    [Fact]
     public void WhenMainWindowLoadedThenBoardUsesDesignSize()
     {
         var width = WpfTestHost.Run(() =>
