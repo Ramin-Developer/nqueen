@@ -49,6 +49,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | 0 errors / 0 reported warnings (full solution build); style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Test parameterization review**: consolidated matching null-image converter cases; retained separate tests where merging would obscure behavior or independent expectations.
 - **Fast-subset coverage refresh**: recorded coverage after correcting the test filter; historical figures are not directly comparable.
 - **Fast test filtering**: CI and coverage commands exclude the actual Slow, Heavy and SkipInCI traits; earlier incorrectly labeled runs are identified.
 - **Completed-run progress isolation**: ignore progress from completed runs, including after a subsequent run starts.
@@ -697,7 +698,6 @@ effort × expected impact.
 
 ### Small wins, low risk
 
-- **Review related tests for parameterization** after the current tasks are finished. Combine cases only where it improves clarity and maintainability, and preserve distinct coverage and useful failure diagnostics.
 - ~~**`.editorconfig` consolidation — delete dead `.editconfig` and merge its rules.**~~
   _Shipped on `chore/editorconfig-consolidation`. See `CHANGELOG.md [Unreleased] → Chore`._
 
