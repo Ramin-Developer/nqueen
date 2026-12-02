@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Canceled-run progress** (`fix/stale-progress-after-cancel`): discard queued progress from a canceled simulation, including after a new run starts; added dispatcher-based regression tests.
+
 - **IDE suggestion cleanup** (`refactor/address-ide-suggestions`): modernized chessboard observable properties, made the visualization prefix input read-only, simplified test syntax, and replaced single-value benchmark parameters with fixed defaults. Those single-size benchmark reports no longer show a `BoardSize` parameter column.
 
 - **Cancel simulation on disposal** (`fix/cancel-simulation-on-dispose`): signal cancellation and release a paused solver when the MainViewModel is disposed; defer run-owned cleanup until the simulation unwinds and ignore late progress/solution callbacks.

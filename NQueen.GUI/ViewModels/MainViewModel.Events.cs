@@ -239,17 +239,15 @@ public sealed partial class MainViewModel
     }
 
     // --- Progress sink callback (replaces the former ProgressValueChanged event handler) ---
-    // Invoked through the per-run Progress<ProgressInfo> built in SimulateAsync. The Guid
-    // run-correlation token is gone: a fresh sink is created per simulation, so a previous
-    // run's callbacks can no longer reach this instance.
-    private void OnProgressReported(ProgressInfo info)
+    // Progress<T> can deliver queued callbacks after cancellation, so check the originating token.
+    private void OnProgressReported(ProgressInfo info, CancellationToken cancellationToken)
     {
-        if (_disposed || CancellationTokenSource?.IsCancellationRequested == true)
+        if (_disposed || cancellationToken.IsCancellationRequested)
             return;
 
         _uiDispatcher.Invoke(() =>
         {
-            if (_disposed)
+            if (_disposed || cancellationToken.IsCancellationRequested)
                 return;
 
             if (SolutionMode == SolutionMode.Single && DisplayMode == DisplayMode.Visualize)
