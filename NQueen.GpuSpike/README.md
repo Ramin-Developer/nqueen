@@ -126,6 +126,24 @@ Nsight Compute 2026.4.1 was available, but querying GPU metrics returned `ERR_NV
 
 Reproduce the timing runs after building Release with `dotnet NQueen.GpuSpike\bin\Release\net11.0\NQueen.GpuSpike.dll 19 --skip-cpu-baseline`; add `--unique` for Unique.
 
+### Elevated detailed shared-stack capture
+
+After the preceding permission denial, two Nsight Compute 2026.4.1 captures succeeded in a single user-approved elevated session without changing NVIDIA counter permissions. A fresh Release build of the actual spike referenced the production `NQueen.Gpu` shared kernel. The environment was Windows WDDM, RTX 4060, driver 610.88, ILGPU 1.5.3, SDK 11.0.101, N=19 All, depth 6, 100% GPU and 32,768 tasks per full batch. A separate unprofiled complete run verified 4,968,057,848. Each profiled process was stopped after its selected capture; it did not itself verify the full count.
+
+| Metric | First batch | Batch 17 |
+|---|---:|---:|
+| Kernel replay passes | 22 | 24 |
+| Profiled duration | 131.48 ms | 210.24 ms |
+| Achieved occupancy | 49.71% | 50.98% |
+| Active threads per warp | 10.53 / 32 | 10.39 / 32 |
+| Scheduler cycles with no eligible warp | 42.10% | 40.21% |
+| L2 throughput / peak | 68.23% | 72.26% |
+| DRAM throughput / peak | 0.55% | 0.58% |
+
+Each capture targeted one 256-block launch of `Kernel_CountSharedKernel`, with 128 threads per block. The preceding one-task launch was warm-up; kernel replay skips were 1 and 17. Replay duration is not ordinary application timing. Two batches do not represent all 36; GPU load was not isolated. A warning reported slow workload launching, but both captures completed. No driver safety or cancellation-latency conclusion follows.
+
+Sampled instruction dependencies include a local-memory load followed by a long-scoreboard consumer, but the generated instructions lacked C# line attribution. Backtracking state is a possible avenue for an independently implemented experiment, not a confirmed source-level cause or speedup. Reducing shared-memory use to improve theoretical occupancy is also a hypothesis; higher occupancy alone does not establish improved performance. No production code was changed.
+
 ## Compact prefix storage (2026-12-15)
 
 Tasks store only the `depth` occupied board rows instead of `N` rows. Both CPU and GPU task consumers use that prefix stride; list growth and copies remain. This is a peak-memory optimization, not a confirmed leak fix.
