@@ -145,7 +145,6 @@ public sealed partial class MainViewModel
                 {
                     StopVisualizationTimer();
                     StopProgressHeartbeat();
-                    _batchedSolutions.Clear();
                     ResetSimulationState();
                     _progressPercent = 0;
                     _progressFinalized = false;
@@ -168,6 +167,7 @@ public sealed partial class MainViewModel
             _simulationInFlight = false;
             if (_disposed || cancellationToken.IsCancellationRequested)
             {
+                _batchedSolutions.Clear();
                 runCancellationSource.Dispose();
                 if (!_disposed)
                     CancellationTokenSource = new CancellationTokenSource();

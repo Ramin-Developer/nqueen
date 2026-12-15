@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **ViewModel retention cleanup**: release completed results on disposal and buffered solutions after canceled or disposed runs finish; add managed-object lifetime regression tests.
+
 - **Simulation result reset**: clear the previous result when starting, canceling, or resetting a simulation, preventing stale counts and retained solution lists.
 
 - **GPU shared stack**: use a shared-memory DFS stack on capable CUDA accelerators, retaining the local-stack path elsewhere. Matched N=19 comparisons were faster with verified counts; see `NQueen.GpuSpike/README.md` for measurements and limitations.
