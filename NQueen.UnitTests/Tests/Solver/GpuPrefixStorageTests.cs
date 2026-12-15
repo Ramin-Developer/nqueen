@@ -1,6 +1,3 @@
-using NQueen.Gpu;
-using System.Reflection;
-
 namespace NQueen.UnitTests.Tests.Solver;
 
 [Trait("Category", "Solver")]
@@ -12,17 +9,13 @@ public class GpuPrefixStorageTests
     [InlineData(10, 9)]
     public void GeneratedBoards_ContainExactlyTheOccupiedPrefixRows(int n, int depth)
     {
-        var type = typeof(GpuSymmetryCounter).GetNestedType("TaskSet", BindingFlags.NonPublic)!;
-        var tasks = Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-            null, [n, depth, CancellationToken.None], null)!;
-        type.GetMethod("Generate")!.Invoke(tasks, null);
-        var metadata = (List<uint>)type.GetProperty("Metadata")!.GetValue(tasks)!;
-        var states = (List<ulong>)type.GetProperty("States")!.GetValue(tasks)!;
-        var boards = (List<uint>)type.GetProperty("Boards")!.GetValue(tasks)!;
-        int count = metadata.Count / 5;
+        var tasks = GpuTaskSetTestHelper.CreateTasks(n, depth);
+        var states = tasks.States;
+        var boards = tasks.Boards;
+        int count = tasks.Metadata.Length / 5;
         count.ShouldBeGreaterThan(0);
-        boards.Count.ShouldBe(count * depth);
-        states.Count.ShouldBe(count * 3);
+        boards.Length.ShouldBe(count * depth);
+        states.Length.ShouldBe(count * 3);
         for (int task = 0; task < count; task++)
         {
             ulong columns = 0, down = 0, up = 0;
