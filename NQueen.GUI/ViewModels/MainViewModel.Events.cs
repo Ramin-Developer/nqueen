@@ -240,7 +240,7 @@ public sealed partial class MainViewModel
 
     // --- Progress sink callback (replaces the former ProgressValueChanged event handler) ---
     // Progress<T> can deliver queued callbacks after the originating run has ended.
-    private void OnProgressReported(ProgressInfo info, CancellationToken cancellationToken, object progressRun)
+    private void OnProgressReported(ProgressInfo info, object progressRun, CancellationToken cancellationToken)
     {
         if (_disposed || cancellationToken.IsCancellationRequested || !ReferenceEquals(_activeProgressRun, progressRun))
             return;

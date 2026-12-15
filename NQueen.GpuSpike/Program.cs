@@ -1,0 +1,125 @@
+using ILGPU;
+using ILGPU.Runtime.Cuda;
+using NQueen.Domain.Enums;
+using NQueen.Domain.Interfaces;
+using NQueen.Domain.Models;
+using NQueen.Gpu;
+using NQueen.Kernel.Solvers;
+using System.Diagnostics;
+
+int splitDepth = args
+    .Where(argument => argument.StartsWith("--depth=", StringComparison.Ordinal))
+    .Select(argument => int.Parse(argument[8..]))
+    .DefaultIfEmpty(6)
+    .Single();
+int gpuPercent = args
+    .Where(argument => argument.StartsWith("--gpu-percent=", StringComparison.Ordinal))
+    .Select(argument => int.Parse(argument[14..]))
+    .DefaultIfEmpty(100)
+    .Single();
+bool skipCpuBaseline = args.Contains("--skip-cpu-baseline", StringComparer.Ordinal);
+bool cpuFirst = args.Contains("--cpu-first", StringComparer.Ordinal);
+bool verifySolver = args.Contains("--verify-solver", StringComparer.Ordinal);
+long[] expectedAll =
+[
+    0, 1, 0, 0, 2, 10, 4, 40, 92, 352, 724, 2680, 14200, 73712, 365596,
+    2279184, 14772512, 95815104, 666090624, 4968057848, 39029188884
+];
+int[] sizes = [.. args
+    .Where(argument => !argument.StartsWith("--depth=", StringComparison.Ordinal) &&
+                       !argument.StartsWith("--gpu-percent=", StringComparison.Ordinal) &&
+                       argument != "--skip-cpu-baseline" && argument != "--cpu-first" &&
+                       argument != "--verify-solver")
+    .Select(int.Parse)];
+if (sizes.Length == 0)
+    sizes = [16, 17, 18];
+
+if (sizes.Any(n => n is < 4 or > 20))
+    throw new ArgumentOutOfRangeException(nameof(args), "Prototype supports board sizes 4 through 20.");
+if (splitDepth is < 2 or > 19)
+    throw new ArgumentOutOfRangeException(nameof(args), "Split depth must be between 2 and 19.");
+if (gpuPercent is < 0 or > 100)
+    throw new ArgumentOutOfRangeException(nameof(args), "GPU task share must be between 0 and 100.");
+if (cpuFirst && skipCpuBaseline)
+    throw new ArgumentException("--cpu-first cannot be combined with --skip-cpu-baseline.");
+
+if (verifySolver)
+{
+    foreach (int n in sizes)
+    {
+        using var solver = new BitmaskSolver(n, SolutionMode.All, DisplayMode.Hide, new NoopFormatter())
+        {
+            UseGpuCountOnly = true,
+            UseCountOnlyAllMode = true,
+            GpuAllCounter = new CudaAllCounter()
+        };
+        var watch = Stopwatch.StartNew();
+        ulong count = solver.Solve().SolutionsCount;
+        watch.Stop();
+        Console.WriteLine($"N={n}: GPU solver={count:N0}, expected={expectedAll[n]:N0}, elapsed={watch.Elapsed.TotalMilliseconds:N0} ms (includes initialization)");
+        if (count != (ulong)expectedAll[n])
+            throw new InvalidOperationException($"GPU solver count validation failed at N={n}.");
+    }
+    return;
+}
+
+var initializationWatch = Stopwatch.StartNew();
+using var context = Context.Create(builder => builder.Cuda());
+var device = context.GetPreferredDevice(preferCPU: false);
+using var accelerator = device.CreateAccelerator(context);
+initializationWatch.Stop();
+Console.WriteLine($"GPU: {accelerator.Name} ({accelerator.AcceleratorType}); initialization={initializationWatch.Elapsed.TotalMilliseconds:N0} ms");
+Console.WriteLine($"Approach: symmetry-reduced prefixes at depth {splitDepth}; GPU task share {gpuPercent}%, CPU task share {100 - gpuPercent}%.");
+
+foreach (int n in sizes)
+{
+    (long Count, TimeSpan Elapsed)? cpuResult = cpuFirst ? RunCpu(n) : null;
+    var gpuWatch = Stopwatch.StartNew();
+    var (Count, TaskCount, PrefixGenerationTime) = GpuSymmetryCounter.Count(accelerator, n, splitDepth, gpuPercent);
+    gpuWatch.Stop();
+    long gpuCount = Count;
+    bool gpuOk = gpuCount == expectedAll[n];
+    Console.WriteLine(
+        $"N={n}: result={gpuCount:N0} [{(gpuOk ? "OK" : "MISMATCH")}] tasks={TaskCount:N0} " +
+        $"prefix={PrefixGenerationTime.TotalMilliseconds:N0} ms end-to-end={gpuWatch.Elapsed.TotalMilliseconds:N0} ms");
+
+    if (!skipCpuBaseline)
+    {
+        cpuResult ??= RunCpu(n);
+        var (cpuCount, cpuElapsed) = cpuResult.Value;
+        bool cpuOk = cpuCount == expectedAll[n];
+        Console.WriteLine(
+            $"    CPU all-core={cpuCount:N0} [{(cpuOk ? "OK" : "MISMATCH")}] {cpuElapsed.TotalMilliseconds:N0} ms " +
+            $"speedup={cpuElapsed.TotalMilliseconds / gpuWatch.Elapsed.TotalMilliseconds:N2}x " +
+            $"order={(cpuFirst ? "CPU-first" : "GPU-first")}");
+
+        if (!gpuOk || !cpuOk || gpuCount != cpuCount)
+            throw new InvalidOperationException($"Count validation failed at N={n}.");
+    }
+    else if (!gpuOk)
+    {
+        throw new InvalidOperationException($"Count validation failed at N={n}.");
+    }
+}
+
+static (long Count, TimeSpan Elapsed) RunCpu(int n)
+{
+    var cpuWatch = Stopwatch.StartNew();
+    using var cpuSolver = new BitmaskSolver(n, SolutionMode.All, DisplayMode.Hide, new NoopFormatter())
+    {
+        EnableEvents = false,
+        UseParallel = true,
+        UseCountOnlyAllMode = true,
+        EnableHalfBoardRestriction = n >= 15,
+        ParallelRootSplitDepth = 3,
+        UseAdaptiveDepth = true
+    };
+    long cpuCount = (long)cpuSolver.Solve().SolutionsCount;
+    cpuWatch.Stop();
+    return (cpuCount, cpuWatch.Elapsed);
+}
+
+internal sealed class NoopFormatter : ISolutionFormatter
+{
+    public string FormatSolutions(IReadOnlyList<Position> positions, IndexingType indexingType, int noOfQueensPerLine) => string.Empty;
+}

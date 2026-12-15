@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0-windows</TargetFramework>
@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NQueen.Domain\NQueen.Domain.csproj" />
+    <ProjectReference Include="..\NQueen.Gpu\NQueen.Gpu.csproj" />
     <ProjectReference Include="..\NQueen.Kernel\NQueen.Kernel.csproj" />
     <ProjectReference Include="..\NQueen.Shared\NQueen.Shared.csproj" />
   </ItemGroup>

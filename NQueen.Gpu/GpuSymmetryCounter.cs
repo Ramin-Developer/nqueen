@@ -1,0 +1,526 @@
+using ILGPU;
+using ILGPU.Runtime;
+using System.Diagnostics;
+
+namespace NQueen.Gpu;
+
+internal static class GpuSymmetryCounter
+{
+    private const int MaxN = 20;
+    private const int BatchSize = 32768;
+
+    public static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) Count(
+        Accelerator accelerator, int n, int splitDepth, int gpuPercent = 100,
+        Action<double>? reportProgress = null, CancellationToken cancellation = default)
+    {
+        ArgumentNullException.ThrowIfNull(accelerator);
+        if (n is < 4 or > MaxN)
+            throw new ArgumentOutOfRangeException(nameof(n));
+        if (splitDepth is < 2 or > 19)
+            throw new ArgumentOutOfRangeException(nameof(splitDepth));
+        if (gpuPercent is < 0 or > 100)
+            throw new ArgumentOutOfRangeException(nameof(gpuPercent));
+
+        cancellation.ThrowIfCancellationRequested();
+        int depth = Math.Min(splitDepth, n - 1);
+        var generationWatch = Stopwatch.StartNew();
+        var tasks = new TaskSet(n, depth, cancellation);
+        tasks.Generate();
+        generationWatch.Stop();
+        int taskCount = tasks.Metadata.Count / 5;
+        if (taskCount == 0)
+            return (0, 0, generationWatch.Elapsed);
+
+        uint[] taskMetadata = [.. tasks.Metadata];
+        ulong[] taskStates = [.. tasks.States];
+        uint[] taskBoards = [.. tasks.Boards];
+        bool[] gpuTasks = new bool[taskCount];
+        List<int> gpuTaskIndices = [];
+        for (int taskIndex = 0; taskIndex < taskCount; taskIndex++)
+        {
+            if ((taskIndex & 4095) == 0)
+                cancellation.ThrowIfCancellationRequested();
+            bool useGpu = gpuPercent == 100 ||
+                (gpuPercent != 0 && (long)(taskIndex + 1) * gpuPercent / 100 > (long)taskIndex * gpuPercent / 100);
+            gpuTasks[taskIndex] = useGpu;
+            if (useGpu)
+                gpuTaskIndices.Add(taskIndex);
+        }
+
+        ulong[] cpuPartialCounts = new ulong[taskCount];
+        Task? cpuWork = gpuPercent == 100 ? null : Task.Run(() =>
+            Parallel.For(
+                0,
+                taskCount,
+                () => new CpuTaskState(),
+                (taskIndex, _, state) =>
+                {
+                    if (!gpuTasks[taskIndex])
+                        cpuPartialCounts[taskIndex] = CountCpuTask(taskIndex, n, depth, taskMetadata, taskStates, taskBoards, state.Board, state.Stack);
+                    return state;
+                },
+                _ => { }));
+
+        ulong gpuTotal = 0;
+        if (gpuTaskIndices.Count > 0)
+        {
+            using var metadata = accelerator.Allocate1D(taskMetadata);
+            using var states = accelerator.Allocate1D(taskStates);
+            using var boards = accelerator.Allocate1D(taskBoards);
+            using var taskMap = accelerator.Allocate1D([.. gpuTaskIndices]);
+            using var output = accelerator.Allocate1D<ulong>(taskCount);
+            output.MemSetToZero();
+
+            var kernel = accelerator.LoadAutoGroupedKernel<
+                Index1D, ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int>(
+                CountKernel);
+            kernel(accelerator.DefaultStream, 1, metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, 0, taskCount);
+            accelerator.Synchronize();
+
+            for (int offset = 0; offset < gpuTaskIndices.Count; offset += BatchSize)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                int batchLength = Math.Min(BatchSize, gpuTaskIndices.Count - offset);
+                kernel(accelerator.DefaultStream, batchLength, metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, offset, taskCount);
+                accelerator.Synchronize();
+                cancellation.ThrowIfCancellationRequested();
+                if (gpuPercent == 100)
+                    reportProgress?.Invoke(99.0 * (offset + batchLength) / gpuTaskIndices.Count);
+            }
+
+            ulong[] gpuPartialCounts = output.GetAsArray1D();
+            foreach (ulong partial in gpuPartialCounts)
+                gpuTotal += partial;
+        }
+
+        cpuWork?.GetAwaiter().GetResult();
+        cancellation.ThrowIfCancellationRequested();
+        ulong total = gpuTotal;
+        foreach (ulong partial in cpuPartialCounts)
+            total += partial;
+        return (checked((long)total), taskCount, generationWatch.Elapsed);
+    }
+
+    private static ulong CountCpuTask(int taskIndex, int n, int depth, uint[] metadata, ulong[] states, uint[] prefixes, uint[] board, uint[] stack)
+    {
+        int metadataBase = taskIndex * 5;
+        int stateBase = taskIndex * 3;
+        int prefixBase = taskIndex * n;
+        bool corner = metadata[metadataBase] != 0;
+        int bound1 = (int)metadata[metadataBase + 1];
+        int bound2 = (int)metadata[metadataBase + 2];
+        uint lastMask = metadata[metadataBase + 3];
+        uint endBit = metadata[metadataBase + 4];
+        uint mask = (1u << n) - 1u;
+        uint sideMask = (1u << (n - 1)) | 1u;
+        uint topBit = 1u << (n - 1);
+        int sizeE = n - 1;
+        for (int row = 0; row < depth; row++)
+            board[row] = prefixes[prefixBase + row];
+
+        ulong columns = states[stateBase];
+        ulong diagonalDown = states[stateBase + 1];
+        ulong diagonalUp = states[stateBase + 2];
+        ulong count = 0;
+        int y = depth;
+        uint available = GetAvailable(columns, diagonalDown, diagonalUp, y, sizeE, mask, corner, bound1, bound2, sideMask);
+        while (true)
+        {
+            if (y == sizeE)
+            {
+                uint attacks = (uint)(diagonalDown >> y) | (uint)(diagonalUp >> (sizeE - y));
+                uint leafBits = ~( (uint)columns | attacks ) & mask;
+                if (corner)
+                {
+                    if (leafBits != 0)
+                        count += 8ul;
+                }
+                else if (leafBits != 0 && (leafBits & lastMask) == 0)
+                {
+                    board[y] = leafBits;
+                    count += (uint)Classify(board, sizeE, bound1, bound2, topBit, endBit);
+                }
+
+                if (y == depth)
+                    break;
+                y--;
+                uint placed = board[y];
+                columns ^= placed;
+                diagonalDown ^= (ulong)placed << y;
+                diagonalUp ^= (ulong)placed << (sizeE - y);
+                available = stack[y];
+                continue;
+            }
+
+            if (available == 0)
+            {
+                if (y == depth)
+                    break;
+                y--;
+                uint placed = board[y];
+                columns ^= placed;
+                diagonalDown ^= (ulong)placed << y;
+                diagonalUp ^= (ulong)placed << (sizeE - y);
+                available = stack[y];
+                continue;
+            }
+
+            uint bit = available & (0u - available);
+            available &= available - 1;
+            stack[y] = available;
+            board[y] = bit;
+            columns |= bit;
+            diagonalDown |= (ulong)bit << y;
+            diagonalUp |= (ulong)bit << (sizeE - y);
+            y++;
+            available = GetAvailable(columns, diagonalDown, diagonalUp, y, sizeE, mask, corner, bound1, bound2, sideMask);
+        }
+
+        return count;
+    }
+
+    private static void CountKernel(
+        Index1D index,
+        ArrayView<uint> metadata,
+        ArrayView<ulong> states,
+        ArrayView<uint> prefixes,
+        ArrayView<int> taskIndices,
+        ArrayView<ulong> output,
+        int n,
+        uint mask,
+        int depth,
+        int offset,
+        int taskCount)
+    {
+        int localIndex = (int)index;
+        int mappedIndex = localIndex + offset;
+        if (mappedIndex >= taskIndices.Length)
+            return;
+        int taskIndex = taskIndices[mappedIndex];
+        if (taskIndex >= taskCount)
+            return;
+
+        var board = LocalMemory.Allocate1D<uint>(MaxN);
+        var stack = LocalMemory.Allocate1D<uint>(MaxN);
+        int metadataBase = taskIndex * 5;
+        int stateBase = taskIndex * 3;
+        int prefixBase = taskIndex * n;
+        bool corner = metadata[metadataBase] != 0;
+        int bound1 = (int)metadata[metadataBase + 1];
+        int bound2 = (int)metadata[metadataBase + 2];
+        uint lastMask = metadata[metadataBase + 3];
+        uint endBit = metadata[metadataBase + 4];
+        uint sideMask = (1u << (n - 1)) | 1u;
+        uint topBit = 1u << (n - 1);
+        int sizeE = n - 1;
+
+        for (int row = 0; row < depth; row++)
+            board[row] = prefixes[prefixBase + row];
+
+        ulong columns = states[stateBase];
+        ulong diagonalDown = states[stateBase + 1];
+        ulong diagonalUp = states[stateBase + 2];
+        ulong count = 0;
+        int y = depth;
+        uint available = GetAvailable(columns, diagonalDown, diagonalUp, y, sizeE, mask, corner, bound1, bound2, sideMask);
+
+        while (true)
+        {
+            if (y == sizeE)
+            {
+                uint attacks = (uint)(diagonalDown >> y) | (uint)(diagonalUp >> (sizeE - y));
+                uint leafBits = ~( (uint)columns | attacks ) & mask;
+                if (corner)
+                {
+                    if (leafBits != 0)
+                        count += 8ul;
+                }
+                else if (leafBits != 0 && (leafBits & lastMask) == 0)
+                {
+                    board[y] = leafBits;
+                    count += (uint)Classify(board, sizeE, bound1, bound2, topBit, endBit);
+                }
+
+                if (y == depth)
+                    break;
+                y--;
+                uint placed = board[y];
+                columns ^= placed;
+                diagonalDown ^= (ulong)placed << y;
+                diagonalUp ^= (ulong)placed << (sizeE - y);
+                available = stack[y];
+                continue;
+            }
+
+            if (available == 0)
+            {
+                if (y == depth)
+                    break;
+                y--;
+                uint placed = board[y];
+                columns ^= placed;
+                diagonalDown ^= (ulong)placed << y;
+                diagonalUp ^= (ulong)placed << (sizeE - y);
+                available = stack[y];
+                continue;
+            }
+
+            uint bit = available & (0u - available);
+            available &= available - 1;
+            stack[y] = available;
+            board[y] = bit;
+            columns |= bit;
+            diagonalDown |= (ulong)bit << y;
+            diagonalUp |= (ulong)bit << (sizeE - y);
+            y++;
+            available = GetAvailable(columns, diagonalDown, diagonalUp, y, sizeE, mask, corner, bound1, bound2, sideMask);
+        }
+
+        output[taskIndex] = count;
+    }
+
+    private static uint GetAvailable(ulong columns, ulong diagonalDown, ulong diagonalUp, int row, int sizeE, uint mask, bool corner, int bound1, int bound2, uint sideMask)
+    {
+        uint attacks = (uint)(diagonalDown >> row) | (uint)(diagonalUp >> (sizeE - row));
+        uint available = ~((uint)columns | attacks) & mask;
+        if (corner)
+        {
+            if (row < bound1)
+                available &= ~2u;
+        }
+        else if (row < bound1)
+        {
+            available &= ~sideMask;
+        }
+        else if (row == bound2)
+        {
+            if (((uint)columns & sideMask) == 0)
+                return 0;
+            if (((uint)columns & sideMask) != sideMask)
+                available &= sideMask;
+        }
+        return available;
+    }
+
+    private static int Classify(ArrayView<uint> board, int sizeE, int bound1, int bound2, uint topBit, uint endBit)
+    {
+        int own;
+        int you;
+        uint bit;
+        uint ptr;
+
+        if (board[bound2] == 1u)
+        {
+            for (ptr = 2u, own = 1; own <= sizeE; own++, ptr <<= 1)
+            {
+                bit = 1u;
+                for (you = sizeE; board[you] != ptr && board[own] >= bit; you--)
+                    bit <<= 1;
+                if (board[own] > bit)
+                    return 0;
+                if (board[own] < bit)
+                    break;
+            }
+            if (own > sizeE)
+                return 2;
+        }
+
+        if (board[sizeE] == endBit)
+        {
+            for (you = sizeE - 1, own = 1; own <= sizeE; own++, you--)
+            {
+                bit = 1u;
+                for (ptr = topBit; ptr != board[you] && board[own] >= bit; ptr >>= 1)
+                    bit <<= 1;
+                if (board[own] > bit)
+                    return 0;
+                if (board[own] < bit)
+                    break;
+            }
+            if (own > sizeE)
+                return 4;
+        }
+
+        if (board[bound1] == topBit)
+        {
+            for (ptr = topBit >> 1, own = 1; own <= sizeE; own++, ptr >>= 1)
+            {
+                bit = 1u;
+                for (you = 0; board[you] != ptr && board[own] >= bit; you++)
+                    bit <<= 1;
+                if (board[own] > bit)
+                    return 0;
+                if (board[own] < bit)
+                    break;
+            }
+        }
+
+        return 8;
+    }
+
+    private static int Classify(uint[] board, int sizeE, int bound1, int bound2, uint topBit, uint endBit)
+    {
+        int own;
+        int you;
+        uint bit;
+        uint ptr;
+
+        if (board[bound2] == 1u)
+        {
+            for (ptr = 2u, own = 1; own <= sizeE; own++, ptr <<= 1)
+            {
+                bit = 1u;
+                for (you = sizeE; board[you] != ptr && board[own] >= bit; you--)
+                    bit <<= 1;
+                if (board[own] > bit)
+                    return 0;
+                if (board[own] < bit)
+                    break;
+            }
+            if (own > sizeE)
+                return 2;
+        }
+
+        if (board[sizeE] == endBit)
+        {
+            for (you = sizeE - 1, own = 1; own <= sizeE; own++, you--)
+            {
+                bit = 1u;
+                for (ptr = topBit; ptr != board[you] && board[own] >= bit; ptr >>= 1)
+                    bit <<= 1;
+                if (board[own] > bit)
+                    return 0;
+                if (board[own] < bit)
+                    break;
+            }
+            if (own > sizeE)
+                return 4;
+        }
+
+        if (board[bound1] == topBit)
+        {
+            for (ptr = topBit >> 1, own = 1; own <= sizeE; own++, ptr >>= 1)
+            {
+                bit = 1u;
+                for (you = 0; board[you] != ptr && board[own] >= bit; you++)
+                    bit <<= 1;
+                if (board[own] > bit)
+                    return 0;
+                if (board[own] < bit)
+                    break;
+            }
+        }
+
+        return 8;
+    }
+
+    private sealed class CpuTaskState
+    {
+        public uint[] Board { get; } = new uint[MaxN];
+        public uint[] Stack { get; } = new uint[MaxN];
+    }
+
+    private sealed class TaskSet(int n, int depth, CancellationToken cancellation)
+    {
+        private readonly int _sizeE = n - 1;
+        private readonly uint _mask = (1u << n) - 1u;
+        private readonly uint _topBit = 1u << (n - 1);
+        private readonly uint[] _board = new uint[n];
+
+        public List<uint> Metadata { get; } = [];
+        public List<ulong> States { get; } = [];
+        public List<uint> Boards { get; } = [];
+
+        public void Generate()
+        {
+            for (int bound1 = 2; bound1 < _sizeE; bound1++)
+            {
+                uint bit = 1u << bound1;
+                _board[0] = 1u;
+                _board[1] = bit;
+                Expand(true, bound1, bound1, 2, (2u | bit) << 1, 1u | bit, bit >> 1, 0, 0);
+            }
+
+            for (int bound1 = 1, bound2 = _sizeE - 1; bound1 < bound2; bound1++, bound2--)
+            {
+                uint sideMask = _topBit | 1u;
+                uint lastMask = sideMask;
+                uint endBit = _topBit >> 1;
+                for (int i = 0; i < bound1 - 1; i++)
+                {
+                    lastMask |= (lastMask >> 1) | (lastMask << 1);
+                    endBit >>= 1;
+                }
+
+                uint bit = 1u << bound1;
+                _board[0] = bit;
+                Expand(false, bound1, bound2, 1, bit << 1, bit, bit >> 1, lastMask, endBit);
+            }
+        }
+
+        private void Expand(
+            bool corner,
+            int bound1,
+            int bound2,
+            int row,
+            uint left,
+            uint down,
+            uint right,
+            uint lastMask,
+            uint endBit)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (row == depth)
+            {
+                Metadata.Add(corner ? 1u : 0u);
+                Metadata.Add((uint)bound1);
+                Metadata.Add((uint)bound2);
+                Metadata.Add(lastMask);
+                Metadata.Add(endBit);
+                ulong columns = 0;
+                ulong diagonalDown = 0;
+                ulong diagonalUp = 0;
+                for (int i = 0; i < depth; i++)
+                {
+                    ulong bit = _board[i];
+                    columns |= bit;
+                    diagonalDown |= bit << i;
+                    diagonalUp |= bit << (_sizeE - i);
+                }
+                States.Add(columns);
+                States.Add(diagonalDown);
+                States.Add(diagonalUp);
+                for (int i = 0; i < n; i++)
+                    Boards.Add(i < depth ? _board[i] : 0u);
+                return;
+            }
+
+            uint bitmap = _mask & ~(left | down | right);
+            uint sideMask = _topBit | 1u;
+            if (corner)
+            {
+                if (row < bound1)
+                    bitmap &= ~2u;
+            }
+            else if (row < bound1)
+            {
+                bitmap &= ~sideMask;
+            }
+            else if (row == bound2)
+            {
+                if ((down & sideMask) == 0)
+                    return;
+                if ((down & sideMask) != sideMask)
+                    bitmap &= sideMask;
+            }
+
+            while (bitmap != 0)
+            {
+                uint bit = bitmap & (0u - bitmap);
+                bitmap &= bitmap - 1;
+                _board[row] = bit;
+                Expand(corner, bound1, bound2, row + 1, (left | bit) << 1, down | bit, (right | bit) >> 1, lastMask, endBit);
+            }
+        }
+    }
+}

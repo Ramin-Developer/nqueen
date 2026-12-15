@@ -5,6 +5,7 @@ namespace NQueen.ViewModelTests.Tests.Main;
 public class SimulationFailureTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
+    private static readonly int[] s_sampleRows = [1, 3, 0, 2];
 
     [Theory]
     [InlineData(false, DisplayMode.Hide)]
@@ -23,7 +24,7 @@ public class SimulationFailureTests
                 if (++calls == 1)
                 {
                     failedContext = context;
-                    context.OnSolutionFound!.Report(new SolutionFoundInfo(new[] { 1, 3, 0, 2 }, 4, 0));
+                    context.OnSolutionFound!.Report(new SolutionFoundInfo(s_sampleRows, 4, 0));
                     context.OnProgress!.Report(new ProgressInfo(75));
                     await release.Task;
                     if (returnNull)

@@ -17,7 +17,7 @@ public class MainViewModelPositiveTests
         await TestHelpers.WaitForSimulationCompletionAsync(mainVm);
 
         await TestHelpers.WaitForConditionAsync(() =>
-            mainVm.ObservableSolutions.Any(), TimeSpan.FromSeconds(5));
+            mainVm.ObservableSolutions.Count > 0, TimeSpan.FromSeconds(5));
 
         // Assert
         AssertionHelpers.AssertSolutionsState(mainVm);

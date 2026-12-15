@@ -12,6 +12,12 @@
   <Project Path="NQueen.Domain/NQueen.Domain.csproj">
     <Platform Solution="*|x64" Project="x64" />
   </Project>
+  <Project Path="NQueen.Gpu/NQueen.Gpu.csproj">
+    <Platform Solution="*|x64" Project="x64" />
+  </Project>
+  <Project Path="NQueen.GpuSpike/NQueen.GpuSpike.csproj">
+    <Platform Project="x64" />
+  </Project>
   <Project Path="NQueen.GUI/NQueen.GUI.csproj">
     <Platform Solution="*|x64" Project="x64" />
   </Project>

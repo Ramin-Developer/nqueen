@@ -23,14 +23,9 @@ in the same change that touches `CHANGELOG.md`.
 > **Keep in mind.** N=20 Unique CountOnly stays a real simulation path; verify displayed counts
 > against the canonical value (`4,878,666,808`) before using a run as perf evidence.
 >
-> **Next task.** GUI Coverage track complete (phase 2: GUI 91.2 / 75.4 %); the dead
-> `BitmaskParallelEngine` N>=18 prefix-prune path was removed. Next: pick from the backlogs.
-> New kernel perf work is deferred as low value: iterative DFS,
-> SIMD, `Backtrack2` bounds elision and penultimate-row inlining all measured within noise. Q27-style
-> border pre-placement was prototyped: correct for N=4..18 but 1.7x slower at N=18
-> (5,170 vs 3,108 ms All CountOnly); reverted. Matching Q27 would need specialised
-> per-constellation DFS variants (very high effort) - not pursued.
-> .NET 11 GA versus .NET 10 measurements are recorded in `docs/BASELINE-RESULTS.md`; gains were small and workload-dependent.
+> **Current investigation.** `investigate/gpu-countonly-rtx4060` adds an opt-in CUDA All / Hide / CountOnly backend for N=4–20; CPU remains the default. The user reported GPU GUI times of 1.4/9.2/75 s for N=18/19/20; solution counts were not reported. The Release solver independently returned the canonical N=20 count in 72.58 s including initialization. The full Debug suite passed 851 tests. Static CPU/GPU splits were slower than GPU-only at N=18–20; device errors are reported without a silent CPU fallback, and cancellation is observed between batches. After committing, revisit the storage-mode and GPU checkbox labels as a separate follow-up.
+>
+> Earlier CPU-kernel work (iterative DFS, SIMD, `Backtrack2` bounds elision and penultimate-row inlining) measured within noise. Q27-style border pre-placement was correct for N=4..18 but 1.7x slower at N=18 (5,170 vs 3,108 ms All CountOnly); reverted. .NET 11 GA versus .NET 10 measurements are recorded in `docs/BASELINE-RESULTS.md`; gains were small and workload-dependent.
 
 Historical shipped work lives under **Recently shipped** and **Backlog — Kernel Performance** below.
 Keep this top section short: current state, next task, and only the warnings needed for the next session.
@@ -42,9 +37,9 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Item | Value |
 |---|---|
 | Latest release | **1.0.0** — 2026-05-29 (merged from `refactor/consolidate`) |
-| Active branch | `main` — solver-mode parity track complete (through PR #58); no track in flight. |
+| Active branch | `investigate/gpu-countonly-rtx4060` — opt-in CUDA All CountOnly integration and validation in progress; CPU remains the default. |
 | Target framework | .NET 11 / C# 15 (`net11.0` / `net11.0-windows` for GUI) |
-| Test count | **819 / 819 passing** (Unit 612 + ViewModel 207, unfiltered Release); **773 / 773 passing** (Unit 566 + ViewModel 207, fast CI subset with coverage). Earlier runs labeled non-Slow used an incorrect `Category!=Slow` filter. |
+| Test count | **851 / 851 passing** (Unit 628 + ViewModel 223, unfiltered Debug); historical fast coverage: **773 / 773** (Unit 566 + ViewModel 207, Release). Earlier runs labeled non-Slow used an incorrect `Category!=Slow` filter. |
 | Code coverage | **94.4 % line / 82.6 % branch** (merged Cobertura report including TestShared, 773 fast-subset tests, Release, 2026-12-02). GUI: **94.2 % line / 79.8 % branch**. The previous 93.9 % / 82.9 % measurement used an ineffective `Category!=Slow` filter and is not directly comparable. Run both test projects with `--filter "Speed!=Slow&Speed!=Heavy&SkipInCI!=true" --coverage --coverage-output-format cobertura` and merge their reports with `reportgenerator`. |
 | Build status | 0 errors / 0 reported warnings (full solution build); style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
@@ -661,7 +656,8 @@ effort × expected impact.
   — see Candidate queue #2 entry above for trace evidence._
 
 ### Investigations
-- **GPU offload (closed, not pursued).** ILGPU/CUDA prototype on RTX 4060 vs i7-14700K (count-all, N=14-18): GPU 0.6-1.15x CPU speed (i.e. mostly slower), and the prototype's GPU counts were incorrect. Not pursued: NVIDIA-only dependency, second solver to maintain, no benefit for Unique/Single/GUI.
+- **GPU offload, first prototype (closed, not pursued).** The earlier ILGPU/CUDA symmetry-class experiment split to depth 7 and used 64-bit diagonals; its Unique counts were correct at N=16–18 but 2.4–3.7x slower than CPU, due to warp divergence and per-thread stack/local-memory costs. An earlier All CountOnly spike at N=14–18 was mostly slower and had incorrect counts. No production dependency was added.
+- **GPU All CountOnly follow-up (active).** The RTX 4060 counter uses symmetry-reduced corner/side prefixes and weighted symmetry-class leaves. Canonical All counts validate N=4–20. Alternating-order N=20 runs measured 72.74/72.70 s GPU plus 0.14/0.18 s device initialization versus 188.97/193.14 s CPU. Static CPU/GPU task splits were slower than GPU-only at N=18–20. The GUI opt-in supports All / Hide / CountOnly at N=4–20; cancellation is cooperative between batches and device failures are reported. See `NQueen.GpuSpike/README.md` and the `[Unreleased]` changelog.
 
 - ~~**Solver-mode parity performance pass**~~ _Complete (PRs #52–#60): Console and GUI share
   `BitmaskSolverRunConfigurator` -> `BitmaskSolver`; Single/All/Unique/Materialize brought to

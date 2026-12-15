@@ -1,4 +1,4 @@
-﻿namespace NQueen.GUI.Infrastructure;
+namespace NQueen.GUI.Infrastructure;
 
 /// <summary>
 /// GUI (WPF) DI registration.
@@ -13,6 +13,7 @@ public static class GuiServiceCollectionExtensions
         services.AddTransient<ISaveFileDialogService, SaveFileDialogService>();
 
         // Solver (capped for UI responsiveness by default)
+        services.AddSingleton<IGpuAllCounter, NQueen.Gpu.CudaAllCounter>();
         services.AddBitmaskSolverServices(enableCap);
 
         // Windows / Views / ViewModels
