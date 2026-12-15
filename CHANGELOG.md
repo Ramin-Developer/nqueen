@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **NuGet package refresh** (`chore/nuget-refresh-2026-12`): updated Microsoft.Extensions.DependencyInjection and Hosting to 11.0.1, Microsoft.NET.Test.Sdk to 18.13.0, xunit.v3.core and assert to 4.0.4, and xunit.runner.visualstudio to 4.0.2. NuGet reported no known vulnerable packages.
+
 - **Test parameterization review** (`test/consolidate-related-cases`): reviewed the unit and ViewModel test projects for useful consolidation. Combined null-image converter null, empty, and whitespace cases into one theory with three separately reported rows; retained distinct tests where merging would obscure behavior or independent expectations.
 
 - **Fast-subset coverage refresh** (`docs/refresh-fast-coverage`): the corrected Release selection passed 773 tests and measured 94.4% line / 82.6% branch overall, including TestShared; GUI measured 94.2% / 79.8%. Historical results used a different test selection and are not directly comparable. Recorded the deferred review of related tests for useful parameterization.
