@@ -14,7 +14,9 @@ Run from the repository root:
 dotnet run -c Release --project NQueen.GpuSpike -- 16 17 18 19 20
 ```
 
-Pass `--unique` to compare Unique counts instead of All counts. The default split depth is 6. To test a different task granularity, pass `--depth=5` or `--depth=7` after the board sizes. `--gpu-percent=75` assigns roughly 75% of generated prefix tasks to the GPU and the rest to CPU workers, concurrently; valid values are 0–100. `--skip-cpu-baseline` skips the separate production-solver run for faster tuning sweeps, but canonical-count validation remains enabled. `--cpu-first` runs the production CPU comparison before the GPU counter, making it possible to alternate their order. `--verify-solver` instead runs the opt-in application solver path and validates its count; its timing includes CUDA initialization. Each GPU launch is batched and synchronized, but a fixed task count cannot guarantee execution below the Windows display-driver timeout.
+Pass `--unique` to compare Unique counts instead of All counts. The default split depth is 6. To test a different task granularity, pass `--depth=5` or `--depth=7` after the board sizes. `--gpu-percent=75` assigns roughly 75% of generated prefix tasks to the GPU and the rest to CPU workers, concurrently; valid values are 0–100. `--skip-cpu-baseline` skips the separate production-solver run for faster tuning sweeps, but canonical-count validation remains enabled. `--cpu-first` runs the production CPU comparison before the GPU counter, making it possible to alternate their order. `--verify-solver` instead runs the opt-in application solver path and validates its count; its timing includes CUDA initialization.
+
+The spike accepts `--batch-size=8192` to compare task counts per synchronized launch; the application continues to use 32,768. The spike reports the sum and maximum of host-observed launch-and-synchronization times, excluding the warm-up launch. These timings include host and driver overhead and scheduling delays, and are not GPU hardware profiling. A fixed task count cannot guarantee execution below the Windows display-driver timeout; longer batches can also delay cancellation. `--batch-size` cannot be combined with `--verify-solver` because the latter uses the application's default.
 
 ## Approach
 
@@ -33,6 +35,21 @@ The N=21 result is one user-reported run, not a controlled benchmark; GPU load, 
 At N=21 each generated prefix occupies 140 bytes in the device metadata, state, full-board prefix, task map, and output buffers, excluding allocation overhead. For illustration, 2 million prefixes would need about 267 MiB of those device buffers; the actual N=21 task count and memory peak are unmeasured, and host lists and copies add significant memory. A fixed 32,768-task batch does not guarantee a safe kernel duration on a Windows display GPU; a larger board could trigger the display-driver timeout or delay cancellation.
 
 Further validation should check N=21 All against its reference count and repeat Unique and smaller-board regressions. Record initialization, full elapsed time, memory, maximum batch duration and cancellation responsiveness where feasible. Use an alternate accelerator or other independent verification where feasible. Report hardware, load, failures and variance; do not describe the lookup as a CPU search benchmark. Batch sizing and display-driver safety remain open concerns.
+
+## Batch-size investigation (2026-12-15)
+
+Release spike, All / GPU-only, depth 6, ILGPU 1.5.3, SDK 11.0.101, RTX 4060, driver 610.88. Each run used a fresh process, validated its canonical count, and measured the counter end-to-end including prefix generation and kernel compilation but excluding CUDA initialization (0.13–0.19 s). Display GPU load was not controlled. N=19 runs were interleaved as 32,768 / 8,192 / 8,192 / 32,768 / 32,768 / 8,192; N=20 ran once at 8,192 then once at 32,768.
+
+| N | Batch size | End-to-end (s) | Maximum host-observed batch (s) |
+|---:|---:|---|---|
+| 19 | 32,768 | 9.488 / 9.616 / 9.656 | 0.399 / 0.407 / 0.408 |
+| 19 | 8,192 | 12.565 / 12.729 / 12.788 | 0.145 / 0.148 / 0.147 |
+| 20 | 32,768 | 74.622 | 2.190 |
+| 20 | 8,192 | 96.748 | 0.777 |
+
+N=19 prefix generation took 0.157–0.200 s; at N=20 it took 0.220–0.255 s. Synchronized batches accounted for 9.088–9.248 s at N=19 with the default batch and 74.121 s in the N=20 default run. These are host-observed elapsed times, not pure GPU execution or proof of a particular kernel bottleneck. A single `nvidia-smi` sample during the sweep showed 100% GPU utilization, which does not establish occupancy or rule out divergence. NVIDIA kernel profiling tools were unavailable, so local-memory use, occupancy, and divergence remain unmeasured.
+
+The smaller batch was about 32% slower by the N=19 means and about 30% slower in the single N=20 comparison, while reducing the observed maximum batch time. The N=20 comparison is not replicated, and none of these measurements guarantee cancellation latency or display-driver safety; the 2.190 s host time is not a GPU watchdog measurement. Production remains at 32,768; investigate with a GPU kernel profiler before proposing a different kernel or a batch-size change.
 
 ## Status
 

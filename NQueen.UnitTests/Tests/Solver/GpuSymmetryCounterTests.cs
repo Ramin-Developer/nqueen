@@ -61,6 +61,27 @@ public class GpuSymmetryCounterTests
         Assert.Throws<OperationCanceledException>(() => count(21, null, cancellation.Token));
     }
 
+    [Theory]
+    [InlineData(false, 92L)]
+    [InlineData(true, 12L)]
+    public void Count_WithSmallBatches_ReportsEachBatchAndPreservesResult(bool unique, long expected)
+    {
+        using var context = Context.Create(builder => builder.CPU());
+        using var accelerator = context.CreateCPUAccelerator(0);
+        List<TimeSpan> durations = [];
+        List<double> progress = [];
+        var (count, tasks, _) = GpuSymmetryCounter.Count(
+            accelerator, 8, 5, reportProgress: progress.Add, unique: unique,
+            batchSize: 10, reportBatchTime: durations.Add);
+
+        count.ShouldBe(expected);
+        durations.Count.ShouldBe((tasks + 9) / 10);
+        durations.Count.ShouldBeGreaterThan(1);
+        durations.ShouldAllBe(duration => duration >= TimeSpan.Zero);
+        progress.Count.ShouldBe(durations.Count);
+        progress[^1].ShouldBe(99.0);
+    }
+
     [Fact]
     public void Count_StopsWhenCancellationIsRequestedAfterBatch()
     {
@@ -89,5 +110,7 @@ public class GpuSymmetryCounterTests
         Assert.Throws<ArgumentOutOfRangeException>(() => GpuSymmetryCounter.Count(accelerator, 8, 20));
         Assert.Throws<ArgumentOutOfRangeException>(() => GpuSymmetryCounter.Count(accelerator, 8, 5, -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => GpuSymmetryCounter.Count(accelerator, 8, 5, 101));
+        Assert.Throws<ArgumentOutOfRangeException>(() => GpuSymmetryCounter.Count(accelerator, 8, 5, batchSize: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => GpuSymmetryCounter.Count(accelerator, 8, 5, batchSize: -1));
     }
 }
