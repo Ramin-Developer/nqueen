@@ -21,10 +21,8 @@ public class GpuSharedStackLaunchTests
     [InlineData("NVIDIA GeForce RTX 4070", AcceleratorType.Cuda, 128)]
     [InlineData("NVIDIA GeForce RTX 4060", AcceleratorType.CPU, 128)]
     public void SharedGroupSize_UsesMeasuredConfigurationOnlyForVerifiedDevice(
-        string acceleratorName, AcceleratorType acceleratorType, int expectedGroupSize)
-    {
+        string acceleratorName, AcceleratorType acceleratorType, int expectedGroupSize) =>
         GpuSymmetryCounter.GetSharedGroupSize(acceleratorName, acceleratorType).ShouldBe(expectedGroupSize);
-    }
 
     [Theory]
     [InlineData(64, 1, false)]
