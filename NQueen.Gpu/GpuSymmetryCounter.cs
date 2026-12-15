@@ -130,7 +130,7 @@ internal static class GpuSymmetryCounter
     {
         int metadataBase = taskIndex * 5;
         int stateBase = taskIndex * 3;
-        int prefixBase = taskIndex * n;
+        int prefixBase = taskIndex * depth;
         bool corner = metadata[metadataBase] != 0;
         int bound1 = (int)metadata[metadataBase + 1];
         int bound2 = (int)metadata[metadataBase + 2];
@@ -244,7 +244,7 @@ internal static class GpuSymmetryCounter
         var board = LocalMemory.Allocate1D<uint>(MaxN);
         int metadataBase = taskIndex * 5;
         int stateBase = taskIndex * 3;
-        int prefixBase = taskIndex * n;
+        int prefixBase = taskIndex * depth;
         bool corner = metadata[metadataBase] != 0;
         int bound1 = (int)metadata[metadataBase + 1];
         int bound2 = (int)metadata[metadataBase + 2];
@@ -531,8 +531,8 @@ internal static class GpuSymmetryCounter
                 States.Add(columns);
                 States.Add(diagonalDown);
                 States.Add(diagonalUp);
-                for (int i = 0; i < n; i++)
-                    Boards.Add(i < depth ? _board[i] : 0u);
+                for (int i = 0; i < depth; i++)
+                    Boards.Add(_board[i]);
                 return;
             }
 

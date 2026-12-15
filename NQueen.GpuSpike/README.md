@@ -32,7 +32,7 @@ For N=21 the stored reference counts are 39,333,324,973 Unique and 314,666,222,7
 
 The N=21 result is one user-reported run, not a controlled benchmark; GPU load, task distribution, batch duration, and initialization may affect elapsed time. The preceding N=20 Unique GUI time was 73.8 s. N=22 and higher are unsupported and should not be inferred from these measurements.
 
-At N=21 each generated prefix occupies 140 bytes in the device metadata, state, full-board prefix, task map, and output buffers, excluding allocation overhead. For illustration, 2 million prefixes would need about 267 MiB of those device buffers; the actual N=21 task count and memory peak are unmeasured, and host lists and copies add significant memory. A fixed 32,768-task batch does not guarantee a safe kernel duration on a Windows display GPU; a larger board could trigger the display-driver timeout or delay cancellation.
+At depth 6, each generated prefix uses 80 bytes in the device metadata, state, six-row prefix, task map, and output buffers, excluding allocation overhead. The previously observed 2,778,575 N=21 tasks would require about 212 MiB for those buffers; actual peak device and host memory include other allocations, lists and copies. A fixed 32,768-task batch does not guarantee a safe kernel duration on a Windows display GPU; a larger board could trigger the display-driver timeout or delay cancellation.
 
 Further validation should check N=21 All against its reference count and repeat Unique and smaller-board regressions. Record initialization, full elapsed time, memory, maximum batch duration and cancellation responsiveness where feasible. Use an alternate accelerator or other independent verification where feasible. Report hardware, load, failures and variance; do not describe the lookup as a CPU search benchmark. Batch sizing and display-driver safety remain open concerns.
 
@@ -110,6 +110,21 @@ Release, RTX 4060 / driver 610.88, Windows WDDM, i7-14700K, ILGPU 1.5.3, SDK 11.
 | Unique | 9.182 / 9.177 / 9.185 | 6.764 / 6.689 / 6.716 | 26.8% |
 
 Integrated counter N=19 All took 6.743 / 6.692 s and Unique 6.748 / 6.717 s. Single integrated N=20 runs returned 39,029,188,884 All in 49.323 s and 4,878,666,808 Unique in 49.406 s. A single N=21 Unique run returned 39,333,324,973 in 405.649 s, excluding 0.162 s initialization. These N=20/21 measurements were not interleaved with a production baseline. Integrated maximum host-observed batch times were 1.617 s for N=20 All, 1.619 s for N=20 Unique and 8.959 s for N=21 Unique. These are not GPU watchdog timings and do not guarantee display-driver safety; cancellation is observed between batches. CUDA checks also covered small boards, mapped partial batches and mixed shares. N=21 All was not run. Occupancy was not measured because hardware performance-counter access was denied. No GPU memory-leak conclusion follows from these performance runs.
+
+## Compact prefix storage (2026-12-15)
+
+Tasks store only the `depth` occupied board rows instead of `N` rows. Both CPU and GPU task consumers use that prefix stride; list growth and copies remain. This is a peak-memory optimization, not a confirmed leak fix.
+
+A temporary fresh-process Release harness measured the counter on an RTX 4060, ILGPU 1.5.3, SDK 11.0.101, All, 100% GPU, depth 6 and 32,768-task batches. Counter elapsed time included generation, compilation, allocation, transfers and counting, but excluded CUDA initialization. Working set is the OS process peak; private bytes were sampled every 10 ms after initialization and may miss peaks. Display load was uncontrolled; baseline runs preceded candidate runs rather than being interleaved. The harness was temporary and is not included in the repository.
+
+| N | Variant | End-to-end (s) | Allocated bytes | Peak working set (MiB) | Sampled peak private (MiB) |
+|---|---|---|---|---|---|
+| 19 | Before | 7.108 / 7.160 | 593,231,264 / 593,324,840 | 501.3 / 500.2 | 762.5 / 761.1 |
+| 19 | Compact | 7.018 / 6.953 | 330,331,352 / 330,441,416 | 396.4 / 390.6 | 568.5 / 566.6 |
+| 20 | Before | 51.023 | 1,111,596,496 | 721.7 | 1,159.2 |
+| 20 | Compact | 49.705 | 601,674,112 | 536.3 | 810.9 |
+
+All counts matched: N=19 4,968,057,848 and N=20 39,029,188,884. N=19 Unique also matched 621,012,754 before and after. The measured N=20 allocations fell about 46% and peak working set about 26%; a single comparison is not sufficient to establish an elapsed-time improvement. N=21 was not measured with this change. CUDA partial-batch, mixed-share and cancellation tests and CPU-accelerator count tests also passed.
 
 ## Status
 
