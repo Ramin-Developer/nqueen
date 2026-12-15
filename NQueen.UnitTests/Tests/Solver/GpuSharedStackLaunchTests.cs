@@ -24,7 +24,7 @@ public class GpuSharedStackLaunchTests
         const int n = 10, depth = 5, offset = 3;
         using var context = CreateContext();
         using var accelerator = CreateAccelerator(context);
-        var tasks = CreateTasks(n, depth);
+        var tasks = GpuTaskSetTestHelper.CreateTasks(n, depth);
         int count = tasks.Metadata.Length / 5;
         int[] map = [.. Enumerable.Range(0, count).Reverse()];
         ulong[] initial = [.. Enumerable.Repeat(ulong.MaxValue, count)];
@@ -62,7 +62,7 @@ public class GpuSharedStackLaunchTests
             down |= (ulong)bit << row;
             up |= (ulong)bit << (n - 1 - row);
         }
-        var tasks = new Tasks([1u, 2u, 2u, 0u, 0u], [occupied, down, up], prefix);
+        var tasks = new GpuTaskData([1u, 2u, 2u, 0u, 0u], [occupied, down, up], prefix);
         CountCpuTask(0, n, depth, tasks, unique).ShouldBe(expected);
         using var context = CreateContext();
         using var accelerator = CreateAccelerator(context);
@@ -129,22 +129,9 @@ public class GpuSharedStackLaunchTests
         return accelerator.LoadStreamKernel(action);
     }
 
-    private static Tasks CreateTasks(int n, int depth)
-    {
-        var type = typeof(GpuSymmetryCounter).GetNestedType("TaskSet", BindingFlags.NonPublic)!;
-        var instance = Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-            null, [n, depth, CancellationToken.None], null)!;
-        type.GetMethod("Generate")!.Invoke(instance, null);
-        return new Tasks([.. ((List<uint>)type.GetProperty("Metadata")!.GetValue(instance)!)],
-            [.. ((List<ulong>)type.GetProperty("States")!.GetValue(instance)!)],
-            [.. ((List<uint>)type.GetProperty("Boards")!.GetValue(instance)!)]);
-    }
-
-    private static ulong CountCpuTask(int index, int n, int depth, Tasks tasks, bool unique)
+    private static ulong CountCpuTask(int index, int n, int depth, GpuTaskData tasks, bool unique)
     {
         var method = typeof(GpuSymmetryCounter).GetMethod("CountCpuTask", BindingFlags.NonPublic | BindingFlags.Static)!;
         return (ulong)method.Invoke(null, [index, n, depth, tasks.Metadata, tasks.States, tasks.Boards, new uint[21], new uint[21], unique])!;
     }
-
-    private sealed record Tasks(uint[] Metadata, ulong[] States, uint[] Boards);
 }

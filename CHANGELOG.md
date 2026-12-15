@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU test maintenance**: share the private task-set reflection setup between prefix-storage and shared-stack tests.
+
 - **GPU prefix memory**: store only occupied prefix rows rather than a full board per task, reducing measured host allocation and peak memory without changing the search. See `NQueen.GpuSpike/README.md` for measurements and limitations.
 
 - **ViewModel retention cleanup**: release completed results on disposal and buffered solutions after canceled or disposed runs finish; add managed-object lifetime regression tests.
