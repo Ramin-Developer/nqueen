@@ -126,6 +126,36 @@ A temporary fresh-process Release harness measured the counter on an RTX 4060, I
 
 All counts matched: N=19 4,968,057,848 and N=20 39,029,188,884. N=19 Unique also matched 621,012,754 before and after. The measured N=20 allocations fell about 46% and peak working set about 26%; a single comparison is not sufficient to establish an elapsed-time improvement. N=21 was not measured with this change. CUDA partial-batch, mixed-share and cancellation tests and CPU-accelerator count tests also passed.
 
+## Shared-stack task depth investigation (2026-12-15)
+
+Release spike on Windows, i7-14700K, RTX 4060, driver 610.88, ILGPU 1.5.3, SDK 11.0.101, GPU-only, 32,768-task batches and compact prefixes. Each run was a fresh process. Counter elapsed time includes prefix generation, allocations, transfers, kernel compilation, warm-up, synchronized batches and reduction; CUDA initialization was measured separately. Display GPU load was uncontrolled; snapshots before and after showed 7% and 6% utilization respectively, not continuous load measurements.
+
+At N=19, three interleaved repetitions per depth and mode all returned the canonical All count 4,968,057,848 or Unique count 621,012,754. CUDA initialization ranged from 0.135 to 0.200 s. Maximum batch times are host-observed launch-and-synchronization times, not GPU watchdog measurements.
+
+| Depth / mode | Counter elapsed (s) | Maximum batch (s) |
+|---|---|---|
+| 5 / All | 6.309 / 6.295 / 6.303 | 1.960 / 1.962 / 1.959 |
+| 5 / Unique | 6.229 / 6.275 / 6.259 | 1.964 / 1.963 / 1.991 |
+| 6 / All | 6.708 / 6.721 / 6.660 | 0.301 / 0.307 / 0.312 |
+| 6 / Unique | 6.664 / 6.748 / 6.702 | 0.301 / 0.300 / 0.305 |
+| 7 / All | 7.622 / 7.623 / 7.735 | 0.051 / 0.052 / 0.053 |
+| 7 / Unique | 7.661 / 7.675 / 7.698 | 0.055 / 0.056 / 0.053 |
+
+Run order, with A for All and U for Unique: 5A / 6U / 7A / 5U / 6A / 7U; 6A / 7U / 5A / 6U / 7A / 5U; 7A / 5U / 6A / 7U / 5A / 6U. Depth 5 was 5.9% and 6.7% faster by the means for All and Unique respectively; depth 7 was about 14.4–14.5% slower than depth 6.
+
+| N=20 depth / mode | Counter elapsed (s) | Initialization (s) | Maximum batch (s) | Tasks |
+|---|---:|---:|---:|---:|
+| 5 / All | 48.094 | 0.155 | 11.945 | 221,593 |
+| 6 / All | 49.820 | 0.152 | 1.496 | 1,879,998 |
+| 5 / Unique | 47.813 | 0.163 | 11.569 | 221,593 |
+| 6 / Unique | 50.208 | 0.144 | 1.575 | 1,879,998 |
+
+These are single N=20 runs in table order, with canonical counts of 39,029,188,884 All and 4,878,666,808 Unique. Depth 5 was 3.5% and 4.8% faster respectively, but the longest observed batches were over seven times longer. Cancellation is checked between synchronized batches; neither cancellation latency nor driver-watchdog safety was measured. Depth 6 remains the default: these results do not justify trading significantly longer batches for the observed time savings. N=21 was not tested.
+
+The estimated device task-buffer payload is `(56 + 4 * depth)` bytes per task, excluding allocator and CUDA overhead. At N=19 the estimates are 10.8, 88.4 and 618.8 MiB for depths 5, 6 and 7; at N=20 they are 16.1 and 143.4 MiB for depths 5 and 6. These are not measured device peaks, and host memory was not sampled.
+
+Reproduce a case after building Release with `dotnet NQueen.GpuSpike\bin\Release\net11.0\NQueen.GpuSpike.dll 19 --depth=5 --skip-cpu-baseline`; change the depth and board size and add `--unique` as needed.
+
 ## Status
 
 On ILGPU 1.5.1, one exploratory Unique comparison gave N=18 GPU 1.33 s vs CPU 3.22 s, N=19 GPU 9.55 s vs CPU 23.65 s, and N=20 GPU 73.04 s vs CPU 190.97 s. N=18/19 were CPU-first, N=20 GPU-first, and device initialization (0.16–0.18 s) was excluded from GPU times. The N=20 run overlapped a build and test discovery, so its CPU timing may be affected. Counts matched the canonical Unique values. These are isolated runs, not controlled benchmark statistics.

@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU task depth investigation**: compared depths 5–7 with the shared-stack kernel. Depth 5 was faster but produced substantially longer batches; the production default remains unchanged. See `NQueen.GpuSpike/README.md` for measurements and limitations.
+
 - **GPU test maintenance**: share the private task-set reflection setup between prefix-storage and shared-stack tests.
 
 - **GPU prefix memory**: store only occupied prefix rows rather than a full board per task, reducing measured host allocation and peak memory without changing the search. See `NQueen.GpuSpike/README.md` for measurements and limitations.
