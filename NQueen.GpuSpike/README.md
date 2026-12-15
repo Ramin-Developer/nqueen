@@ -85,6 +85,19 @@ Release spike, RTX 4060 / driver 610.88, ILGPU 1.5.3, SDK 11.0.101, GPU-only, de
 
 N=19 All synchronized batch totals were 8.995–9.014 s baseline and 9.808–9.827 s grouped; N=20 All totals were 70.551–71.841 s baseline and 78.883–79.188 s grouped. Maximum host-observed N=20 batch times were 2.091–2.119 s baseline and 2.048–2.068 s grouped; these are not GPU watchdog timings and do not guarantee display-driver safety. The candidate also passed small-board All/Unique CUDA checks and 12 GPU counter tests. No N=20 Unique or N=21 candidate run or candidate kernel profile was performed; the cause of the slowdown is unmeasured. The prototype was discarded, leaving the production task order unchanged. These results reject this estimator under the tested conditions, not every possible grouping strategy.
 
+## Dynamic scheduling experiment (2026-12-15)
+
+An experimental kernel used up to 24,576 worker threads per 32,768-task batch. Each worker claimed individual task indices via a global atomic counter until the batch was exhausted; the counter was reset between synchronized batches. The DFS and output per task were unchanged. The experimental baseline also allocated and initialized the queue buffer, but used the original static kernel. Both variants included the buffer setup; this is not a byte-for-byte production baseline.
+
+Release spike, All / GPU-only, depth 6, RTX 4060 / driver 610.88, ILGPU 1.5.3, .NET 11 SDK. Fresh processes included prefix generation, allocations and kernel compilation but excluded CUDA initialization (0.135–0.162 s). Display GPU load was not controlled. N=19 order was baseline / dynamic / dynamic / baseline; N=20 used that order followed by dynamic / baseline / baseline / dynamic. All runs matched canonical counts (N=19: 4,968,057,848; N=20: 39,029,188,884).
+
+| N | Baseline end-to-end (s) | Dynamic end-to-end (s) | Difference by mean |
+|---|---|---|---:|
+| 19 | 9.410 / 9.438 | 9.286 / 9.330 | 1.2% faster |
+| 20 | 72.005 / 71.980 / 71.788 / 71.788 | 70.838 / 71.100 / 71.445 / 70.947 | 1.1% faster |
+
+N=20 maximum host-observed batch times were 2.130 / 2.139 / 2.135 / 2.133 s baseline and 2.123 / 2.120 / 2.086 / 2.110 s dynamic; these are not GPU watchdog timings and cannot establish display-driver safety. CUDA All and Unique counts also matched at N=8, 12 and 16 for the candidate. N=20 Unique and N=21 were not tested, nor were cancellation latency or kernel hardware counters. The small timing difference is not sufficient evidence to justify production complexity, and the prototype was removed. These results do not rule out other queue designs or task granularities.
+
 ## Status
 
 On ILGPU 1.5.1, one exploratory Unique comparison gave N=18 GPU 1.33 s vs CPU 3.22 s, N=19 GPU 9.55 s vs CPU 23.65 s, and N=20 GPU 73.04 s vs CPU 190.97 s. N=18/19 were CPU-first, N=20 GPU-first, and device initialization (0.16–0.18 s) was excluded from GPU times. The N=20 run overlapped a build and test discovery, so its CPU timing may be affected. Counts matched the canonical Unique values. These are isolated runs, not controlled benchmark statistics.
