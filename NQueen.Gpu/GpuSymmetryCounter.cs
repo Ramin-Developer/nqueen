@@ -8,11 +8,12 @@ namespace NQueen.Gpu;
 internal static class GpuSymmetryCounter
 {
     private const int MaxN = BoardSettings.MaxGpuCountBoardSize;
-    private const int BatchSize = 32768;
+    internal const int DefaultBatchSize = 32768;
 
     public static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) Count(
         Accelerator accelerator, int n, int splitDepth, int gpuPercent = 100,
-        Action<double>? reportProgress = null, bool unique = false, CancellationToken cancellation = default)
+        Action<double>? reportProgress = null, bool unique = false, CancellationToken cancellation = default,
+        int batchSize = DefaultBatchSize, Action<TimeSpan>? reportBatchTime = null)
     {
         ArgumentNullException.ThrowIfNull(accelerator);
         if (n is < 4 or > MaxN)
@@ -21,6 +22,8 @@ internal static class GpuSymmetryCounter
             throw new ArgumentOutOfRangeException(nameof(splitDepth));
         if (gpuPercent is < 0 or > 100)
             throw new ArgumentOutOfRangeException(nameof(gpuPercent));
+        if (batchSize <= 0)
+            throw new ArgumentOutOfRangeException(nameof(batchSize));
 
         cancellation.ThrowIfCancellationRequested();
         int depth = Math.Min(splitDepth, n - 1);
@@ -78,15 +81,19 @@ internal static class GpuSymmetryCounter
             kernel(accelerator.DefaultStream, 1, metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, 0, taskCount, unique ? 1 : 0);
             accelerator.Synchronize();
 
-            for (int offset = 0; offset < gpuTaskIndices.Count; offset += BatchSize)
+            for (int offset = 0; offset < gpuTaskIndices.Count;)
             {
                 cancellation.ThrowIfCancellationRequested();
-                int batchLength = Math.Min(BatchSize, gpuTaskIndices.Count - offset);
+                int batchLength = Math.Min(batchSize, gpuTaskIndices.Count - offset);
+                long start = reportBatchTime is null ? 0 : Stopwatch.GetTimestamp();
                 kernel(accelerator.DefaultStream, batchLength, metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, offset, taskCount, unique ? 1 : 0);
                 accelerator.Synchronize();
+                if (reportBatchTime is not null)
+                    reportBatchTime(Stopwatch.GetElapsedTime(start));
+                offset += batchLength;
                 cancellation.ThrowIfCancellationRequested();
                 if (gpuPercent == 100)
-                    reportProgress?.Invoke(99.0 * (offset + batchLength) / gpuTaskIndices.Count);
+                    reportProgress?.Invoke(99.0 * offset / gpuTaskIndices.Count);
             }
 
             ulong[] gpuPartialCounts = output.GetAsArray1D();

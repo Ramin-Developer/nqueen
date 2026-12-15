@@ -18,6 +18,11 @@ int gpuPercent = args
     .Select(argument => int.Parse(argument[14..]))
     .DefaultIfEmpty(100)
     .Single();
+int batchSize = args
+    .Where(argument => argument.StartsWith("--batch-size=", StringComparison.Ordinal))
+    .Select(argument => int.Parse(argument[13..]))
+    .DefaultIfEmpty(GpuSymmetryCounter.DefaultBatchSize)
+    .Single();
 bool skipCpuBaseline = args.Contains("--skip-cpu-baseline", StringComparer.Ordinal);
 bool cpuFirst = args.Contains("--cpu-first", StringComparer.Ordinal);
 bool verifySolver = args.Contains("--verify-solver", StringComparer.Ordinal);
@@ -36,6 +41,7 @@ long[] expected = unique ? expectedUnique : expectedAll;
 int[] sizes = [.. args
     .Where(argument => !argument.StartsWith("--depth=", StringComparison.Ordinal) &&
                        !argument.StartsWith("--gpu-percent=", StringComparison.Ordinal) &&
+                       !argument.StartsWith("--batch-size=", StringComparison.Ordinal) &&
                        argument != "--skip-cpu-baseline" && argument != "--cpu-first" &&
                        argument != "--verify-solver" && argument != "--unique")
     .Select(int.Parse)];
@@ -48,6 +54,10 @@ if (splitDepth is < 2 or > 19)
     throw new ArgumentOutOfRangeException(nameof(args), "Split depth must be between 2 and 19.");
 if (gpuPercent is < 0 or > 100)
     throw new ArgumentOutOfRangeException(nameof(args), "GPU task share must be between 0 and 100.");
+if (batchSize <= 0)
+    throw new ArgumentOutOfRangeException(nameof(args), "Batch size must be positive.");
+if (verifySolver && args.Any(argument => argument.StartsWith("--batch-size=", StringComparison.Ordinal)))
+    throw new ArgumentException("--batch-size cannot be combined with --verify-solver; the application uses its default batch size.");
 if (cpuFirst && skipCpuBaseline)
     throw new ArgumentException("--cpu-first cannot be combined with --skip-cpu-baseline.");
 
@@ -84,14 +94,25 @@ Console.WriteLine($"Approach: {(unique ? "Unique" : "All")}, symmetry-reduced pr
 foreach (int n in sizes)
 {
     (long Count, TimeSpan Elapsed)? cpuResult = cpuFirst ? RunCpu(n, unique) : null;
+    int batchCount = 0;
+    TimeSpan batchTotal = TimeSpan.Zero;
+    TimeSpan maxBatch = TimeSpan.Zero;
     var gpuWatch = Stopwatch.StartNew();
-    var (Count, TaskCount, PrefixGenerationTime) = GpuSymmetryCounter.Count(accelerator, n, splitDepth, gpuPercent, unique: unique);
+    var (Count, TaskCount, PrefixGenerationTime) = GpuSymmetryCounter.Count(
+        accelerator, n, splitDepth, gpuPercent, unique: unique, batchSize: batchSize,
+        reportBatchTime: duration =>
+        {
+            batchCount++;
+            batchTotal += duration;
+            if (duration > maxBatch) maxBatch = duration;
+        });
     gpuWatch.Stop();
     long gpuCount = Count;
     bool gpuOk = gpuCount == expected[n];
     Console.WriteLine(
         $"N={n}: result={gpuCount:N0} [{(gpuOk ? "OK" : "MISMATCH")}] tasks={TaskCount:N0} " +
         $"prefix={PrefixGenerationTime.TotalMilliseconds:N0} ms end-to-end={gpuWatch.Elapsed.TotalMilliseconds:N0} ms");
+    Console.WriteLine($"    batch-size={batchSize:N0} batches={batchCount:N0} synchronized-total={batchTotal.TotalMilliseconds:N0} ms max-batch={maxBatch.TotalMilliseconds:N1} ms");
 
     if (!skipCpuBaseline)
     {

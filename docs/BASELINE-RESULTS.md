@@ -49,6 +49,8 @@ The user reported the following All / Hide / GPU CountOnly elapsed times on the 
 
 These are exploratory GUI references, not controlled comparisons. Independently, the Release GPU solver returned the canonical N=20 count in 72.58 seconds, including initialization.
 
+The user later reported another N=20 All / CountOnly NVIDIA GPU run in 71.2 seconds and confirmed its count of 39,029,188,884. They clarified that previously reported results used GPU unless explicitly identified as CPU. Display mode, build configuration, runtime patch, and load for this run were not reported.
+
 ### User-reported Unique GPU GUI timings (2026-12-15)
 
 The user reported Unique / Hide / CountOnly with NVIDIA GPU on the RTX 4060. One result was reported per size; build configuration, runtime patch, and system load were not reported. Counts for N=17–20 were not reported. The N=20 value below is the user's correction of the initially reported 75.0 seconds.
