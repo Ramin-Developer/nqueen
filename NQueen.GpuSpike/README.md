@@ -47,9 +47,27 @@ Release spike, All / GPU-only, depth 6, ILGPU 1.5.3, SDK 11.0.101, RTX 4060, dri
 | 20 | 32,768 | 74.622 | 2.190 |
 | 20 | 8,192 | 96.748 | 0.777 |
 
-N=19 prefix generation took 0.157–0.200 s; at N=20 it took 0.220–0.255 s. Synchronized batches accounted for 9.088–9.248 s at N=19 with the default batch and 74.121 s in the N=20 default run. These are host-observed elapsed times, not pure GPU execution or proof of a particular kernel bottleneck. A single `nvidia-smi` sample during the sweep showed 100% GPU utilization, which does not establish occupancy or rule out divergence. NVIDIA kernel profiling tools were unavailable, so local-memory use, occupancy, and divergence remain unmeasured.
+N=19 prefix generation took 0.157–0.200 s; at N=20 it took 0.220–0.255 s. Synchronized batches accounted for 9.088–9.248 s at N=19 with the default batch and 74.121 s in the N=20 default run. These are host-observed elapsed times, not pure GPU execution or proof of a particular kernel bottleneck. A single `nvidia-smi` sample during the sweep showed 100% GPU utilization, which does not establish occupancy or rule out divergence. Kernel profiling was unavailable at the time; subsequent captures are described below.
 
-The smaller batch was about 32% slower by the N=19 means and about 30% slower in the single N=20 comparison, while reducing the observed maximum batch time. The N=20 comparison is not replicated, and none of these measurements guarantee cancellation latency or display-driver safety; the 2.190 s host time is not a GPU watchdog measurement. Production remains at 32,768; investigate with a GPU kernel profiler before proposing a different kernel or a batch-size change.
+The smaller batch was about 32% slower by the N=19 means and about 30% slower in the single N=20 comparison, while reducing the observed maximum batch time. The N=20 comparison is not replicated, and none of these measurements guarantee cancellation latency or display-driver safety; the 2.190 s host time is not a GPU watchdog measurement. Production remains at 32,768.
+
+## N=19 kernel profiling and stack experiment (2026-12-15)
+
+Nsight Compute 2026.4.1 on RTX 4060, driver 610.88, profiled one first and one middle `Kernel_CountKernel` launch in separate Release All / GPU-only runs (depth 6, batch size 32,768, ILGPU 1.5.3). Both full runs returned 4,968,057,848. Each sample used 43 blocks of 768 threads; the first used 18 profiler replay passes, the middle 22. Timings under replay are not normal application timings, and two batches do not represent every workload.
+
+| Metric | First batch | Middle batch |
+|---|---:|---:|
+| Profiled kernel duration | 200.76 ms | 271.58 ms |
+| Achieved occupancy | 73.73% | 75.19% |
+| Active threads per warp | 10.54 | 10.16 |
+| Registers per thread | 33 | 33 |
+| Scheduler cycles with no eligible warp | 61.02% | 59.60% |
+| L2 throughput / peak | 79.21% | 75.29% |
+| DRAM throughput / peak | 0.60% | 0.61% |
+
+The middle capture's source counters show frequent local load/store instructions and memory-related stalls; generated code had no C# line attribution, so those instructions cannot be conclusively assigned to either array. Low active-lane counts can reflect branching, early thread completion, and other effects. Zero reported local-memory *spills* does not mean the explicitly allocated local arrays incur no local-memory accesses. These are observations, not proof of a specific bottleneck or a guaranteed speedup.
+
+An experiment packed each DFS row's saved alternatives and queen into one 64-bit local stack entry to reduce backtracking loads. Six unprofiled fresh-process N=19 All runs, ordered baseline / candidate / candidate / baseline / baseline / candidate, all matched 4,968,057,848. Baseline end-to-end times were 9.396 / 9.329 / 9.367 s; candidate times were 13.464 / 13.479 / 13.232 s, about 43% slower by the means. Initialization was excluded; display GPU load was not controlled. Small-board All/Unique CUDA checks and 12 GPU counter tests also passed. The candidate was discarded; no production solver change was retained. No N=20 or N=21 candidate run was made.
 
 ## Status
 
