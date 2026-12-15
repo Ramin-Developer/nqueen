@@ -1,6 +1,5 @@
 using NQueen.GUI.Infrastructure;
 using NQueen.GUI.Views;
-using System.Windows.Input;
 
 namespace NQueen.ViewModelTests.Tests.Gui;
 
@@ -60,34 +59,10 @@ public class ViewSmokeTests
         minimum.ShouldBe(SimulationSettings.MinDelayInMilliseconds);
     }
 
-    [Fact]
-    public void WhenBoardSizeIsEditedGpuEligibilityUpdatesWithoutLosingFocus() =>
-        WpfTestHost.Run(() =>
-        {
-            using var vm = TestHelpers.CreateMainViewModel(21, SolutionMode.All, DisplayMode.Hide);
-            var panel = new InputPanel { DataContext = vm };
-            panel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            panel.Arrange(new Rect(panel.DesiredSize));
-            panel.UpdateLayout();
-            var input = (TextBox)panel.FindName("BoardSizeInput");
-            var gpu = (CheckBox)panel.FindName("GpuCheckBox");
-
-            gpu.IsEnabled.ShouldBeFalse();
-            input.Text = "20";
-            vm.BoardSizeText.ShouldBe("20");
-            gpu.IsEnabled.ShouldBeTrue();
-            gpu.IsChecked = true;
-            vm.UseGpuCountOnly.ShouldBeTrue();
-
-            input.Text = "21";
-            gpu.IsEnabled.ShouldBeFalse();
-            vm.UseGpuCountOnly.ShouldBeFalse();
-        });
-
     [Theory]
     [InlineData(SolutionMode.All)]
     [InlineData(SolutionMode.Unique)]
-    public void WhenBoardSizeIsRetypedGpuSelectionIsPreservedOnlyForSupportedSize(SolutionMode mode) =>
+    public void BoardSizeEdit_IsAppliedOnFocusLossAndPreservesGpuForSupportedSizes(SolutionMode mode) =>
         WpfTestHost.Run(() =>
         {
             using var vm = TestHelpers.CreateMainViewModel(19, mode, DisplayMode.Hide);
@@ -98,58 +73,50 @@ public class ViewSmokeTests
             var input = (TextBox)panel.FindName("BoardSizeInput");
             var gpu = (CheckBox)panel.FindName("GpuCheckBox");
             gpu.IsChecked = true;
-            vm.UseGpuCountOnly.ShouldBeTrue();
 
-            input.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, null, null)
-                { RoutedEvent = Keyboard.GotKeyboardFocusEvent });
             input.Text = "";
-            vm.UseGpuCountOnly.ShouldBeFalse();
             input.Text = "2";
-            vm.UseGpuCountOnly.ShouldBeFalse();
-            input.Text = "20";
-            gpu.IsEnabled.ShouldBeTrue();
-            gpu.IsChecked.ShouldBe(true);
+            vm.BoardSizeText.ShouldBe("19");
+            vm.BoardSizeError.ShouldBeNull();
             vm.UseGpuCountOnly.ShouldBeTrue();
+            input.Text = "20";
+            input.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+            vm.BoardSizeText.ShouldBe("20");
+            vm.UseGpuCountOnly.ShouldBeTrue();
+            gpu.IsChecked.ShouldBe(true);
 
             input.Text = "21";
+            vm.BoardSizeText.ShouldBe("20");
+            vm.UseGpuCountOnly.ShouldBeTrue();
+            input.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+            vm.BoardSizeText.ShouldBe("21");
             gpu.IsEnabled.ShouldBeFalse();
             vm.UseGpuCountOnly.ShouldBeFalse();
-            input.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, null, null)
-                { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
+
             input.Text = "20";
+            input.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
             gpu.IsEnabled.ShouldBeTrue();
             vm.UseGpuCountOnly.ShouldBeFalse();
         });
 
     [Fact]
-    public void WhenBoardSizeIsRetypedGpuIsNotSelectedWithoutOptInOrAfterModeChange() =>
+    public void InvalidBoardSize_IsValidatedOnlyAfterFocusLoss() =>
         WpfTestHost.Run(() =>
         {
-            using var vm = TestHelpers.CreateMainViewModel(19, SolutionMode.All, DisplayMode.Hide);
+            using var vm = TestHelpers.CreateMainViewModel(8, SolutionMode.All, DisplayMode.Hide);
             var panel = new InputPanel { DataContext = vm };
             panel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             panel.Arrange(new Rect(panel.DesiredSize));
             panel.UpdateLayout();
             var input = (TextBox)panel.FindName("BoardSizeInput");
-            var gpu = (CheckBox)panel.FindName("GpuCheckBox");
 
-            input.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, null, null)
-                { RoutedEvent = Keyboard.GotKeyboardFocusEvent });
-            input.Text = "2";
-            input.Text = "20";
-            vm.UseGpuCountOnly.ShouldBeFalse();
-            input.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, null, null)
-                { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
-
-            gpu.IsChecked = true;
-            input.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, null, null)
-                { RoutedEvent = Keyboard.GotKeyboardFocusEvent });
-            input.Text = "2";
-            vm.SolutionMode = SolutionMode.Single;
-            vm.SolutionMode = SolutionMode.Unique;
-            input.Text = "20";
-            vm.CanSelectGpuCountOnly.ShouldBeTrue();
-            vm.UseGpuCountOnly.ShouldBeFalse();
+            input.Text = "";
+            vm.BoardSizeText.ShouldBe("8");
+            vm.BoardSizeError.ShouldBeNull();
+            input.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+            vm.BoardSizeText.ShouldBe("");
+            vm.BoardSizeError.ShouldNotBeNullOrEmpty();
+            vm.IsValid.ShouldBeFalse();
         });
 
     [Fact]

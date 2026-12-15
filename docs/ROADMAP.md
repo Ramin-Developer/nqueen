@@ -39,9 +39,9 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Item | Value |
 |---|---|
 | Latest release | **1.0.0** — 2026-05-29 (merged from `refactor/consolidate`) |
-| Active branch | `fix/gpu-selection-board-edit` — preserve GPU selection during supported board-size edits. |
+| Active branch | `fix/gpu-selection-board-edit` — validate board size on focus loss and preserve GPU selection for supported sizes. |
 | Target framework | .NET 11 / C# 15 (`net11.0` / `net11.0-windows` for GUI) |
-| Test count | Last full unfiltered Debug run: **866 / 866** (Unit 639 + ViewModel 227); updated ViewModel suite: **230 / 230**. Historical fast coverage: **773 / 773** (Unit 566 + ViewModel 207, Release). Earlier runs labeled non-Slow used an incorrect `Category!=Slow` filter. |
+| Test count | Last full unfiltered Debug run: **866 / 866** (Unit 639 + ViewModel 227); updated ViewModel suite: **229 / 229**. Historical fast coverage: **773 / 773** (Unit 566 + ViewModel 207, Release). Earlier runs labeled non-Slow used an incorrect `Category!=Slow` filter. |
 | Code coverage | **94.4 % line / 82.6 % branch** (merged Cobertura report including TestShared, 773 fast-subset tests, Release, 2026-12-02). GUI: **94.2 % line / 79.8 % branch**. The previous 93.9 % / 82.9 % measurement used an ineffective `Category!=Slow` filter and is not directly comparable. Run both test projects with `--filter "Speed!=Slow&Speed!=Heavy&SkipInCI!=true" --coverage --coverage-output-format cobertura` and merge their reports with `reportgenerator`. |
 | Build status | 0 errors / 0 reported warnings (full solution build); style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 

@@ -155,7 +155,7 @@ public sealed partial class MainViewModel : ObservableObject, INotifyDataErrorIn
     {
         ResetAndValidateSimulationState(boardSizeText: value);
         AutoAdjustParallel();
-        RefreshGpuSelection(boardSizeChanged: true);
+        RefreshGpuSelection();
         OnPropertyChanged(nameof(PauseButtonVisibility));
     }
 

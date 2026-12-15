@@ -17,16 +17,4 @@ public partial class InputPanel : UserControl
             }
         };
     }
-
-    private void BoardSizeInput_GotKeyboardFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
-    {
-        if (DataContext is MainViewModel viewModel)
-            viewModel.BeginBoardSizeEdit();
-    }
-
-    private void BoardSizeInput_LostKeyboardFocus(object sender, System.Windows.Input.KeyboardFocusChangedEventArgs e)
-    {
-        if (DataContext is MainViewModel viewModel)
-            viewModel.EndBoardSizeEdit();
-    }
 }

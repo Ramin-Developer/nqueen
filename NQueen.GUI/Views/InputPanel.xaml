@@ -62,11 +62,9 @@
                     Width="150"
                     HorizontalAlignment="Right"
                     Margin="{StaticResource InputCellMargin}"
-                    GotKeyboardFocus="BoardSizeInput_GotKeyboardFocus"
                     IsEnabled="{Binding IsInInputMode}"
-                    LostKeyboardFocus="BoardSizeInput_LostKeyboardFocus"
                     Style="{StaticResource TextBoxNumericalStyle}"
-                    Text="{Binding BoardSizeText, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay, ValidatesOnDataErrors=True}" />
+                    Text="{Binding BoardSizeText, UpdateSourceTrigger=LostFocus, Mode=TwoWay, ValidatesOnDataErrors=True}" />
 
                 <!--  Solution Mode  -->
                 <Label
