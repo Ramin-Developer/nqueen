@@ -164,7 +164,7 @@
                     Content="Use NVIDIA GPU"
                     IsChecked="{Binding UseGpuCountOnly, Mode=TwoWay}"
                     IsEnabled="{Binding CanSelectGpuCountOnly}"
-                    ToolTip="GPU counting requires All, Hide, CountOnly and board size 4–20."
+                    ToolTip="GPU counting requires All or Unique, Hide, CountOnly and board size 4–20."
                     ToolTipService.ShowOnDisabled="True" />
 
                 <TextBlock
@@ -172,7 +172,7 @@
                     Grid.ColumnSpan="2"
                     Margin="{StaticResource LabelCellMargin}"
                     Foreground="{StaticResource TextPrimaryBrush}"
-                    Text="GPU requires All, Hide, CountOnly, and board size 4–20. CPU is the default."
+                    Text="GPU requires All or Unique, Hide, CountOnly, and board size 4–20. CPU is the default."
                     TextWrapping="Wrap" />
             </Grid>
         </GroupBox>

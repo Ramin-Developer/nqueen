@@ -22,6 +22,19 @@ public class GpuCountOnlySelectionTests
         vm.UseGpuCountOnly.ShouldBe(expected);
     }
 
+    [Fact]
+    public void UniqueCountOnly_AllowsGpuSelectionAndClearsItWhenMaterializing()
+    {
+        using var vm = TestHelpers.CreateMainViewModel(8, SolutionMode.Unique, DisplayMode.Hide);
+        vm.CanSelectGpuCountOnly.ShouldBeTrue();
+        vm.UseGpuCountOnly = true;
+        vm.UseGpuCountOnly.ShouldBeTrue();
+
+        vm.SelectedStorageMode = ResultStorageMode.Materialize;
+        vm.CanSelectGpuCountOnly.ShouldBeFalse();
+        vm.UseGpuCountOnly.ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData("size")]
     [InlineData("mode")]
@@ -38,7 +51,7 @@ public class GpuCountOnlySelectionTests
         switch (change)
         {
             case "size": vm.BoardSizeText = "3"; break;
-            case "mode": vm.SolutionMode = SolutionMode.Unique; break;
+            case "mode": vm.SolutionMode = SolutionMode.Single; break;
             case "display": vm.DisplayMode = DisplayMode.Visualize; break;
             case "storage": vm.SelectedStorageMode = ResultStorageMode.Materialize; break;
         }
@@ -122,6 +135,28 @@ public class GpuCountOnlySelectionTests
         await vm.SimulateCommand.ExecuteAsync(null);
 
         configuredValue.ShouldBe(selected);
+    }
+
+    [Fact]
+    public async Task UniqueGpuRun_DispatchesToUniqueBackend()
+    {
+        var backend = new Mock<IGpuUniqueCounter>(MockBehavior.Strict);
+        backend.Setup(x => x.Count(8, It.IsAny<Action<double>>(), It.IsAny<CancellationToken>())).Returns(12UL);
+        var formatter = new SolutionFormatter();
+        using var solver = new BitmaskSolver(formatter) { GpuUniqueCounter = backend.Object };
+        using var vm = new MainViewModel(solver, new TestDispatcher(), new MockSaveFileDialogService(), formatter)
+        {
+            SuppressUserDialogs = true,
+            SolutionMode = SolutionMode.Unique,
+            DisplayMode = DisplayMode.Hide,
+            BoardSizeText = "8",
+            UseGpuCountOnly = true
+        };
+
+        await vm.SimulateCommand.ExecuteAsync(null);
+
+        vm.SimulationResults.SolutionsCount.ShouldBe(12UL);
+        backend.Verify(x => x.Count(8, It.IsAny<Action<double>>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

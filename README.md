@@ -41,7 +41,7 @@ Results are streamed in real time to both a WPF chessboard visualisation and a s
 |---|---|
 | **Bitmask solver** | `BitmaskSolver` — the single production solver, split across partial-class files for clarity |
 | **Bitboard count** | `BitboardNQueenSolver` — static pure-count utility with half-board symmetry reduction and parallel partitioning |
-| **Optional CUDA counting** | GUI opt-in for All / Hide / CountOnly, N=4–20; see [GPU benchmark notes](NQueen.GpuSpike/README.md) |
+| **Optional CUDA counting** | GUI opt-in for All or Unique / Hide / CountOnly, N=4–20; see [GPU benchmark notes](NQueen.GpuSpike/README.md) |
 | **Symmetry reduction** | Unique mode prunes reflections and rotations via a canonical prefix gate |
 | **Parallelism** | Chunk-of-1 dynamic partitioner over depth-2 work items; tuned for N ≥ 16 |
 | **WPF UI** | MVVM front end — animated queen placement, solution list, board-size selector, progress bar |
@@ -95,7 +95,7 @@ NQueen/
 | OS (Console / unit tests) | Windows, Linux, or macOS |
 | Optional GUI GPU counting | NVIDIA CUDA-capable GPU and compatible NVIDIA driver; no CUDA Toolkit required |
 
-GPU counting is opt-in. In the GUI, choose **All**, **Hide**, **CountOnly**, and a board size from 4 to 20, then select **Use NVIDIA GPU**. Result storage controls whether solutions are stored; the GPU checkbox selects the compute device. The CPU remains the default and is used for all other modes. If the selected GPU backend cannot run, the application reports an error instead of silently switching to CPU. GPU cancellation is observed between batches; an in-flight batch cannot be interrupted. A busy display GPU may reduce responsiveness, and long kernels can trigger the Windows display-driver timeout.
+GPU counting is opt-in. In the GUI, choose **All** or **Unique**, **Hide**, **CountOnly**, and a board size from 4 to 20, then select **Use NVIDIA GPU**. Result storage controls whether solutions are stored; the GPU checkbox selects the compute device. The CPU remains the default and is used for all other modes. If the selected GPU backend cannot run, the application reports an error instead of silently switching to CPU. GPU cancellation is observed between batches; an in-flight batch cannot be interrupted. A busy display GPU may reduce responsiveness, and long kernels can trigger the Windows display-driver timeout.
 
 ---
 

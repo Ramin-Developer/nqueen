@@ -11,7 +11,7 @@ internal static class GpuSymmetryCounter
 
     public static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) Count(
         Accelerator accelerator, int n, int splitDepth, int gpuPercent = 100,
-        Action<double>? reportProgress = null, CancellationToken cancellation = default)
+        Action<double>? reportProgress = null, bool unique = false, CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(accelerator);
         if (n is < 4 or > MaxN)
@@ -56,7 +56,7 @@ internal static class GpuSymmetryCounter
                 (taskIndex, _, state) =>
                 {
                     if (!gpuTasks[taskIndex])
-                        cpuPartialCounts[taskIndex] = CountCpuTask(taskIndex, n, depth, taskMetadata, taskStates, taskBoards, state.Board, state.Stack);
+                        cpuPartialCounts[taskIndex] = CountCpuTask(taskIndex, n, depth, taskMetadata, taskStates, taskBoards, state.Board, state.Stack, unique);
                     return state;
                 },
                 _ => { }));
@@ -72,16 +72,16 @@ internal static class GpuSymmetryCounter
             output.MemSetToZero();
 
             var kernel = accelerator.LoadAutoGroupedKernel<
-                Index1D, ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int>(
+                Index1D, ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int>(
                 CountKernel);
-            kernel(accelerator.DefaultStream, 1, metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, 0, taskCount);
+            kernel(accelerator.DefaultStream, 1, metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, 0, taskCount, unique ? 1 : 0);
             accelerator.Synchronize();
 
             for (int offset = 0; offset < gpuTaskIndices.Count; offset += BatchSize)
             {
                 cancellation.ThrowIfCancellationRequested();
                 int batchLength = Math.Min(BatchSize, gpuTaskIndices.Count - offset);
-                kernel(accelerator.DefaultStream, batchLength, metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, offset, taskCount);
+                kernel(accelerator.DefaultStream, batchLength, metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, offset, taskCount, unique ? 1 : 0);
                 accelerator.Synchronize();
                 cancellation.ThrowIfCancellationRequested();
                 if (gpuPercent == 100)
@@ -101,7 +101,7 @@ internal static class GpuSymmetryCounter
         return (checked((long)total), taskCount, generationWatch.Elapsed);
     }
 
-    private static ulong CountCpuTask(int taskIndex, int n, int depth, uint[] metadata, ulong[] states, uint[] prefixes, uint[] board, uint[] stack)
+    private static ulong CountCpuTask(int taskIndex, int n, int depth, uint[] metadata, ulong[] states, uint[] prefixes, uint[] board, uint[] stack, bool unique)
     {
         int metadataBase = taskIndex * 5;
         int stateBase = taskIndex * 3;
@@ -133,12 +133,13 @@ internal static class GpuSymmetryCounter
                 if (corner)
                 {
                     if (leafBits != 0)
-                        count += 8ul;
+                        count += unique ? 1ul : 8ul;
                 }
                 else if (leafBits != 0 && (leafBits & lastMask) == 0)
                 {
                     board[y] = leafBits;
-                    count += (uint)Classify(board, sizeE, bound1, bound2, topBit, endBit);
+                    uint symmetryClass = (uint)Classify(board, sizeE, bound1, bound2, topBit, endBit);
+                    count += unique ? (symmetryClass == 0 ? 0u : 1u) : symmetryClass;
                 }
 
                 if (y == depth)
@@ -190,7 +191,8 @@ internal static class GpuSymmetryCounter
         uint mask,
         int depth,
         int offset,
-        int taskCount)
+        int taskCount,
+        int unique)
     {
         int localIndex = (int)index;
         int mappedIndex = localIndex + offset;
@@ -233,12 +235,13 @@ internal static class GpuSymmetryCounter
                 if (corner)
                 {
                     if (leafBits != 0)
-                        count += 8ul;
+                        count += unique != 0 ? 1ul : 8ul;
                 }
                 else if (leafBits != 0 && (leafBits & lastMask) == 0)
                 {
                     board[y] = leafBits;
-                    count += (uint)Classify(board, sizeE, bound1, bound2, topBit, endBit);
+                    uint symmetryClass = (uint)Classify(board, sizeE, bound1, bound2, topBit, endBit);
+                    count += unique != 0 ? (symmetryClass == 0 ? 0u : 1u) : symmetryClass;
                 }
 
                 if (y == depth)

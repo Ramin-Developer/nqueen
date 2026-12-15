@@ -14,6 +14,7 @@ public static class GuiServiceCollectionExtensions
 
         // Solver (capped for UI responsiveness by default)
         services.AddSingleton<IGpuAllCounter, NQueen.Gpu.CudaAllCounter>();
+        services.AddSingleton<IGpuUniqueCounter, NQueen.Gpu.CudaUniqueCounter>();
         services.AddBitmaskSolverServices(enableCap);
 
         // Windows / Views / ViewModels

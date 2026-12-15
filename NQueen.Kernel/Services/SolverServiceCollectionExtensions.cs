@@ -32,7 +32,8 @@ public static class SolverServiceCollectionExtensions
                 sp.GetRequiredService<ISolutionFormatter>(),
                 enableCap: enableCap)
             {
-                GpuAllCounter = sp.GetService<IGpuAllCounter>()
+                GpuAllCounter = sp.GetService<IGpuAllCounter>(),
+                GpuUniqueCounter = sp.GetService<IGpuUniqueCounter>()
             },
             solverLifetime);
 

@@ -6,6 +6,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **ILGPU update**: updated ILGPU from 1.5.1 to 1.5.3, including upstream CUDA compatibility and correctness fixes.
+
+- **Optional GPU Unique CountOnly**: added symmetry-class Unique counting to the opt-in NVIDIA CUDA backend for GUI Unique / Hide / CountOnly, N=4–20; CPU remains the default. GPU errors and cancellation follow the existing All path.
+
 - **GPU selection clarity**: distinguished result storage from compute device, displayed GPU eligibility requirements, and made board-size edits update GPU eligibility immediately.
 
 - **Application timing reference**: recorded user-reported CPU Unique and All CountOnly elapsed times for N=17–20 and GPU GUI All CountOnly timings for N=18–20 in `docs/BASELINE-RESULTS.md` for future comparisons.
