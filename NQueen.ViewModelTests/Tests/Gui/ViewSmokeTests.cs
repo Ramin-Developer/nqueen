@@ -90,10 +90,16 @@ public class ViewSmokeTests
             vm.UseGpuCountOnly.ShouldBeTrue();
             input.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
             vm.BoardSizeText.ShouldBe("21");
+            gpu.IsEnabled.ShouldBeTrue();
+            vm.UseGpuCountOnly.ShouldBeTrue();
+
+            input.Text = "22";
+            input.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
+            vm.BoardSizeText.ShouldBe("22");
             gpu.IsEnabled.ShouldBeFalse();
             vm.UseGpuCountOnly.ShouldBeFalse();
 
-            input.Text = "20";
+            input.Text = "21";
             input.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent));
             gpu.IsEnabled.ShouldBeTrue();
             vm.UseGpuCountOnly.ShouldBeFalse();

@@ -1,6 +1,7 @@
 using ILGPU;
 using ILGPU.Runtime;
 using ILGPU.Runtime.Cuda;
+using NQueen.Domain.Settings;
 
 namespace NQueen.Gpu;
 
@@ -8,7 +9,7 @@ internal static class CudaCounter
 {
     public static ulong Count(int boardSize, Action<double>? reportProgress, bool unique, CancellationToken cancellation)
     {
-        if (boardSize is < 4 or > 20)
+        if (boardSize is < 4 or > BoardSettings.MaxGpuCountBoardSize)
             throw new ArgumentOutOfRangeException(nameof(boardSize));
         cancellation.ThrowIfCancellationRequested();
         using var context = Context.Create(builder => builder.Cuda());

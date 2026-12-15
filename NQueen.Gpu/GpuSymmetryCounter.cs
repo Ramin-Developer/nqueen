@@ -1,12 +1,13 @@
 using ILGPU;
 using ILGPU.Runtime;
+using NQueen.Domain.Settings;
 using System.Diagnostics;
 
 namespace NQueen.Gpu;
 
 internal static class GpuSymmetryCounter
 {
-    private const int MaxN = 20;
+    private const int MaxN = BoardSettings.MaxGpuCountBoardSize;
     private const int BatchSize = 32768;
 
     public static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) Count(

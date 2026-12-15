@@ -15,6 +15,7 @@ public static class BoardSettings
     public const int MaxSizeForSingle = 37;
     public const int MaxSizeForUnique = 25;
     public const int MaxSizeForAll = 25;
+    public const int MaxGpuCountBoardSize = 21;
 
     public const char WhiteQueenChar = '\u2655';
     public const string QueenImageResource =

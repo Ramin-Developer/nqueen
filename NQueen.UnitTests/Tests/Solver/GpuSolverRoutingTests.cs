@@ -177,7 +177,8 @@ public class GpuSolverRoutingTests
 
     [Theory]
     [InlineData(3, SolutionMode.All, DisplayMode.Hide, true)]
-    [InlineData(21, SolutionMode.All, DisplayMode.Hide, true)]
+    [InlineData(22, SolutionMode.All, DisplayMode.Hide, true)]
+    [InlineData(22, SolutionMode.Unique, DisplayMode.Hide, true)]
     [InlineData(8, SolutionMode.Single, DisplayMode.Hide, true)]
     [InlineData(8, SolutionMode.Unique, DisplayMode.Hide, false)]
     [InlineData(8, SolutionMode.All, DisplayMode.Visualize, true)]
@@ -193,6 +194,41 @@ public class GpuSolverRoutingTests
         };
         await Assert.ThrowsAsync<NotSupportedException>(() => solver.GetSimResultsAsync(new SimulationContext(n, mode, display)));
         backend.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData(SolutionMode.All, 314666222712UL)]
+    [InlineData(SolutionMode.Unique, 39333324973UL)]
+    public async Task N21_OptInUsesGpuInsteadOfLookup_AndCpuStillUsesLookup(SolutionMode mode, ulong expected)
+    {
+        var all = new Moq.Mock<IGpuAllCounter>(Moq.MockBehavior.Strict);
+        var unique = new Moq.Mock<IGpuUniqueCounter>(Moq.MockBehavior.Strict);
+        if (mode == SolutionMode.All)
+            all.Setup(x => x.Count(21, Moq.It.IsAny<Action<double>>(), Moq.It.IsAny<CancellationToken>())).Returns(expected);
+        else
+            unique.Setup(x => x.Count(21, Moq.It.IsAny<Action<double>>(), Moq.It.IsAny<CancellationToken>())).Returns(expected);
+
+        using var solver = new BitmaskSolver(new SolutionFormatter())
+        {
+            UseGpuCountOnly = true,
+            UseCountOnlyAllMode = true,
+            UseCountOnlyUniqueMode = true,
+            GpuAllCounter = all.Object,
+            GpuUniqueCounter = unique.Object
+        };
+        var context = new SimulationContext(21, mode, DisplayMode.Hide);
+        var gpu = await solver.GetSimResultsAsync(context);
+        gpu.SolutionsCount.ShouldBe(expected);
+        all.VerifyAll();
+        unique.VerifyAll();
+        all.VerifyNoOtherCalls();
+        unique.VerifyNoOtherCalls();
+
+        solver.UseGpuCountOnly = false;
+        var cpu = await solver.GetSimResultsAsync(context);
+        cpu.SolutionsCount.ShouldBe(expected);
+        all.VerifyNoOtherCalls();
+        unique.VerifyNoOtherCalls();
     }
 
     [Fact]
