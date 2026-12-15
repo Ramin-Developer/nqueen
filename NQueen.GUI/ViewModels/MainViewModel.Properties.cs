@@ -86,6 +86,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     private bool _useGpuCountOnly;
+    private bool _restoreGpuAfterBoardSizeEdit;
 
     public bool UseGpuCountOnly
     {
@@ -101,10 +102,18 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool CanSelectGpuCountOnly => IsInInputMode && !IsSimulating && IsGpuCountOnlyEligible;
 
-    private void RefreshGpuSelection()
+    internal void BeginBoardSizeEdit() => _restoreGpuAfterBoardSizeEdit = UseGpuCountOnly;
+
+    internal void EndBoardSizeEdit() => _restoreGpuAfterBoardSizeEdit = false;
+
+    private void RefreshGpuSelection(bool boardSizeChanged = false)
     {
+        if (!boardSizeChanged)
+            _restoreGpuAfterBoardSizeEdit = false;
         if (!IsGpuCountOnlyEligible)
             UseGpuCountOnly = false;
+        else if (boardSizeChanged && _restoreGpuAfterBoardSizeEdit)
+            UseGpuCountOnly = true;
         OnPropertyChanged(nameof(CanSelectGpuCountOnly));
     }
 

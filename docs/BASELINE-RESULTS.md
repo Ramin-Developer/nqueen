@@ -49,6 +49,19 @@ The user reported the following All / Hide / GPU CountOnly elapsed times on the 
 
 These are exploratory GUI references, not controlled comparisons. Independently, the Release GPU solver returned the canonical N=20 count in 72.58 seconds, including initialization.
 
+### User-reported Unique GPU GUI timings (2026-12-15)
+
+The user reported Unique / Hide / CountOnly with NVIDIA GPU on the RTX 4060. One result was reported per size; solution counts, build configuration, runtime patch, and system load were not reported. The N=20 value below is the user's correction of the initially reported 75.0 seconds.
+
+| N | GPU elapsed (s) |
+|---:|---:|
+| 17 | 0.4 |
+| 18 | 1.4 |
+| 19 | 9.6 |
+| 20 | 73.8 |
+
+These are exploratory GUI references, not controlled benchmarks. Independently, the Release GPU Unique solver returned the canonical N=20 count in 73.14 seconds, including initialization.
+
 ## N=19 exploratory reference (2026-12-02)
 
 One cold process per mode, run sequentially in Release using the console CountOnly path on the i7-14700K (20 cores / 28 threads), .NET 11.0.0, SDK 11.0.100, solver source at `050d952`. Events were disabled; elapsed time is the solver-reported value rounded to 0.1 s. The expected counts were verified.
