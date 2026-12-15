@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU dynamic scheduling investigation**: tested an atomic per-thread task queue. Correct counts and a small N=19/20 All timing difference were observed, but the prototype was discarded because the limited evidence did not justify the added complexity. See `NQueen.GpuSpike/README.md` for measurements and limitations.
+
 - **GPU counter cleanup**: place the cancellation token last in the internal counter API and preserve cancellation forwarding and input validation.
 
 - **GPU task grouping investigation**: tested stable grouping by a two-row workload estimate. Counts matched, but the candidate was slower at N=17 and N=19 All/Unique and N=20 All; the prototype was discarded and production task order is unchanged. See `NQueen.GpuSpike/README.md` for measurements.
