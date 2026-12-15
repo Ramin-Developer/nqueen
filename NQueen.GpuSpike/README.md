@@ -146,6 +146,23 @@ Sampled instruction dependencies include a local-memory load followed by a long-
 
 To reproduce, build the Release spike and run Nsight Compute as administrator on the target machine. For example, with `ncu` and the built `NQueen.GpuSpike.exe` on PATH, use `ncu --replay-mode kernel --kernel-name regex:Kernel_CountSharedKernel --launch-skip 1 --launch-count 1 --kill 1 --section SpeedOfLight --section LaunchStats --section Occupancy --section ComputeWorkloadAnalysis --section InstructionStats --section MemoryWorkloadAnalysis --section SchedulerStats --section WarpStateStats --section SourceCounters --export n19-first NQueen.GpuSpike.exe 19 --depth=6 --gpu-percent=100 --batch-size=32768 --skip-cpu-baseline`; change the skip to 17 for batch 17. The `--kill 1` capture does not validate the full count, so run the application separately without profiling as well.
 
+## Packed shared-stack backtracking experiment (2026-12-15)
+
+An isolated candidate stored the placed-column index in bits 27–31 of each 32-bit stack entry alongside saved alternatives, reconstructing the placed bit during backtracking instead of reading it from the local board. The board remained populated for symmetry classification. For supported N up to 21, the alternatives fit below bit 27 and the column index fits in five bits. This is distinct from the earlier discarded packed 64-bit local-stack experiment. The candidate was discarded; production code is unchanged.
+
+Release, Windows WDDM, i7-14700K, RTX 4060, driver 610.88, ILGPU 1.5.3, SDK 11.0.101, N=19, GPU-only, depth 6, 32,768-task batches. Separate baseline and candidate builds used an identical startup hook to check the loaded GPU assembly path and SHA-256 for every fresh process. Desktop GPU load was not controlled. Counter time includes generation, allocations, kernel setup and warm-up, batches and aggregation; CUDA initialization is excluded. Batch totals and maxima are host-observed launch-and-synchronization times, not GPU-event or watchdog timings.
+
+| Mode / build | Counter elapsed (s) | Batch total (s) | Maximum batch (s) |
+|---|---|---|---|
+| All / baseline | 6.678 / 6.740 / 6.830 | 6.381 / 6.438 / 6.526 | 0.299 / 0.316 / 0.305 |
+| All / candidate | 6.902 / 6.813 / 6.924 | 6.562 / 6.512 / 6.619 | 0.302 / 0.306 / 0.304 |
+| Unique / baseline | 6.723 / 6.709 / 6.848 | 6.418 / 6.408 / 6.541 | 0.306 / 0.323 / 0.309 |
+| Unique / candidate | 6.883 / 6.968 / 6.932 | 6.580 / 6.636 / 6.616 | 0.315 / 0.308 / 0.305 |
+
+Run order, B for baseline and C for candidate, A for All and U for Unique: BA / CA / CU / BU / CA / BA / BU / CU / BA / CA / CU / BU. Every run processed 1,158,842 tasks in 36 batches and matched 4,968,057,848 All or 621,012,754 Unique. Candidate mean elapsed was 1.9% slower for All and 2.5% slower for Unique in this small sample; N=20 was not run. The candidate passed 32 focused tests, including CUDA shared-stack tests, small-board share checks and the synthetic N=21 deep-prefix case. This is not exhaustive N=21 validation. Device task buffers were estimated at 88.4 MiB; peak memory was not measured. No new hardware profile was collected, so these timings do not establish the original stall's cause.
+
+An initial comparison was invalid because both labeled builds accidentally ran the original binary; it was excluded and the entire comparison above was rerun with verified paths and hashes. The temporary experiment source, binaries, tests and provenance hook were retained as session artifacts, not shipped as a reproducible repository benchmark.
+
 ## Compact prefix storage (2026-12-15)
 
 Tasks store only the `depth` occupied board rows instead of `N` rows. Both CPU and GPU task consumers use that prefix stride; list growth and copies remain. This is a peak-memory optimization, not a confirmed leak fix.
