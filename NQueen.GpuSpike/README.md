@@ -1,6 +1,6 @@
 # Experimental CUDA CountOnly prototype
 
-This standalone spike benchmarks the optional GPU path for counting all or unique N-Queens solutions. The GUI can opt in for All or Unique / Hide / CountOnly, N=4–21; N=21 is experimental and CPU remains the default.
+This standalone spike benchmarks the optional GPU path for counting all or unique N-Queens solutions. The GUI can opt in for All or Unique / Hide / CountOnly, N=4–21; CPU remains the default.
 
 ## Requirements and run
 
@@ -24,15 +24,15 @@ The counter measurement includes host prefix generation, ILGPU kernel setup, dev
 
 ## Larger boards: feasibility assessment
 
-N=21 is enabled experimentally for explicitly selected GPU calculations. The current CPU CountOnly path uses published-count lookup from N=21 when a count is available, so comparing a real GPU calculation to this lookup would not show a speedup.
+N=21 is available for explicitly selected GPU calculations. The current CPU CountOnly path uses published-count lookup from N=21 when a count is available, so comparing a real GPU calculation to this lookup would not show a speedup.
 
-For N=21 the stored reference counts are 39,333,324,973 Unique and 314,666,222,712 All. Both fit the counter's signed 64-bit result type, and the 21-column masks and absolute diagonal bits fit the current 32-bit and 64-bit representations respectively. This bounds assessment is not a proof of correctness; validate the experimental GPU results against both reference counts.
+For N=21 the stored reference counts are 39,333,324,973 Unique and 314,666,222,712 All. Both fit the counter's signed 64-bit result type, and the 21-column masks and absolute diagonal bits fit the current 32-bit and 64-bit representations respectively. The user confirmed that a Unique GUI run returned the reference count in 600.1 s on the RTX 4060; the All GPU count remains unverified.
 
-The user-reported Unique GUI times grew from 9.6 s at N=19 to 73.8 s at N=20. Extrapolating that single roughly 7.7x ratio gives about 9.5 minutes at N=21. This is only an order-of-magnitude planning estimate, not a measurement or prediction; GPU load, task distribution, batch duration, and initialization may change it substantially. No N=21 GPU run has been performed. N=22 and higher are even less predictable and should not be inferred from that estimate.
+The N=21 result is one user-reported run, not a controlled benchmark; GPU load, task distribution, batch duration, and initialization may affect elapsed time. The preceding N=20 Unique GUI time was 73.8 s. N=22 and higher are unsupported and should not be inferred from these measurements.
 
 At N=21 each generated prefix occupies 140 bytes in the device metadata, state, full-board prefix, task map, and output buffers, excluding allocation overhead. For illustration, 2 million prefixes would need about 267 MiB of those device buffers; the actual N=21 task count and memory peak are unmeasured, and host lists and copies add significant memory. A fixed 32,768-task batch does not guarantee a safe kernel duration on a Windows display GPU; a larger board could trigger the display-driver timeout or delay cancellation.
 
-To validate N=21, test both All and Unique against their reference counts and check smaller-board regressions. Record initialization, full elapsed time, memory, maximum batch duration and cancellation responsiveness where feasible. Use an alternate accelerator or other independent verification where feasible. Report hardware, load, failures and variance; do not describe the lookup as a CPU search benchmark. Batch sizing and display-driver safety remain open concerns.
+Further validation should check N=21 All against its reference count and repeat Unique and smaller-board regressions. Record initialization, full elapsed time, memory, maximum batch duration and cancellation responsiveness where feasible. Use an alternate accelerator or other independent verification where feasible. Report hardware, load, failures and variance; do not describe the lookup as a CPU search benchmark. Batch sizing and display-driver safety remain open concerns.
 
 ## Status
 

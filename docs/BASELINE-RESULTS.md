@@ -51,7 +51,7 @@ These are exploratory GUI references, not controlled comparisons. Independently,
 
 ### User-reported Unique GPU GUI timings (2026-12-15)
 
-The user reported Unique / Hide / CountOnly with NVIDIA GPU on the RTX 4060. One result was reported per size; solution counts, build configuration, runtime patch, and system load were not reported. The N=20 value below is the user's correction of the initially reported 75.0 seconds.
+The user reported Unique / Hide / CountOnly with NVIDIA GPU on the RTX 4060. One result was reported per size; build configuration, runtime patch, and system load were not reported. Counts for N=17–20 were not reported. The N=20 value below is the user's correction of the initially reported 75.0 seconds.
 
 | N | GPU elapsed (s) |
 |---:|---:|
@@ -59,8 +59,9 @@ The user reported Unique / Hide / CountOnly with NVIDIA GPU on the RTX 4060. One
 | 18 | 1.4 |
 | 19 | 9.6 |
 | 20 | 73.8 |
+| 21 | 600.1 |
 
-These are exploratory GUI references, not controlled benchmarks. Independently, the Release GPU Unique solver returned the canonical N=20 count in 73.14 seconds, including initialization.
+The user confirmed that the N=21 run returned the canonical Unique count of 39,333,324,973. These are exploratory GUI references, not controlled benchmarks. Independently, the Release GPU Unique solver returned the canonical N=20 count in 73.14 seconds, including initialization.
 
 ## N=19 exploratory reference (2026-12-02)
 
