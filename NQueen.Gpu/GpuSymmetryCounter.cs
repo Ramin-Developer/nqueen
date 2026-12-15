@@ -9,6 +9,7 @@ internal static class GpuSymmetryCounter
 {
     private const int MaxN = BoardSettings.MaxGpuCountBoardSize;
     internal const int DefaultBatchSize = 32768;
+    private const int SharedGroupSize = 128;
 
     public static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) Count(
         Accelerator accelerator, int n, int splitDepth, int gpuPercent = 100,
@@ -75,10 +76,26 @@ internal static class GpuSymmetryCounter
             using var output = accelerator.Allocate1D<ulong>(taskCount);
             output.MemSetToZero();
 
-            var kernel = accelerator.LoadAutoGroupedKernel<
-                Index1D, ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int>(
-                CountKernel);
-            kernel(accelerator.DefaultStream, 1, metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, 0, taskCount, unique ? 1 : 0);
+            Action<int, int> launch;
+            if (accelerator.AcceleratorType == AcceleratorType.Cuda &&
+                accelerator.MaxNumThreadsPerGroup >= SharedGroupSize &&
+                accelerator.MaxGroupSize.X >= SharedGroupSize &&
+                accelerator.MaxSharedMemoryPerGroup >= MaxN * SharedGroupSize * sizeof(uint))
+            {
+                var kernel = accelerator.LoadStreamKernel<
+                    ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int, int>(CountSharedKernel);
+                launch = (length, offset) => kernel(
+                    new KernelConfig((length - 1) / SharedGroupSize + 1, SharedGroupSize),
+                    metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, offset, taskCount, unique ? 1 : 0, length);
+            }
+            else
+            {
+                var kernel = accelerator.LoadAutoGroupedKernel<
+                    Index1D, ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int>(CountKernel);
+                launch = (length, offset) => kernel(accelerator.DefaultStream, length,
+                    metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, offset, taskCount, unique ? 1 : 0);
+            }
+            launch(1, 0);
             accelerator.Synchronize();
 
             for (int offset = 0; offset < gpuTaskIndices.Count;)
@@ -86,7 +103,7 @@ internal static class GpuSymmetryCounter
                 cancellation.ThrowIfCancellationRequested();
                 int batchLength = Math.Min(batchSize, gpuTaskIndices.Count - offset);
                 long start = reportBatchTime is null ? 0 : Stopwatch.GetTimestamp();
-                kernel(accelerator.DefaultStream, batchLength, metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, offset, taskCount, unique ? 1 : 0);
+                launch(batchLength, offset);
                 accelerator.Synchronize();
                 if (reportBatchTime is not null)
                     reportBatchTime(Stopwatch.GetElapsedTime(start));
@@ -189,18 +206,32 @@ internal static class GpuSymmetryCounter
     }
 
     private static void CountKernel(
-        Index1D index,
-        ArrayView<uint> metadata,
-        ArrayView<ulong> states,
-        ArrayView<uint> prefixes,
-        ArrayView<int> taskIndices,
-        ArrayView<ulong> output,
-        int n,
-        uint mask,
-        int depth,
-        int offset,
-        int taskCount,
-        int unique)
+        Index1D index, ArrayView<uint> metadata, ArrayView<ulong> states,
+        ArrayView<uint> prefixes, ArrayView<int> taskIndices, ArrayView<ulong> output,
+        int n, uint mask, int depth, int offset, int taskCount, int unique)
+    {
+        var stack = LocalMemory.Allocate1D<uint>(MaxN);
+        CountKernelCore(index, metadata, states, prefixes, taskIndices, output, n, mask, depth, offset, taskCount, unique, stack, 1, 0);
+    }
+
+    private static void CountSharedKernel(
+        ArrayView<uint> metadata, ArrayView<ulong> states, ArrayView<uint> prefixes,
+        ArrayView<int> taskIndices, ArrayView<ulong> output, int n, uint mask,
+        int depth, int offset, int taskCount, int unique, int batchLength)
+    {
+        var stack = SharedMemory.Allocate1D<uint>(MaxN * SharedGroupSize);
+        int lane = Group.IdxX;
+        int index = Grid.IdxX * SharedGroupSize + lane;
+        if (index >= batchLength)
+            return;
+        CountKernelCore(index, metadata, states, prefixes, taskIndices, output, n, mask, depth, offset, taskCount, unique, stack, SharedGroupSize, lane);
+    }
+
+    private static void CountKernelCore(
+        Index1D index, ArrayView<uint> metadata, ArrayView<ulong> states,
+        ArrayView<uint> prefixes, ArrayView<int> taskIndices, ArrayView<ulong> output,
+        int n, uint mask, int depth, int offset, int taskCount, int unique,
+        ArrayView<uint> stack, int stackStride, int stackLane)
     {
         int localIndex = (int)index;
         int mappedIndex = localIndex + offset;
@@ -211,7 +242,6 @@ internal static class GpuSymmetryCounter
             return;
 
         var board = LocalMemory.Allocate1D<uint>(MaxN);
-        var stack = LocalMemory.Allocate1D<uint>(MaxN);
         int metadataBase = taskIndex * 5;
         int stateBase = taskIndex * 3;
         int prefixBase = taskIndex * n;
@@ -259,7 +289,7 @@ internal static class GpuSymmetryCounter
                 columns ^= placed;
                 diagonalDown ^= (ulong)placed << y;
                 diagonalUp ^= (ulong)placed << (sizeE - y);
-                available = stack[y];
+                available = stack[y * stackStride + stackLane];
                 continue;
             }
 
@@ -272,13 +302,13 @@ internal static class GpuSymmetryCounter
                 columns ^= placed;
                 diagonalDown ^= (ulong)placed << y;
                 diagonalUp ^= (ulong)placed << (sizeE - y);
-                available = stack[y];
+                available = stack[y * stackStride + stackLane];
                 continue;
             }
 
             uint bit = available & (0u - available);
             available &= available - 1;
-            stack[y] = available;
+            stack[y * stackStride + stackLane] = available;
             board[y] = bit;
             columns |= bit;
             diagonalDown |= (ulong)bit << y;
