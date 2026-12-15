@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU task grouping investigation**: tested stable grouping by a two-row workload estimate. Counts matched, but the candidate was slower at N=17 and N=19 All/Unique and N=20 All; the prototype was discarded and production task order is unchanged. See `NQueen.GpuSpike/README.md` for measurements.
+
 - **GPU kernel profiling**: captured first and middle N=19 CUDA batches and tested a packed-stack candidate. All tested N=19 counts matched; the candidate was about 43% slower across interleaved runs and was discarded. Production solver behavior is unchanged.
 
 - **GPU batch investigation**: added opt-in spike batch-size and host timing measurements; 8,192-task batches reduced maximum observed batch time but were slower than the existing 32,768-task default at N=19 and N=20. No production batch-size change. Recorded the user-confirmed N=20 All GPU result (71.2 s, 39,029,188,884).

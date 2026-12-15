@@ -69,6 +69,22 @@ The middle capture's source counters show frequent local load/store instructions
 
 An experiment packed each DFS row's saved alternatives and queen into one 64-bit local stack entry to reduce backtracking loads. Six unprofiled fresh-process N=19 All runs, ordered baseline / candidate / candidate / baseline / baseline / candidate, all matched 4,968,057,848. Baseline end-to-end times were 9.396 / 9.329 / 9.367 s; candidate times were 13.464 / 13.479 / 13.232 s, about 43% slower by the means. Initialization was excluded; display GPU load was not controlled. Small-board All/Unique CUDA checks and 12 GPU counter tests also passed. The candidate was discarded; no production solver change was retained. No N=20 or N=21 candidate run was made.
 
+## GPU task grouping experiment (2026-12-15)
+
+A discarded prototype stably bucketed GPU task indices by corner/side class and a two-row lookahead score: the legal moves at the prefix row plus the legal moves at the next row across those children. It preserved task payloads and CPU/GPU assignment, and estimated work on the host. This heuristic does not measure full subtree size. Its preprocessing was included in end-to-end time, but not separately timed.
+
+Release spike, RTX 4060 / driver 610.88, ILGPU 1.5.3, SDK 11.0.101, GPU-only, depth 6, 32,768-task batches. Each run used a fresh process, including prefix generation, grouping where applicable, device allocation and kernel compilation but excluding CUDA initialization. Display GPU load was not controlled. Runs were ordered baseline / candidate / candidate / baseline, with an additional baseline / candidate pair for N=17. All runs matched their canonical counts.
+
+| N and mode | Baseline end-to-end (s) | Grouped end-to-end (s) | Slower by mean |
+|---|---|---|---:|
+| 17 All | 0.429 / 0.426 / 0.428 | 0.447 / 0.455 / 0.454 | 5.7% |
+| 17 Unique | 0.425 / 0.427 / 0.422 | 0.478 / 0.452 / 0.449 | 8.2% |
+| 19 All | 9.431 / 9.375 | 10.238 / 10.227 | 8.8% |
+| 19 Unique | 9.423 / 9.224 | 10.234 / 10.044 | 8.7% |
+| 20 All | 70.995 / 72.307 | 79.691 / 79.379 | 11.0% |
+
+N=19 All synchronized batch totals were 8.995–9.014 s baseline and 9.808–9.827 s grouped; N=20 All totals were 70.551–71.841 s baseline and 78.883–79.188 s grouped. Maximum host-observed N=20 batch times were 2.091–2.119 s baseline and 2.048–2.068 s grouped; these are not GPU watchdog timings and do not guarantee display-driver safety. The candidate also passed small-board All/Unique CUDA checks and 12 GPU counter tests. No N=20 Unique or N=21 candidate run or candidate kernel profile was performed; the cause of the slowdown is unmeasured. The prototype was discarded, leaving the production task order unchanged. These results reject this estimator under the tested conditions, not every possible grouping strategy.
+
 ## Status
 
 On ILGPU 1.5.1, one exploratory Unique comparison gave N=18 GPU 1.33 s vs CPU 3.22 s, N=19 GPU 9.55 s vs CPU 23.65 s, and N=20 GPU 73.04 s vs CPU 190.97 s. N=18/19 were CPU-first, N=20 GPU-first, and device initialization (0.16–0.18 s) was excluded from GPU times. The N=20 run overlapped a build and test discovery, so its CPU timing may be affected. Counts matched the canonical Unique values. These are isolated runs, not controlled benchmark statistics.

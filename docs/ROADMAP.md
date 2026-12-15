@@ -29,7 +29,7 @@ in the same change that touches `CHANGELOG.md`.
 >
 > **N=21 GPU follow-up.** The user confirmed the Unique GUI count of 39,333,324,973 in 600.1 s on the RTX 4060. Verify the All GPU count (314,666,222,712), memory, batch duration, cancellation and Windows display-driver safety. CPU CountOnly retains known-count lookup at N≥21.
 >
-> **GPU performance follow-up.** N=19 Nsight captures showed memory-related stalls and low active lanes in two sampled batches; a packed-stack candidate was about 43% slower in interleaved runs and was discarded. Smaller 8,192-task batches were also slower; production remains at 32,768. See `NQueen.GpuSpike/README.md` for profiling scope and limitations.
+> **GPU performance follow-up.** N=19 Nsight captures showed memory-related stalls and low active lanes in two sampled batches. A packed-stack candidate and a two-row workload-grouping candidate were slower and discarded; the latter was 8.8% slower at N=19 All and 11.0% slower at N=20 All by the measured means. Smaller 8,192-task batches were also slower; production remains at 32,768. See `NQueen.GpuSpike/README.md` for scope and limitations.
 >
 > Earlier CPU-kernel work (iterative DFS, SIMD, `Backtrack2` bounds elision and penultimate-row inlining) measured within noise. Q27-style border pre-placement was correct for N=4..18 but 1.7x slower at N=18 (5,170 vs 3,108 ms All CountOnly); reverted. .NET 11 GA versus .NET 10 measurements are recorded in `docs/BASELINE-RESULTS.md`; gains were small and workload-dependent.
 
@@ -43,7 +43,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Item | Value |
 |---|---|
 | Latest release | **1.0.0** — 2026-05-29 (merged from `refactor/consolidate`) |
-| Active branch | `perf/cuda-kernel-profile` — record GPU kernel profiling and a negative stack experiment. |
+| Active branch | `perf/gpu-task-grouping` — evaluate and record a GPU workload-grouping experiment. |
 | Target framework | .NET 11 / C# 15 (`net11.0` / `net11.0-windows` for GUI) |
 | Test count | Last full unfiltered Debug run: **866 / 866** (Unit 639 + ViewModel 227); updated ViewModel suite: **229 / 229**. Historical fast coverage: **773 / 773** (Unit 566 + ViewModel 207, Release). Earlier runs labeled non-Slow used an incorrect `Category!=Slow` filter. |
 | Code coverage | **94.4 % line / 82.6 % branch** (merged Cobertura report including TestShared, 773 fast-subset tests, Release, 2026-12-02). GUI: **94.2 % line / 79.8 % branch**. The previous 93.9 % / 82.9 % measurement used an ineffective `Category!=Slow` filter and is not directly comparable. Run both test projects with `--filter "Speed!=Slow&Speed!=Heavy&SkipInCI!=true" --coverage --coverage-output-format cobertura` and merge their reports with `reportgenerator`. |
