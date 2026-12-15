@@ -12,8 +12,9 @@ internal static class GpuSymmetryCounter
 
     public static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) Count(
         Accelerator accelerator, int n, int splitDepth, int gpuPercent = 100,
-        Action<double>? reportProgress = null, bool unique = false, CancellationToken cancellation = default,
-        int batchSize = DefaultBatchSize, Action<TimeSpan>? reportBatchTime = null)
+        Action<double>? reportProgress = null, bool unique = false,
+        int batchSize = DefaultBatchSize, Action<TimeSpan>? reportBatchTime = null,
+        CancellationToken cancellation = default)
     {
         ArgumentNullException.ThrowIfNull(accelerator);
         if (n is < 4 or > MaxN)
@@ -22,8 +23,7 @@ internal static class GpuSymmetryCounter
             throw new ArgumentOutOfRangeException(nameof(splitDepth));
         if (gpuPercent is < 0 or > 100)
             throw new ArgumentOutOfRangeException(nameof(gpuPercent));
-        if (batchSize <= 0)
-            throw new ArgumentOutOfRangeException(nameof(batchSize));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
 
         cancellation.ThrowIfCancellationRequested();
         int depth = Math.Min(splitDepth, n - 1);

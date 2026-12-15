@@ -17,6 +17,6 @@ internal static class CudaCounter
         if (device.AcceleratorType != AcceleratorType.Cuda)
             throw new InvalidOperationException("No NVIDIA CUDA device is available. Select CPU or install a compatible NVIDIA driver.");
         using var accelerator = device.CreateAccelerator(context);
-        return checked((ulong)GpuSymmetryCounter.Count(accelerator, boardSize, 6, 100, reportProgress, unique, cancellation).Count);
+        return checked((ulong)GpuSymmetryCounter.Count(accelerator, boardSize, 6, 100, reportProgress, unique, cancellation: cancellation).Count);
     }
 }
