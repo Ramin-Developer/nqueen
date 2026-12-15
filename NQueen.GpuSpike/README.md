@@ -111,6 +111,31 @@ Release, RTX 4060 / driver 610.88, Windows WDDM, i7-14700K, ILGPU 1.5.3, SDK 11.
 
 Integrated counter N=19 All took 6.743 / 6.692 s and Unique 6.748 / 6.717 s. Single integrated N=20 runs returned 39,029,188,884 All in 49.323 s and 4,878,666,808 Unique in 49.406 s. A single N=21 Unique run returned 39,333,324,973 in 405.649 s, excluding 0.162 s initialization. These N=20/21 measurements were not interleaved with a production baseline. Integrated maximum host-observed batch times were 1.617 s for N=20 All, 1.619 s for N=20 Unique and 8.959 s for N=21 Unique. These are not GPU watchdog timings and do not guarantee display-driver safety; cancellation is observed between batches. CUDA checks also covered small boards, mapped partial batches and mixed shares. N=21 All was not run. Occupancy was not measured because hardware performance-counter access was denied. No GPU memory-leak conclusion follows from these performance runs.
 
+## Shared-stack group-size experiment (2026-12-15)
+
+Release snapshots compared 64, 128 and 256 threads per group on Windows WDDM, i7-14700K, RTX 4060, driver 610.88, ILGPU 1.5.3 and SDK 11.0.101. Each variant used the corresponding shared-stack stride, allocation, capability guard and launch geometry. The only production-source difference was the group-size constant. Separate binaries were built outside the repository; a startup hook checked the loaded GPU assembly path and SHA-256 on every run. Each fresh process used GPU-only, depth 6 and 32,768-task batches. Display GPU load was not controlled.
+
+Counter elapsed includes prefix generation, allocations, kernel setup and warm-up, launches, synchronization and aggregation; CUDA initialization is excluded. Maximum batches below are host-observed launch-and-synchronization times, not GPU-event or watchdog measurements. Counts matched in every run: N=19 All 4,968,057,848 and Unique 621,012,754; N=20 All 39,029,188,884 and Unique 4,878,666,808.
+
+| N / mode | Group | Counter elapsed (s) | Maximum batch (s) | Mean change vs 128 |
+|---|---:|---|---|---:|
+| 19 / All | 128 | 6.717 / 6.697 / 6.657 | 0.296 / 0.297 / 0.298 | baseline |
+| 19 / All | 64 | 6.393 / 6.409 / 6.408 | 0.280 / 0.282 / 0.283 | 4.3% faster |
+| 19 / All | 256 | 7.123 / 7.052 / 7.117 | 0.335 / 0.336 / 0.319 | 6.1% slower |
+| 19 / Unique | 128 | 6.766 / 6.642 / 6.752 | 0.319 / 0.311 / 0.315 | baseline |
+| 19 / Unique | 64 | 6.423 / 6.411 / 6.400 | 0.289 / 0.287 / 0.280 | 4.6% faster |
+| 19 / Unique | 256 | 7.020 / 7.027 / 6.991 | 0.312 / 0.325 / 0.321 | 4.4% slower |
+| 20 / All | 128 | 49.333 / 49.624 / 49.454 | 1.521 / 1.484 / 1.547 | baseline |
+| 20 / All | 64 | 47.731 / 47.882 / 47.706 | 1.504 / 1.423 / 1.486 | 3.4% faster |
+| 20 / Unique | 128 | 49.302 / 49.975 / 49.906 | 1.564 / 1.578 / 1.584 | baseline |
+| 20 / Unique | 64 | 47.521 / 47.871 / 47.681 | 1.448 / 1.508 / 1.591 | 4.1% faster |
+
+N=19 run order (group followed by A for All or U for Unique): 128A / 64U / 256A / 64A / 128U / 256U; 256U / 128A / 64U / 256A / 64A / 128U; 64A / 256U / 128U / 256A / 128A / 64U. N=20: 128A / 64U / 64A / 128U; 64U / 128A / 128U / 64A; 64A / 128U / 128A / 64U. The 256 variant was not measured at N=20.
+
+Shared memory per group was 5,376 / 10,752 / 21,504 bytes at 64 / 128 / 256 respectively. Task-buffer estimates, independent of group size, were 88.41 MiB at N=19 and 143.43 MiB at N=20, excluding allocator overhead; process peak memory was not measured. Focused test runs with CUDA enabled passed 21/21 for 128 and 24/24 for each candidate, covering small-board All/Unique and mixed shares, partial batches, cancellation, and synthetic N=21 deep-prefix cases; CPU-accelerator tests covered the fallback. No full N=21 candidate run or insufficient-capability CUDA fallback test was performed.
+
+The 64-thread variant is promising on this RTX 4060, but one device cannot establish a portable default; production remains at 128 pending broader validation or a deliberately device-specific selection. The data do not establish why 64 was faster, and do not prove cancellation latency or driver-watchdog safety. Isolated experiment builds remain in session storage, not as a persistent repository benchmark.
+
 ## Shared-stack profiling follow-up (2026-12-15)
 
 Release spike on Windows WDDM, i7-14700K, RTX 4060, driver 610.88, ILGPU 1.5.3 and SDK 11.0.101. Three fresh-process N=19 runs per mode were interleaved All / Unique / All / Unique / All / Unique, with GPU-only, depth 6, compact prefixes and 32,768-task batches. Every run used 1,158,842 tasks and 36 batches and matched its canonical count: 4,968,057,848 All and 621,012,754 Unique. Display GPU load was not isolated.
