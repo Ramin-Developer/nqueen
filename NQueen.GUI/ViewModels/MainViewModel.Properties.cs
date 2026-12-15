@@ -95,7 +95,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool IsGpuCountOnlyEligible =>
         _solver is NQueen.Kernel.Solvers.BitmaskSolver &&
-        SolutionMode == SolutionMode.All && DisplayMode == DisplayMode.Hide &&
+        SolutionMode is SolutionMode.All or SolutionMode.Unique && DisplayMode == DisplayMode.Hide &&
         SelectedStorageMode == ResultStorageMode.CountOnly &&
         ParsingUtils.TryParseInt(BoardSizeText, out var n) && n is >= 4 and <= 20;
 

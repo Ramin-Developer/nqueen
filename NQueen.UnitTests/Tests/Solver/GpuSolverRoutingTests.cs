@@ -24,6 +24,101 @@ public class GpuSolverRoutingTests
     }
 
     [Fact]
+    public async Task UniqueOptIn_UsesUniqueCounterAndReportsProgress()
+    {
+        using var cancellation = new CancellationTokenSource();
+        List<double> reported = [];
+        var all = new Moq.Mock<IGpuAllCounter>(Moq.MockBehavior.Strict);
+        var unique = new Moq.Mock<IGpuUniqueCounter>(Moq.MockBehavior.Strict);
+        unique.Setup(x => x.Count(8, Moq.It.IsAny<Action<double>>(), cancellation.Token))
+            .Callback<int, Action<double>, CancellationToken>((_, progress, _) => progress(25))
+            .Returns(12UL);
+        using var solver = new BitmaskSolver(new SolutionFormatter())
+        {
+            UseGpuCountOnly = true,
+            UseCountOnlyUniqueMode = true,
+            GpuAllCounter = all.Object,
+            GpuUniqueCounter = unique.Object
+        };
+        var progress = new SynchronousProgress<ProgressInfo>(info => reported.Add(info.Percent));
+
+        var result = await solver.GetSimResultsAsync(new SimulationContext(8, SolutionMode.Unique, DisplayMode.Hide, progress, cancellation.Token));
+
+        result.SolutionsCount.ShouldBe(12UL);
+        result.Solutions.ShouldBeEmpty();
+        reported.ShouldBe([25.0, 100.0]);
+        unique.VerifyAll();
+        all.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task UniqueOptIn_RequiresUniqueBackendEvenWhenAllBackendExists()
+    {
+        using var solver = new BitmaskSolver(new SolutionFormatter())
+        {
+            UseGpuCountOnly = true,
+            UseCountOnlyUniqueMode = true,
+            GpuAllCounter = new Moq.Mock<IGpuAllCounter>(Moq.MockBehavior.Strict).Object
+        };
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => solver.GetSimResultsAsync(new SimulationContext(8, SolutionMode.Unique, DisplayMode.Hide)));
+        exception.Message.ShouldContain("no GPU backend");
+    }
+
+    [Fact]
+    public async Task UniqueOptIn_RejectsMaterializeEvenWhenAllIsCountOnly()
+    {
+        var backend = new Moq.Mock<IGpuUniqueCounter>(Moq.MockBehavior.Strict);
+        using var solver = new BitmaskSolver(new SolutionFormatter())
+        {
+            UseGpuCountOnly = true,
+            UseCountOnlyAllMode = true,
+            GpuUniqueCounter = backend.Object
+        };
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => solver.GetSimResultsAsync(
+            new SimulationContext(8, SolutionMode.Unique, DisplayMode.Hide)));
+        backend.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task UniqueOptIn_PropagatesBackendFailure()
+    {
+        var backend = new Moq.Mock<IGpuUniqueCounter>();
+        backend.Setup(x => x.Count(8, Moq.It.IsAny<Action<double>>(), Moq.It.IsAny<CancellationToken>()))
+            .Throws(new InvalidOperationException("device unavailable"));
+        using var solver = new BitmaskSolver(new SolutionFormatter())
+        {
+            UseGpuCountOnly = true,
+            UseCountOnlyUniqueMode = true,
+            GpuUniqueCounter = backend.Object
+        };
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => solver.GetSimResultsAsync(
+            new SimulationContext(8, SolutionMode.Unique, DisplayMode.Hide)));
+        exception.Message.ShouldBe("device unavailable");
+    }
+
+    [Fact]
+    public async Task UniqueOptIn_CancellationDoesNotReturnSuccessfulResult()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var backend = new Moq.Mock<IGpuUniqueCounter>();
+        backend.Setup(x => x.Count(8, Moq.It.IsAny<Action<double>>(), cancellation.Token))
+            .Callback(() => cancellation.Cancel())
+            .Returns(12UL);
+        using var solver = new BitmaskSolver(new SolutionFormatter())
+        {
+            UseGpuCountOnly = true,
+            UseCountOnlyUniqueMode = true,
+            GpuUniqueCounter = backend.Object
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => solver.GetSimResultsAsync(
+            new SimulationContext(8, SolutionMode.Unique, DisplayMode.Hide, Cancellation: cancellation.Token)));
+    }
+
+    [Fact]
     public async Task OptIn_ReportsProgressAndPassesCancellationToken()
     {
         using var cancellation = new CancellationTokenSource();
@@ -83,7 +178,8 @@ public class GpuSolverRoutingTests
     [Theory]
     [InlineData(3, SolutionMode.All, DisplayMode.Hide, true)]
     [InlineData(21, SolutionMode.All, DisplayMode.Hide, true)]
-    [InlineData(8, SolutionMode.Unique, DisplayMode.Hide, true)]
+    [InlineData(8, SolutionMode.Single, DisplayMode.Hide, true)]
+    [InlineData(8, SolutionMode.Unique, DisplayMode.Hide, false)]
     [InlineData(8, SolutionMode.All, DisplayMode.Visualize, true)]
     [InlineData(8, SolutionMode.All, DisplayMode.Hide, false)]
     public async Task OptIn_RejectsUnsupportedRuns(int n, SolutionMode mode, DisplayMode display, bool countOnly)

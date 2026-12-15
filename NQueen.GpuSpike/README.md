@@ -1,6 +1,6 @@
 # Experimental CUDA CountOnly prototype
 
-This standalone spike benchmarks the optional GPU path for counting all N-Queens solutions. The GUI can opt in to the same GPU counter for All / Hide / CountOnly, N=4–20; CPU remains the default for other modes.
+This standalone spike benchmarks the optional GPU path for counting all or unique N-Queens solutions. The GUI can opt in for All or Unique / Hide / CountOnly, N=4–20; CPU remains the default.
 
 ## Requirements and run
 
@@ -14,15 +14,19 @@ Run from the repository root:
 dotnet run -c Release --project NQueen.GpuSpike -- 16 17 18 19 20
 ```
 
-The default split depth is 6. To test a different task granularity, pass `--depth=5` or `--depth=7` after the board sizes. `--gpu-percent=75` assigns roughly 75% of generated prefix tasks to the GPU and the rest to CPU workers, concurrently; valid values are 0–100. `--skip-cpu-baseline` skips the separate production-solver run for faster tuning sweeps, but canonical-count validation remains enabled. `--cpu-first` runs the production CPU comparison before the GPU counter, making it possible to alternate their order. `--verify-solver` instead runs the opt-in application solver path and validates its count; its timing includes CUDA initialization. Each GPU launch is batched and synchronized, but a fixed task count cannot guarantee execution below the Windows display-driver timeout.
+Pass `--unique` to compare Unique counts instead of All counts. The default split depth is 6. To test a different task granularity, pass `--depth=5` or `--depth=7` after the board sizes. `--gpu-percent=75` assigns roughly 75% of generated prefix tasks to the GPU and the rest to CPU workers, concurrently; valid values are 0–100. `--skip-cpu-baseline` skips the separate production-solver run for faster tuning sweeps, but canonical-count validation remains enabled. `--cpu-first` runs the production CPU comparison before the GPU counter, making it possible to alternate their order. `--verify-solver` instead runs the opt-in application solver path and validates its count; its timing includes CUDA initialization. Each GPU launch is batched and synchronized, but a fixed task count cannot guarantee execution below the Windows display-driver timeout.
 
 ## Approach
 
-The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work items finish those prefixes using 32-bit column availability, per-thread stack storage, and reversible absolute diagonal masks. Surviving leaves are classified into symmetry classes; the total count is weighted by class size. Counts are checked against known values and the production CPU solver.
+The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work items finish those prefixes using 32-bit column availability, per-thread stack storage, and reversible absolute diagonal masks. Surviving leaves are classified into symmetry classes; All counts are weighted by class size, whereas Unique counts add one per accepted class. Counts are checked against known values and the production CPU solver.
 
-The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in All/CountOnly mode with events disabled and adaptive parallel splitting. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
+The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
 ## Status
+
+On ILGPU 1.5.1, one exploratory Unique comparison gave N=18 GPU 1.33 s vs CPU 3.22 s, N=19 GPU 9.55 s vs CPU 23.65 s, and N=20 GPU 73.04 s vs CPU 190.97 s. N=18/19 were CPU-first, N=20 GPU-first, and device initialization (0.16–0.18 s) was excluded from GPU times. The N=20 run overlapped a build and test discovery, so its CPU timing may be affected. Counts matched the canonical Unique values. These are isolated runs, not controlled benchmark statistics.
+
+With ILGPU 1.5.3, the actual CUDA Unique solver returned canonical counts for N=4–20; N=20 took 73.14 s including device initialization. This was a solver run, not a GUI measurement.
 
 Exploratory measurements on an Intel Core i7-14700K / NVIDIA RTX 4060; not a statistically controlled benchmark. At N=18, GPU-only took 1.61 s versus 3.45 s for production CPU; tested hybrid shares (25–75% GPU) took 2.12–3.34 s. At N=19, depth-5 GPU-only repeated at 9.83/9.77 s; depth 6/7 took 9.93/11.05 s. Hybrid shares at 95/90/75/50/33% GPU took 10.61/11.57/14.69/18.53/21.86 s. At N=20, GPU-only took 75.24 s versus 188.60 s for CPU; hybrid shares at 95/90/75% GPU took 83.29/89.65/111.79 s. GPU-only was fastest at every measured size/share. These are exploratory measurements, not controlled benchmark statistics. See `CHANGELOG.md` for caveats and follow-up measurements.
 

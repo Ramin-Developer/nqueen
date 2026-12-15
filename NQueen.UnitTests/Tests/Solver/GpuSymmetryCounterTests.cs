@@ -26,6 +26,41 @@ public class GpuSymmetryCounterTests
         }
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(5)]
+    [InlineData(7)]
+    public void CountUnique_MatchesKnownCountsAcrossTaskShares(int depth)
+    {
+        using var context = Context.Create(builder => builder.CPU());
+        using var accelerator = context.CreateCPUAccelerator(0);
+        foreach (var (n, expected) in new[] { (4, 1L), (5, 2L), (6, 1L), (7, 6L), (8, 12L), (9, 46L), (10, 92L) })
+        {
+            foreach (int gpuPercent in new[] { 0, 50, 100 })
+            {
+                var (count, _, _) = GpuSymmetryCounter.Count(accelerator, n, depth, gpuPercent, unique: true);
+                Assert.True(count == expected,
+                    $"Unique N={n}, depth={depth}, GPU share={gpuPercent}%: expected {expected}, got {count}.");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CudaCounter_ValidatesArgumentsAndCancellationBeforeDeviceInitialization(bool unique)
+    {
+        Func<int, Action<double>?, CancellationToken, ulong> count = unique
+            ? new CudaUniqueCounter().Count
+            : new CudaAllCounter().Count;
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => count(3, null, default));
+        Assert.Throws<ArgumentOutOfRangeException>(() => count(21, null, default));
+        Assert.Throws<OperationCanceledException>(() => count(8, null, cancellation.Token));
+    }
+
     [Fact]
     public void Count_StopsWhenCancellationIsRequestedAfterBatch()
     {
@@ -35,7 +70,7 @@ public class GpuSymmetryCounterTests
         int progressCalls = 0;
         Assert.Throws<OperationCanceledException>(() => GpuSymmetryCounter.Count(
             accelerator, 8, 5, 100,
-            _ => { progressCalls++; cancellation.Cancel(); }, cancellation.Token));
+            _ => { progressCalls++; cancellation.Cancel(); }, cancellation: cancellation.Token));
         progressCalls.ShouldBe(1);
     }
 

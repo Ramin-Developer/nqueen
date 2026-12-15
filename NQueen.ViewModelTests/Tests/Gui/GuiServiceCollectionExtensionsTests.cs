@@ -26,6 +26,16 @@ public class GuiServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void WhenBuiltThenSolverReceivesBothGpuCounters()
+    {
+        using var provider = (ServiceProvider)GuiServiceCollectionExtensions.BuildGuiServiceProvider();
+        var solver = provider.GetRequiredService<BitmaskSolver>();
+
+        solver.GpuAllCounter.ShouldBeSameAs(provider.GetRequiredService<IGpuAllCounter>());
+        solver.GpuUniqueCounter.ShouldBeSameAs(provider.GetRequiredService<IGpuUniqueCounter>());
+    }
+
+    [Fact]
     public void WhenInitializeCalledThenSolverResolves()
     {
         using var provider = (ServiceProvider)GuiServiceCollectionExtensions.Initialize();
