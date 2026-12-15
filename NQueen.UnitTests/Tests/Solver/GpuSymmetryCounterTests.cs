@@ -57,8 +57,8 @@ public class GpuSymmetryCounterTests
         cancellation.Cancel();
 
         Assert.Throws<ArgumentOutOfRangeException>(() => count(3, null, default));
-        Assert.Throws<ArgumentOutOfRangeException>(() => count(21, null, default));
-        Assert.Throws<OperationCanceledException>(() => count(8, null, cancellation.Token));
+        Assert.Throws<ArgumentOutOfRangeException>(() => count(22, null, default));
+        Assert.Throws<OperationCanceledException>(() => count(21, null, cancellation.Token));
     }
 
     [Fact]
@@ -81,7 +81,10 @@ public class GpuSymmetryCounterTests
         using var accelerator = context.CreateCPUAccelerator(0);
         Assert.Throws<ArgumentNullException>(() => GpuSymmetryCounter.Count(null!, 8, 5));
         Assert.Throws<ArgumentOutOfRangeException>(() => GpuSymmetryCounter.Count(accelerator, 3, 5));
-        Assert.Throws<ArgumentOutOfRangeException>(() => GpuSymmetryCounter.Count(accelerator, 21, 5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => GpuSymmetryCounter.Count(accelerator, 22, 5));
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        Assert.Throws<OperationCanceledException>(() => GpuSymmetryCounter.Count(accelerator, 21, 5, cancellation: cancellation.Token));
         Assert.Throws<ArgumentOutOfRangeException>(() => GpuSymmetryCounter.Count(accelerator, 8, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => GpuSymmetryCounter.Count(accelerator, 8, 20));
         Assert.Throws<ArgumentOutOfRangeException>(() => GpuSymmetryCounter.Count(accelerator, 8, 5, -1));

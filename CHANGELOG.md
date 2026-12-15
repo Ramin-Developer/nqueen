@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Experimental GPU N=21**: enable opt-in All and Unique Hide / CountOnly GPU calculations for testing; CPU CountOnly retains its known-count lookup. CUDA N=21 counts and runtime remain to be verified on hardware.
+
 - **Larger GPU boards**: documented an N=21 feasibility assessment, approximate runtime extrapolation, existing CPU lookup behavior, and verification prerequisites; no supported limits or solver behavior changed.
 
 - **GPU guidance**: reduced the font size of the GPU requirements explanation.

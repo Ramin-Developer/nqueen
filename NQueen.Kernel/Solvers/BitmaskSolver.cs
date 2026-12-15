@@ -161,8 +161,8 @@ public partial class BitmaskSolver(ISolutionFormatter solutionFormatter,
             bool uniqueCountOnly = UseCountOnlyUniqueMode || UniqueStorageMode == ResultStorageMode.CountOnly;
             bool supportedGpuMode = (SolutionMode == SolutionMode.All && allCountOnly) ||
                                     (SolutionMode == SolutionMode.Unique && uniqueCountOnly);
-            if (UseGpuCountOnly && (!supportedGpuMode || DisplayMode != DisplayMode.Hide || BoardSize is < 4 or > 20))
-                throw new NotSupportedException("GPU counting supports only All or Unique, Hide, CountOnly and board sizes 4 through 20.");
+            if (UseGpuCountOnly && (!supportedGpuMode || DisplayMode != DisplayMode.Hide || BoardSize is < 4 or > BoardSettings.MaxGpuCountBoardSize))
+                throw new NotSupportedException($"GPU counting supports only All or Unique, Hide, CountOnly and board sizes 4 through {BoardSettings.MaxGpuCountBoardSize}.");
             if (UseGpuCountOnly && (SolutionMode == SolutionMode.All ? GpuAllCounter is null : GpuUniqueCounter is null))
                 throw new InvalidOperationException("GPU counting is unavailable because no GPU backend is configured for the selected mode.");
 

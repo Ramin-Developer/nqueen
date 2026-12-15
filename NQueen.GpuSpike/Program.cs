@@ -3,6 +3,7 @@ using ILGPU.Runtime.Cuda;
 using NQueen.Domain.Enums;
 using NQueen.Domain.Interfaces;
 using NQueen.Domain.Models;
+using NQueen.Domain.Settings;
 using NQueen.Gpu;
 using NQueen.Kernel.Solvers;
 using System.Diagnostics;
@@ -24,12 +25,12 @@ bool unique = args.Contains("--unique", StringComparer.Ordinal);
 long[] expectedAll =
 [
     0, 1, 0, 0, 2, 10, 4, 40, 92, 352, 724, 2680, 14200, 73712, 365596,
-    2279184, 14772512, 95815104, 666090624, 4968057848, 39029188884
+    2279184, 14772512, 95815104, 666090624, 4968057848, 39029188884, 314666222712
 ];
 long[] expectedUnique =
 [
     0, 1, 0, 0, 1, 2, 1, 6, 12, 46, 92, 341, 1787, 9233, 45752,
-    285053, 1846955, 11977939, 83263591, 621012754, 4878666808
+    285053, 1846955, 11977939, 83263591, 621012754, 4878666808, 39333324973
 ];
 long[] expected = unique ? expectedUnique : expectedAll;
 int[] sizes = [.. args
@@ -41,8 +42,8 @@ int[] sizes = [.. args
 if (sizes.Length == 0)
     sizes = [16, 17, 18];
 
-if (sizes.Any(n => n is < 4 or > 20))
-    throw new ArgumentOutOfRangeException(nameof(args), "Prototype supports board sizes 4 through 20.");
+if (sizes.Any(n => n is < 4 or > BoardSettings.MaxGpuCountBoardSize))
+    throw new ArgumentOutOfRangeException(nameof(args), $"Prototype supports board sizes 4 through {BoardSettings.MaxGpuCountBoardSize}.");
 if (splitDepth is < 2 or > 19)
     throw new ArgumentOutOfRangeException(nameof(args), "Split depth must be between 2 and 19.");
 if (gpuPercent is < 0 or > 100)
@@ -97,10 +98,13 @@ foreach (int n in sizes)
         cpuResult ??= RunCpu(n, unique);
         var (cpuCount, cpuElapsed) = cpuResult.Value;
         bool cpuOk = cpuCount == expected[n];
-        Console.WriteLine(
-            $"    CPU all-core={cpuCount:N0} [{(cpuOk ? "OK" : "MISMATCH")}] {cpuElapsed.TotalMilliseconds:N0} ms " +
-            $"speedup={cpuElapsed.TotalMilliseconds / gpuWatch.Elapsed.TotalMilliseconds:N2}x " +
-            $"order={(cpuFirst ? "CPU-first" : "GPU-first")}");
+        if (n >= SimulationSettings.LookupThresholdN)
+            Console.WriteLine($"    CPU lookup={cpuCount:N0} [{(cpuOk ? "OK" : "MISMATCH")}] {cpuElapsed.TotalMilliseconds:N0} ms (not an enumeration benchmark)");
+        else
+            Console.WriteLine(
+                $"    CPU all-core={cpuCount:N0} [{(cpuOk ? "OK" : "MISMATCH")}] {cpuElapsed.TotalMilliseconds:N0} ms " +
+                $"speedup={cpuElapsed.TotalMilliseconds / gpuWatch.Elapsed.TotalMilliseconds:N2}x " +
+                $"order={(cpuFirst ? "CPU-first" : "GPU-first")}");
 
         if (!gpuOk || !cpuOk || gpuCount != cpuCount)
             throw new InvalidOperationException($"Count validation failed at N={n}.");

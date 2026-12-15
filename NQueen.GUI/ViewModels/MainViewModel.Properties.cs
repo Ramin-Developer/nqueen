@@ -97,7 +97,7 @@ public sealed partial class MainViewModel : ObservableObject
         _solver is NQueen.Kernel.Solvers.BitmaskSolver &&
         SolutionMode is SolutionMode.All or SolutionMode.Unique && DisplayMode == DisplayMode.Hide &&
         SelectedStorageMode == ResultStorageMode.CountOnly &&
-        ParsingUtils.TryParseInt(BoardSizeText, out var n) && n is >= 4 and <= 20;
+        ParsingUtils.TryParseInt(BoardSizeText, out var n) && n is >= 4 and <= BoardSettings.MaxGpuCountBoardSize;
 
     public bool CanSelectGpuCountOnly => IsInInputMode && !IsSimulating && IsGpuCountOnlyEligible;
 
