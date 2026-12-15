@@ -132,8 +132,12 @@ public sealed partial class MainViewModel :
                 CancellationTokenSource?.Dispose();
                 _pauseGate?.Dispose();
                 _pauseGate = null;
+                _batchedSolutions.Clear();
             }
 
+            StopProgressHeartbeat();
+            SelectedSolution = null;
+            SimulationResults = new SimulationResults([], 0);
             ObservableSolutions.Clear();
             ChessboardVm?.Squares.Clear();
 
