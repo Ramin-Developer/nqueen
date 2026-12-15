@@ -6,7 +6,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-- **GPU group-size investigation**: compared 64, 128 and 256 threads per shared-stack group; 64 was faster on the tested RTX 4060, but production remains unchanged pending wider validation. See `NQueen.GpuSpike/README.md` for measurements and limitations.
+- **RTX 4060 GPU tuning**: use the measured 64-thread shared-stack kernel only for the exact NVIDIA GeForce RTX 4060 device name; other devices retain the 128-thread path. See `NQueen.GpuSpike/README.md` for benchmark evidence and limitations.
+
+- **GPU group-size investigation**: compared 64, 128 and 256 threads per shared-stack group; 64 was faster on the tested RTX 4060. See `NQueen.GpuSpike/README.md` for measurements and limitations.
 
 - **GPU backtracking-state investigation**: tested a packed shared-stack candidate; verified N=19 runs were slower, so production code remains unchanged. See `NQueen.GpuSpike/README.md` for measurements and limitations.
 
