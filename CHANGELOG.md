@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU backtracking-state investigation**: tested a packed shared-stack candidate; verified N=19 runs were slower, so production code remains unchanged. See `NQueen.GpuSpike/README.md` for measurements and limitations.
+
 - **GPU detailed profiling**: collected elevated shared-stack hardware counters for two N=19 batches without changing counter permissions; documented possible optimization leads and limitations.
 
 - **GPU shared-stack profiling follow-up**: measured N=19 counting phases; hardware-counter permissions initially prevented identifying a kernel-level bottleneck. See `NQueen.GpuSpike/README.md` for results and limitations.
