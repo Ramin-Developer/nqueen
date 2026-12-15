@@ -10,6 +10,13 @@ internal static class GpuSymmetryCounter
     private const int MaxN = BoardSettings.MaxGpuCountBoardSize;
     internal const int DefaultBatchSize = 32768;
     private const int SharedGroupSize = 128;
+    private const int Rtx4060SharedGroupSize = 64;
+
+    internal static int GetSharedGroupSize(string acceleratorName, AcceleratorType acceleratorType) =>
+        acceleratorType == AcceleratorType.Cuda &&
+        string.Equals(acceleratorName, "NVIDIA GeForce RTX 4060", StringComparison.Ordinal)
+            ? Rtx4060SharedGroupSize
+            : SharedGroupSize;
 
     public static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) Count(
         Accelerator accelerator, int n, int splitDepth, int gpuPercent = 100,
@@ -77,16 +84,28 @@ internal static class GpuSymmetryCounter
             output.MemSetToZero();
 
             Action<int, int> launch;
+            int sharedGroupSize = GetSharedGroupSize(accelerator.Name, accelerator.AcceleratorType);
             if (accelerator.AcceleratorType == AcceleratorType.Cuda &&
-                accelerator.MaxNumThreadsPerGroup >= SharedGroupSize &&
-                accelerator.MaxGroupSize.X >= SharedGroupSize &&
-                accelerator.MaxSharedMemoryPerGroup >= MaxN * SharedGroupSize * sizeof(uint))
+                accelerator.MaxNumThreadsPerGroup >= sharedGroupSize &&
+                accelerator.MaxGroupSize.X >= sharedGroupSize &&
+                accelerator.MaxSharedMemoryPerGroup >= MaxN * sharedGroupSize * sizeof(uint))
             {
-                var kernel = accelerator.LoadStreamKernel<
-                    ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int, int>(CountSharedKernel);
-                launch = (length, offset) => kernel(
-                    new KernelConfig((length - 1) / SharedGroupSize + 1, SharedGroupSize),
-                    metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, offset, taskCount, unique ? 1 : 0, length);
+                if (sharedGroupSize == Rtx4060SharedGroupSize)
+                {
+                    var kernel = accelerator.LoadStreamKernel<
+                        ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int, int>(CountSharedKernel64);
+                    launch = (length, offset) => kernel(
+                        new KernelConfig((length - 1) / sharedGroupSize + 1, sharedGroupSize),
+                        metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, offset, taskCount, unique ? 1 : 0, length);
+                }
+                else
+                {
+                    var kernel = accelerator.LoadStreamKernel<
+                        ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int, int>(CountSharedKernel);
+                    launch = (length, offset) => kernel(
+                        new KernelConfig((length - 1) / sharedGroupSize + 1, sharedGroupSize),
+                        metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, offset, taskCount, unique ? 1 : 0, length);
+                }
             }
             else
             {
@@ -225,6 +244,19 @@ internal static class GpuSymmetryCounter
         if (index >= batchLength)
             return;
         CountKernelCore(index, metadata, states, prefixes, taskIndices, output, n, mask, depth, offset, taskCount, unique, stack, SharedGroupSize, lane);
+    }
+
+    private static void CountSharedKernel64(
+        ArrayView<uint> metadata, ArrayView<ulong> states, ArrayView<uint> prefixes,
+        ArrayView<int> taskIndices, ArrayView<ulong> output, int n, uint mask,
+        int depth, int offset, int taskCount, int unique, int batchLength)
+    {
+        var stack = SharedMemory.Allocate1D<uint>(MaxN * Rtx4060SharedGroupSize);
+        int lane = Group.IdxX;
+        int index = Grid.IdxX * Rtx4060SharedGroupSize + lane;
+        if (index >= batchLength)
+            return;
+        CountKernelCore(index, metadata, states, prefixes, taskIndices, output, n, mask, depth, offset, taskCount, unique, stack, Rtx4060SharedGroupSize, lane);
     }
 
     private static void CountKernelCore(

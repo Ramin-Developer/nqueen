@@ -100,7 +100,7 @@ N=20 maximum host-observed batch times were 2.130 / 2.139 / 2.135 / 2.133 s base
 
 ## Shared-memory DFS stack (2026-12-15)
 
-The CUDA kernel stores saved DFS alternatives in shared memory, indexed by row and thread within a 128-thread group; board state remains thread-local. Capable CUDA devices use this path; other accelerators retain the local-stack kernel. Batches, task mapping, progress and cancellation checks remain in the counter. Each shared group uses 10,752 bytes for the stack. A fixed batch size does not guarantee display-driver safety or cancellation latency.
+The CUDA kernel stores saved DFS alternatives in shared memory, indexed by row and thread within a group. The verified NVIDIA GeForce RTX 4060 uses 64 threads per group; other capable CUDA devices use 128. Board state remains thread-local. Devices that do not meet the shared-kernel capability checks and other accelerators retain the local-stack kernel. Batches, task mapping, progress and cancellation checks remain in the counter. The shared stack uses 5,376 bytes per 64-thread group or 10,752 bytes per 128-thread group. A fixed batch size does not guarantee display-driver safety or cancellation latency.
 
 Release, RTX 4060 / driver 610.88, Windows WDDM, i7-14700K, ILGPU 1.5.3, SDK 11.0.101, GPU-only, depth 6, 32,768-task batches. Fresh processes included prefix generation, allocations and kernel compilation but excluded CUDA initialization; display GPU load was not controlled. At N=19, a matched experimental harness used identical 128-thread launch geometry and task mapping for both variants, differing only in stack allocation and addressing. Runs were ordered local / shared / shared / local / local / shared. All returned canonical counts.
 
@@ -134,7 +134,9 @@ N=19 run order (group followed by A for All or U for Unique): 128A / 64U / 256A 
 
 Shared memory per group was 5,376 / 10,752 / 21,504 bytes at 64 / 128 / 256 respectively. Task-buffer estimates, independent of group size, were 88.41 MiB at N=19 and 143.43 MiB at N=20, excluding allocator overhead; process peak memory was not measured. Focused test runs with CUDA enabled passed 21/21 for 128 and 24/24 for each candidate, covering small-board All/Unique and mixed shares, partial batches, cancellation, and synthetic N=21 deep-prefix cases; CPU-accelerator tests covered the fallback. No full N=21 candidate run or insufficient-capability CUDA fallback test was performed.
 
-The 64-thread variant is promising on this RTX 4060, but one device cannot establish a portable default; production remains at 128 pending broader validation or a deliberately device-specific selection. The data do not establish why 64 was faster, and do not prove cancellation latency or driver-watchdog safety. Isolated experiment builds remain in session storage, not as a persistent repository benchmark.
+The 64-thread variant is promising on this RTX 4060, but one device cannot establish a portable default. Production therefore selects 64 only when ILGPU reports the exact device name `NVIDIA GeForce RTX 4060`; CUDA devices with other names and all non-CUDA accelerators retain their existing 128-thread shared kernel or local-stack fallback as appropriate. An exact-name match intentionally fails closed if the runtime uses a different name. The data do not establish why 64 was faster, and do not prove cancellation latency or driver-watchdog safety. Isolated experiment builds remain in session storage, not as a persistent repository benchmark.
+
+The production selector and both shared-kernel geometries were verified with CUDA-enabled tests. On the RTX 4060, N=19 All and Unique returned canonical counts 4,968,057,848 and 621,012,754 in 6.475 s and 6.427 s respectively, with maximum host-observed batches 287.3 ms and 274.3 ms. These are single post-change runs, not another controlled comparison.
 
 ## Shared-stack profiling follow-up (2026-12-15)
 
