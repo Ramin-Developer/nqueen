@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU selection clarity**: distinguished result storage from compute device, displayed GPU eligibility requirements, and made board-size edits update GPU eligibility immediately.
+
 - **Application timing reference**: recorded user-reported CPU Unique and All CountOnly elapsed times for N=17–20 and GPU GUI All CountOnly timings for N=18–20 in `docs/BASELINE-RESULTS.md` for future comparisons.
 
 - **Analyzer suggestions**: modernized eligible MainViewModel observable properties to partial properties and addressed applicable style and API-shape suggestions while preserving notification behavior and existing public contracts. Added a standing instruction to review and apply applicable suggestions after refactoring.

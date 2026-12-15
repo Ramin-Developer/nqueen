@@ -95,7 +95,7 @@ NQueen/
 | OS (Console / unit tests) | Windows, Linux, or macOS |
 | Optional GUI GPU counting | NVIDIA CUDA-capable GPU and compatible NVIDIA driver; no CUDA Toolkit required |
 
-GPU counting is opt-in. The CPU remains the default and is used for all other modes. If the selected GPU backend cannot run, the application reports an error instead of silently switching to CPU. GPU cancellation is observed between batches; an in-flight batch cannot be interrupted. A busy display GPU may reduce responsiveness, and long kernels can trigger the Windows display-driver timeout.
+GPU counting is opt-in. In the GUI, choose **All**, **Hide**, **CountOnly**, and a board size from 4 to 20, then select **Use NVIDIA GPU**. Result storage controls whether solutions are stored; the GPU checkbox selects the compute device. The CPU remains the default and is used for all other modes. If the selected GPU backend cannot run, the application reports an error instead of silently switching to CPU. GPU cancellation is observed between batches; an in-flight batch cannot be interrupted. A busy display GPU may reduce responsiveness, and long kernels can trigger the Windows display-driver timeout.
 
 ---
 

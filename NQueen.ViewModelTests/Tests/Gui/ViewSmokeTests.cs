@@ -60,6 +60,30 @@ public class ViewSmokeTests
     }
 
     [Fact]
+    public void WhenBoardSizeIsEditedGpuEligibilityUpdatesWithoutLosingFocus() =>
+        WpfTestHost.Run(() =>
+        {
+            using var vm = TestHelpers.CreateMainViewModel(21, SolutionMode.All, DisplayMode.Hide);
+            var panel = new InputPanel { DataContext = vm };
+            panel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            panel.Arrange(new Rect(panel.DesiredSize));
+            panel.UpdateLayout();
+            var input = (TextBox)panel.FindName("BoardSizeInput");
+            var gpu = (CheckBox)panel.FindName("GpuCheckBox");
+
+            gpu.IsEnabled.ShouldBeFalse();
+            input.Text = "20";
+            vm.BoardSizeText.ShouldBe("20");
+            gpu.IsEnabled.ShouldBeTrue();
+            gpu.IsChecked = true;
+            vm.UseGpuCountOnly.ShouldBeTrue();
+
+            input.Text = "21";
+            gpu.IsEnabled.ShouldBeFalse();
+            vm.UseGpuCountOnly.ShouldBeFalse();
+        });
+
+    [Fact]
     public void WhenMainWindowConstructedThenPlaceholdersHostChildViews()
     {
         var hosted = WpfTestHost.Run(() =>

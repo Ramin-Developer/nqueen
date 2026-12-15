@@ -39,6 +39,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <Grid.ColumnDefinitions>
@@ -55,6 +56,7 @@
                     Style="{StaticResource LabelStyle}" />
 
                 <TextBox
+                    x:Name="BoardSizeInput"
                     Grid.Row="0"
                     Grid.Column="1"
                     Width="150"
@@ -62,7 +64,7 @@
                     Margin="{StaticResource InputCellMargin}"
                     IsEnabled="{Binding IsInInputMode}"
                     Style="{StaticResource TextBoxNumericalStyle}"
-                    Text="{Binding BoardSizeText, UpdateSourceTrigger=LostFocus, Mode=TwoWay, ValidatesOnDataErrors=True}" />
+                    Text="{Binding BoardSizeText, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay, ValidatesOnDataErrors=True}" />
 
                 <!--  Solution Mode  -->
                 <Label
@@ -126,12 +128,12 @@
                     ToolTip="{Binding DelayInMilliseconds}"
                     Value="{Binding DelayInMilliseconds, Mode=TwoWay}" />
 
-                <!--  Solution Storage Mode  -->
+                <!--  Result storage and compute device  -->
                 <Label
                     Grid.Row="4"
                     Grid.Column="0"
                     Margin="{StaticResource LabelCellMargin}"
-                    Content="Solution Storage Mode"
+                    Content="Result Storage Mode"
                     Style="{StaticResource LabelStyle}" />
 
                 <ComboBox
@@ -143,24 +145,35 @@
                     IsEnabled="{Binding CanChangeStorageMode}"
                     ItemsSource="{Binding EnumStorageModes}"
                     SelectedItem="{Binding SelectedStorageMode}"
-                    Style="{StaticResource ComboBoxStyle}" />
+                    Style="{StaticResource ComboBoxStyle}"
+                    ToolTip="CountOnly counts solutions without storing them; Materialize stores solutions." />
 
                 <Label
                     Grid.Row="5"
                     Grid.Column="0"
                     Margin="{StaticResource LabelCellMargin}"
-                    Content="GPU Count Only"
+                    Content="Compute Device"
                     Style="{StaticResource LabelStyle}" />
 
                 <CheckBox
+                    x:Name="GpuCheckBox"
                     Grid.Row="5"
                     Grid.Column="1"
                     Margin="{StaticResource InputCellMargin}"
                     VerticalAlignment="Center"
+                    Content="Use NVIDIA GPU"
                     IsChecked="{Binding UseGpuCountOnly, Mode=TwoWay}"
                     IsEnabled="{Binding CanSelectGpuCountOnly}"
                     ToolTip="GPU counting requires All, Hide, CountOnly and board size 4–20."
                     ToolTipService.ShowOnDisabled="True" />
+
+                <TextBlock
+                    Grid.Row="6"
+                    Grid.ColumnSpan="2"
+                    Margin="{StaticResource LabelCellMargin}"
+                    Foreground="{StaticResource TextPrimaryBrush}"
+                    Text="GPU requires All, Hide, CountOnly, and board size 4–20. CPU is the default."
+                    TextWrapping="Wrap" />
             </Grid>
         </GroupBox>
     </StackPanel>
