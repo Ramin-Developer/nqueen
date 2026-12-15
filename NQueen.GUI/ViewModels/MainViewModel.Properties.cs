@@ -3,11 +3,11 @@ namespace NQueen.GUI.ViewModels;
 public sealed partial class MainViewModel : ObservableObject
 {
     [ObservableProperty]
-    private string _boardSizeText = string.Empty;
+    public partial string BoardSizeText { get; set; } = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ProgressLabel))]
-    private double _progressValue = 0;
+    public partial double ProgressValue { get; set; } = 0;
 
     // Disable DisplayMode and Delay editing while simulating
     public bool CanEditDisplayMode => IsInInputMode && !IsSimulating;
@@ -19,36 +19,36 @@ public sealed partial class MainViewModel : ObservableObject
     public bool CanEditDelaySlider => DisplayMode == DisplayMode.Visualize && IsInInputMode && !IsSimulating;
 
     [ObservableProperty]
-    private string _progressLabel = string.Empty;
+    public partial string ProgressLabel { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private Visibility _progressVisibility = Visibility.Collapsed;
+    public partial Visibility ProgressVisibility { get; set; } = Visibility.Collapsed;
 
     partial void OnProgressVisibilityChanged(Visibility value) =>
         IsProgressBarOffscreen = value != Visibility.Visible;
 
     [ObservableProperty]
-    private Visibility _progressLabelVisibility = Visibility.Collapsed;
+    public partial Visibility ProgressLabelVisibility { get; set; } = Visibility.Collapsed;
 
     partial void OnProgressLabelVisibilityChanged(Visibility value) =>
         IsProgressLabelOffscreen = value != Visibility.Visible;
 
     [ObservableProperty]
-    private bool _isProgressBarOffscreen;
+    public partial bool IsProgressBarOffscreen { get; set; }
 
     [ObservableProperty]
-    private bool _isProgressLabelOffscreen;
+    public partial bool IsProgressLabelOffscreen { get; set; }
 
     [ObservableProperty]
-    private IEnumerable<SolutionMode> _enumSolutionModes =
+    public partial IEnumerable<SolutionMode> EnumSolutionModes { get; set; } =
         Enum.GetValues<SolutionMode>().Cast<SolutionMode>();
 
     [ObservableProperty]
-    private IEnumerable<DisplayMode> _enumDisplayModes =
+    public partial IEnumerable<DisplayMode> EnumDisplayModes { get; set; } =
         Enum.GetValues<DisplayMode>().Cast<DisplayMode>();
 
     [ObservableProperty]
-    private IEnumerable<ResultStorageMode> _enumStorageModes =
+    public partial IEnumerable<ResultStorageMode> EnumStorageModes { get; set; } =
         Enum.GetValues<ResultStorageMode>().Cast<ResultStorageMode>();
 
     private ResultStorageMode _allStorageMode = SimulationSettings.DefaultAllStorageMode;
@@ -80,8 +80,32 @@ public sealed partial class MainViewModel : ObservableObject
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(ResultLabel));
                 ApplyStorageModesToSolver();
+                RefreshGpuSelection();
             }
         }
+    }
+
+    private bool _useGpuCountOnly;
+
+    public bool UseGpuCountOnly
+    {
+        get => _useGpuCountOnly;
+        set => SetProperty(ref _useGpuCountOnly, value && IsGpuCountOnlyEligible);
+    }
+
+    private bool IsGpuCountOnlyEligible =>
+        _solver is NQueen.Kernel.Solvers.BitmaskSolver &&
+        SolutionMode == SolutionMode.All && DisplayMode == DisplayMode.Hide &&
+        SelectedStorageMode == ResultStorageMode.CountOnly &&
+        ParsingUtils.TryParseInt(BoardSizeText, out var n) && n is >= 4 and <= 20;
+
+    public bool CanSelectGpuCountOnly => IsInInputMode && !IsSimulating && IsGpuCountOnlyEligible;
+
+    private void RefreshGpuSelection()
+    {
+        if (!IsGpuCountOnlyEligible)
+            UseGpuCountOnly = false;
+        OnPropertyChanged(nameof(CanSelectGpuCountOnly));
     }
 
     private void ApplyStorageModesToSolver()
@@ -94,41 +118,42 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    private bool _isVisualized;
+    public partial bool IsVisualized { get; set; }
+
+    // The change callback clamps the backing field before the final notification.
+    [ObservableProperty]
+    private int _delayInMilliseconds;
 
     [ObservableProperty]
-    private int _delayInMilliseconds; // Implementation of OnDelayInMillisecondsChanged moved to Events partial to avoid duplicate
+    public partial SimulationResults SimulationResults { get; set; } = new([], 0.0);
 
     [ObservableProperty]
-    private SimulationResults _simulationResults = new([], 0.0);
+    public partial ObservableCollection<Solution> ObservableSolutions { get; set; } = [];
 
     [ObservableProperty]
-    private ObservableCollection<Solution> _observableSolutions = [];
+    public partial SolutionMode SolutionMode { get; set; }
 
     [ObservableProperty]
-    private SolutionMode _solutionMode;
+    public partial DisplayMode DisplayMode { get; set; }
 
     [ObservableProperty]
-    private DisplayMode _displayMode;
+    public partial bool IsValid { get; set; } = false;
 
     [ObservableProperty]
-    private bool _isValid = false;
-
-    [ObservableProperty]
-    private string _solutionTitle = string.Empty;
+    public partial string SolutionTitle { get; set; } = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ResultLabel))]
-    private string _noOfSolutions = "0";
+    public partial string NoOfSolutions { get; set; } = "0";
 
     [ObservableProperty]
-    private string _memoryConsumption = "0";
+    public partial string MemoryConsumption { get; set; } = "0";
 
     [ObservableProperty]
-    private string _elapsedTimeInSec = string.Empty;
+    public partial string ElapsedTimeInSec { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private bool _isSimulating;
+    public partial bool IsSimulating { get; set; }
 
     partial void OnIsSimulatingChanged(bool value)
     {
@@ -136,10 +161,11 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(CanEditDisplayMode));
         OnPropertyChanged(nameof(CanEditDelay));
         OnPropertyChanged(nameof(CanEditDelaySlider));
+        OnPropertyChanged(nameof(CanSelectGpuCountOnly));
     }
 
     [ObservableProperty]
-    private bool _isInInputMode;
+    public partial bool IsInInputMode { get; set; }
 
     partial void OnIsInInputModeChanged(bool value)
     {
@@ -148,28 +174,29 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(CanEditDisplayMode));
         OnPropertyChanged(nameof(CanEditDelay));
         OnPropertyChanged(nameof(CanEditDelaySlider));
+        OnPropertyChanged(nameof(CanSelectGpuCountOnly));
     }
 
     [ObservableProperty]
-    private bool _isSingleRunning;
+    public partial bool IsSingleRunning { get; set; }
 
     [ObservableProperty]
-    private bool _isIdle;
+    public partial bool IsIdle { get; set; }
 
     partial void OnIsIdleChanged(bool value) =>
         RefreshCommandStates();
 
     [ObservableProperty]
-    private bool _isOutputReady;
+    public partial bool IsOutputReady { get; set; }
 
     partial void OnIsOutputReadyChanged(bool value) =>
         RefreshCommandStates();
 
     [ObservableProperty]
-    private bool _suppressUserDialogs;
+    public partial bool SuppressUserDialogs { get; set; }
 
     [ObservableProperty]
-    private bool _useParallel = SimulationSettings.DefaultUseParallel;
+    public partial bool UseParallel { get; set; } = SimulationSettings.DefaultUseParallel;
     partial void OnUseParallelChanged(bool value)
     {
         if (_solver is NQueen.Kernel.Solvers.BitmaskSolver b)
@@ -177,7 +204,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    private int _parallelRootSplitDepth = SimulationSettings.DefaultParallelRootSplitDepth;
+    public partial int ParallelRootSplitDepth { get; set; } = SimulationSettings.DefaultParallelRootSplitDepth;
     partial void OnParallelRootSplitDepthChanged(int value)
     {
         if (value < 1) ParallelRootSplitDepth = 1;
@@ -230,7 +257,7 @@ public sealed partial class MainViewModel : ObservableObject
     // --- Stop/Resume pause (Visualized Single mode, N <= 8 only) ---
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PauseButtonLabel))]
-    private bool _isPaused;
+    public partial bool IsPaused { get; set; }
 
     public string PauseButtonLabel => IsPaused ? "Resume" : "Stop";
 

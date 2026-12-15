@@ -76,6 +76,12 @@ public partial class BitmaskSolver(ISolutionFormatter solutionFormatter,
     /// <see cref="AllStorageMode"/> to <see cref="ResultStorageMode.CountOnly"/>.</summary>
     public bool UseCountOnlyAllMode { get; set; } = false;
 
+    /// <summary>Use the optional GPU backend for non-visual All CountOnly runs.</summary>
+    public bool UseGpuCountOnly { get; set; }
+
+    /// <summary>Optional GPU backend; required when GPU counting is selected.</summary>
+    public IGpuAllCounter? GpuAllCounter { get; set; }
+
     /// <summary>When <see langword="true"/> (default), the solver dispatches work across all
     /// logical cores via <see cref="System.Threading.Tasks.Parallel"/>.
     /// Set to <see langword="false"/> for reproducible single-threaded measurements.</summary>
@@ -150,6 +156,10 @@ public partial class BitmaskSolver(ISolutionFormatter solutionFormatter,
                 throw new NotSupportedException($"Bitmask solver supports boards up to {BoardSettings.MaxBitmaskBoardSize}. (Requested: {BoardSize})");
             bool allCountOnly = UseCountOnlyAllMode || AllStorageMode == ResultStorageMode.CountOnly;
             bool uniqueCountOnly = UseCountOnlyUniqueMode || UniqueStorageMode == ResultStorageMode.CountOnly;
+            if (UseGpuCountOnly && (SolutionMode != SolutionMode.All || DisplayMode != DisplayMode.Hide || !allCountOnly || BoardSize is < 4 or > 20))
+                throw new NotSupportedException("GPU counting supports only All, Hide, CountOnly and board sizes 4 through 20.");
+            if (UseGpuCountOnly && GpuAllCounter is null)
+                throw new InvalidOperationException("GPU counting is unavailable because no GPU backend is configured.");
 
             bool origEnableEvents = EnableEvents;
 
@@ -157,7 +167,13 @@ public partial class BitmaskSolver(ISolutionFormatter solutionFormatter,
             Solution.ResetSequence();
             var sw = Stopwatch.StartNew();
             bool usedLookup = false;
-            switch (SolutionMode)
+            if (UseGpuCountOnly)
+            {
+                _solutionCount = GpuAllCounter!.Count(BoardSize, RaiseProgress, _cancellation);
+                _cancellation.ThrowIfCancellationRequested();
+                RaiseProgress(100.0);
+            }
+            else switch (SolutionMode)
             {
                 case SolutionMode.All:
                     HandleModeCommon(isUnique: false, countOnly: allCountOnly, ref usedLookup);
@@ -384,7 +400,7 @@ public partial class BitmaskSolver(ISolutionFormatter solutionFormatter,
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void RaiseQueenPlaced(Memory<int> rows, int boardSize)
+    private void RaiseQueenPlaced(ReadOnlyMemory<int> rows, int boardSize)
     {
         if (EnableEvents && !_eventsSuppressedAfterCap)
             // The channel drain is deferred to the UI DispatcherTimer, so the prefix MUST be copied;

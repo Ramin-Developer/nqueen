@@ -30,7 +30,10 @@ public static class SolverServiceCollectionExtensions
             typeof(BitmaskSolver),
             sp => new BitmaskSolver(
                 sp.GetRequiredService<ISolutionFormatter>(),
-                enableCap: enableCap),
+                enableCap: enableCap)
+            {
+                GpuAllCounter = sp.GetService<IGpuAllCounter>()
+            },
             solverLifetime);
 
         services.Add(descriptor);

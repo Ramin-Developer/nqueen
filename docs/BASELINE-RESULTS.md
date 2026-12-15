@@ -1,6 +1,6 @@
 # Baseline Simulation Results
 
-Reference timings for comparing later optimizations and .NET upgrades. The latest recorded .NET 11 measurements are in the runtime comparison below; the following manual baseline predates the upgrade.
+Reference timings for comparing later optimizations and .NET upgrades. The historical manual baseline below predates the .NET 11 upgrade; newer measurements follow.
 
 Source: `Elapsed Times - Max N = 27.xlsm` (user's desktop run, saved 2026-11-08).
 
@@ -23,6 +23,31 @@ Source: `Elapsed Times - Max N = 27.xlsm` (user's desktop run, saved 2026-11-08)
 
 Single mode: 0 s (below display resolution) for N=1..27. N <= 15 Unique/All: 0 s (below display resolution).
 Memory is the process working set rounded to 10 MB (`NumericUtility.UpdateMemoryUsage`).
+
+## User-reported application CountOnly timings (2026-12-15)
+
+The user reported these elapsed times from the application on the i7-14700K desktop. The application uses the existing CPU solver; the experimental GPU prototype was not integrated. Times are in seconds, as reported, with one result per case.
+
+| N | Unique (s) | All (s) |
+|---:|---:|---:|
+| 17 | 0.4 | 0.4 |
+| 18 | 3.0 | 3.0 |
+| 19 | 23.5 | 23.7 |
+| 20 | 188.8 | 188.9 |
+
+Front end, build configuration, runtime patch, system load, and solution counts were not reported. These are exploratory application references, not controlled benchmarks; use matched conditions and verify counts when comparing future results.
+
+## User-reported GPU GUI CountOnly timings (2026-12-15)
+
+The user reported the following All / Hide / GPU CountOnly elapsed times on the RTX 4060. One result was reported per size; solution counts, build configuration, runtime patch, and system load were not reported.
+
+| N | GPU elapsed (s) |
+|---:|---:|
+| 18 | 1.4 |
+| 19 | 9.2 |
+| 20 | 75 |
+
+These are exploratory GUI references, not controlled comparisons. Independently, the Release GPU solver returned the canonical N=20 count in 72.58 seconds, including initialization.
 
 ## N=19 exploratory reference (2026-12-02)
 

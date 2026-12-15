@@ -38,6 +38,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <Grid.ColumnDefinitions>
@@ -143,6 +144,23 @@
                     ItemsSource="{Binding EnumStorageModes}"
                     SelectedItem="{Binding SelectedStorageMode}"
                     Style="{StaticResource ComboBoxStyle}" />
+
+                <Label
+                    Grid.Row="5"
+                    Grid.Column="0"
+                    Margin="{StaticResource LabelCellMargin}"
+                    Content="GPU Count Only"
+                    Style="{StaticResource LabelStyle}" />
+
+                <CheckBox
+                    Grid.Row="5"
+                    Grid.Column="1"
+                    Margin="{StaticResource InputCellMargin}"
+                    VerticalAlignment="Center"
+                    IsChecked="{Binding UseGpuCountOnly, Mode=TwoWay}"
+                    IsEnabled="{Binding CanSelectGpuCountOnly}"
+                    ToolTip="GPU counting requires All, Hide, CountOnly and board size 4–20."
+                    ToolTipService.ShowOnDisabled="True" />
             </Grid>
         </GroupBox>
     </StackPanel>

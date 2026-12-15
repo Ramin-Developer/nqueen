@@ -72,6 +72,7 @@
 
 ### Standing Rules (all sessions)
 - Persist every user decision/answer here; never re-ask the same type of question.
+- After each refactoring, review and apply applicable Visual Studio Error List suggestions, including appropriate modern C# features; preserve behavior and report unavailable diagnostics or deferred suggestions.
 - Run relevant tests after each completed task to verify correctness.
 - Minimize resources: reuse one terminal; never spawn multiple Developer PowerShell/terminal windows.
 - Minimize token usage to the absolute minimum.

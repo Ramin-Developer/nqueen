@@ -6,6 +6,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Application timing reference**: recorded user-reported CPU Unique and All CountOnly elapsed times for N=17–20 and GPU GUI All CountOnly timings for N=18–20 in `docs/BASELINE-RESULTS.md` for future comparisons.
+
+- **Analyzer suggestions**: modernized eligible MainViewModel observable properties to partial properties and addressed applicable style and API-shape suggestions while preserving notification behavior and existing public contracts. Added a standing instruction to review and apply applicable suggestions after refactoring.
+
+- **Optional GPU All CountOnly**: added an opt-in NVIDIA CUDA backend for GUI All / Hide / CountOnly at N=4–20. CPU remains the default; unsupported requests and device failures are reported, and cancellation is observed between GPU batches. Separated experimental hybrid CPU and GPU reductions to remove a race, added input validation and hardware-independent regression tests, and added CPU-first ordering and CUDA initialization timing to the benchmark.
+
+- **RTX 4060 GPU CountOnly investigation** (`investigate/gpu-countonly-rtx4060`): evaluated an ILGPU/CUDA prototype for All CountOnly using symmetry-reduced corner/side prefixes, iterative DFS, and symmetry-class leaf weighting. Exact All counts validate for N=4–20. N=20 depth-6 GPU-only measured 74.88/75.24 s across two runs vs production CPU 188.60 s; hybrid 95/90/75% GPU task splits took 83.29/89.65/111.79 s. N=18 GPU-only took 1.61 s vs CPU 3.45 s; tested hybrid shares (25–75% GPU) were 2.12–3.34 s. At N=19, depth-5 GPU-only repeated at 9.83/9.77 s; depth 6/7 took 9.93/11.05 s. Hybrid shares at 95/90/75/50/33% GPU took 10.61/11.57/14.69/18.53/21.86 s. GPU-only was fastest at every measured size/share, so no hybrid scheduler was added to the application. Measurements are exploratory, not controlled benchmark statistics. See `NQueen.GpuSpike/README.md`.
+
 - **NuGet package refresh** (`chore/nuget-refresh-2026-12`): updated Microsoft.Extensions.DependencyInjection and Hosting to 11.0.1, Microsoft.NET.Test.Sdk to 18.13.0, xunit.v3.core and assert to 4.0.4, and xunit.runner.visualstudio to 4.0.2. NuGet reported no known vulnerable packages.
 
 - **Test parameterization review** (`test/consolidate-related-cases`): reviewed the unit and ViewModel test projects for useful consolidation. Combined null-image converter null, empty, and whitespace cases into one theory with three separately reported rows; retained distinct tests where merging would obscure behavior or independent expectations.

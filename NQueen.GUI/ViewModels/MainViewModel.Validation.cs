@@ -155,6 +155,7 @@ public sealed partial class MainViewModel : ObservableObject, INotifyDataErrorIn
     {
         ResetAndValidateSimulationState(boardSizeText: value);
         AutoAdjustParallel();
+        RefreshGpuSelection();
         OnPropertyChanged(nameof(PauseButtonVisibility));
     }
 
@@ -196,6 +197,7 @@ public sealed partial class MainViewModel : ObservableObject, INotifyDataErrorIn
         OnPropertyChanged(nameof(SelectedStorageMode));
         ApplyStorageModesToSolver();
         OnPropertyChanged(nameof(CanChangeStorageMode));
+        RefreshGpuSelection();
         OnPropertyChanged(nameof(PauseButtonVisibility));
     }
 
@@ -223,6 +225,7 @@ public sealed partial class MainViewModel : ObservableObject, INotifyDataErrorIn
         OnPropertyChanged(nameof(ResultLabel));
         OnPropertyChanged(nameof(CanChangeStorageMode));
         ApplyStorageModesToSolver();
+        RefreshGpuSelection();
 
         OnPropertyChanged(nameof(PauseButtonVisibility));
 

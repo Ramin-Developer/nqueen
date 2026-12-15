@@ -57,5 +57,5 @@ public class MemoryIntArrayComparerTests
         return [.. transforms.Select(t => t.ToArray())];
     }
 
-    private static List<int[]> GetSymmetricalSolutions(Memory<int> solution) => GetSymmetricalSolutions(solution.ToArray());
+    private static List<int[]> GetSymmetricalSolutions(ReadOnlyMemory<int> solution) => GetSymmetricalSolutions(solution.ToArray());
 }

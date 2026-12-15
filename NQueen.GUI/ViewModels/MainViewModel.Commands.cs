@@ -47,6 +47,7 @@ public sealed partial class MainViewModel
                     SolutionMode is SolutionMode.All or SolutionMode.Single ? SelectedStorageMode : bitmask.AllStorageMode,
                     SolutionMode == SolutionMode.Unique ? SelectedStorageMode : bitmask.UniqueStorageMode);
 
+                bitmask.UseGpuCountOnly = UseGpuCountOnly && IsGpuCountOnlyEligible;
                 UseParallel = bitmask.UseParallel;
                 ParallelRootSplitDepth = bitmask.ParallelRootSplitDepth;
             }
@@ -67,7 +68,7 @@ public sealed partial class MainViewModel
             ManageSimulationStatus(SimulationStatus.Started);
             UpdateUiState();
 
-            var progress = new Progress<ProgressInfo>(info => OnProgressReported(info, cancellationToken, progressRun));
+            var progress = new Progress<ProgressInfo>(info => OnProgressReported(info, progressRun, cancellationToken));
             var solutionSink = new SynchronousProgress<SolutionFoundInfo>(OnSolutionFoundReported);
 
             if (DisplayMode == DisplayMode.Visualize)
