@@ -89,10 +89,13 @@ public class GpuSymmetryCounterTests
         using var accelerator = context.CreateCPUAccelerator(0);
         using var cancellation = new CancellationTokenSource();
         int progressCalls = 0;
+        int batchCalls = 0;
         Assert.Throws<OperationCanceledException>(() => GpuSymmetryCounter.Count(
             accelerator, 8, 5, 100,
-            _ => { progressCalls++; cancellation.Cancel(); }, cancellation: cancellation.Token));
+            _ => { progressCalls++; cancellation.Cancel(); }, batchSize: 10,
+            reportBatchTime: _ => batchCalls++, cancellation: cancellation.Token));
         progressCalls.ShouldBe(1);
+        batchCalls.ShouldBe(1);
     }
 
     [Fact]

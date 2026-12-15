@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU counter cleanup**: place the cancellation token last in the internal counter API and preserve cancellation forwarding and input validation.
+
 - **GPU task grouping investigation**: tested stable grouping by a two-row workload estimate. Counts matched, but the candidate was slower at N=17 and N=19 All/Unique and N=20 All; the prototype was discarded and production task order is unchanged. See `NQueen.GpuSpike/README.md` for measurements.
 
 - **GPU kernel profiling**: captured first and middle N=19 CUDA batches and tested a packed-stack candidate. All tested N=19 counts matched; the candidate was about 43% slower across interleaved runs and was discarded. Production solver behavior is unchanged.
