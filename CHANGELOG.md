@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Simulation result reset**: clear the previous result when starting, canceling, or resetting a simulation, preventing stale counts and retained solution lists.
+
 - **GPU shared stack**: use a shared-memory DFS stack on capable CUDA accelerators, retaining the local-stack path elsewhere. Matched N=19 comparisons were faster with verified counts; see `NQueen.GpuSpike/README.md` for measurements and limitations.
 
 - **GPU dynamic scheduling investigation**: tested an atomic per-thread task queue. Correct counts and a small N=19/20 All timing difference were observed, but the prototype was discarded because the limited evidence did not justify the added complexity. See `NQueen.GpuSpike/README.md` for measurements and limitations.

@@ -179,11 +179,11 @@ public class VisualizationTimerTests
             {
                 vm = TestHelpers.CreateMainViewModelWithMock(
                     solver.Object, new SimulationContext(6, SolutionMode.Single, DisplayMode.Visualize));
-                previousResults = vm.SimulationResults;
                 firstRun = vm.SimulateCommand.ExecuteAsync(null);
                 vm.TogglePauseCommand.Execute(null);
                 contexts[0].PauseGate!.IsSet.ShouldBeFalse();
                 vm.CancelCommand.Execute(null);
+                previousResults = vm.SimulationResults;
                 contexts[0].PauseGate!.IsSet.ShouldBeTrue();
                 contexts[0].Cancellation.WaitHandle.WaitOne(0).ShouldBeTrue();
                 vm.IsInInputMode.ShouldBeFalse();
