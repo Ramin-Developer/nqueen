@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Board-size editing**: validate and apply the board size when the input loses focus, preserving NVIDIA GPU selection for supported sizes while clearing it for unsupported sizes. Recorded user-reported Unique GPU GUI timings for N=17–20 in `docs/BASELINE-RESULTS.md`.
+
 - **ILGPU update**: updated ILGPU from 1.5.1 to 1.5.3, including upstream CUDA compatibility and correctness fixes.
 
 - **Optional GPU Unique CountOnly**: added symmetry-class Unique counting to the opt-in NVIDIA CUDA backend for GUI Unique / Hide / CountOnly, N=4–20; CPU remains the default. GPU errors and cancellation follow the existing All path.

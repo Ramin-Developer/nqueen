@@ -64,7 +64,7 @@
                     Margin="{StaticResource InputCellMargin}"
                     IsEnabled="{Binding IsInInputMode}"
                     Style="{StaticResource TextBoxNumericalStyle}"
-                    Text="{Binding BoardSizeText, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay, ValidatesOnDataErrors=True}" />
+                    Text="{Binding BoardSizeText, UpdateSourceTrigger=LostFocus, Mode=TwoWay, ValidatesOnDataErrors=True}" />
 
                 <!--  Solution Mode  -->
                 <Label

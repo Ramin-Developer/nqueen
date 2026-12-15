@@ -1,4 +1,4 @@
-﻿namespace NQueen.GUI.Views;
+namespace NQueen.GUI.Views;
 
 public partial class InputPanel : UserControl
 {
