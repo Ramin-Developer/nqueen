@@ -152,7 +152,6 @@ public sealed partial class MainViewModel
                     _hasProgressTick = false;
                     OnPropertyChanged(nameof(ProgressPercent));
                     ChessboardVm.ClearImages();
-                    SimulationResults = new SimulationResults([], 0);
                     IsIdle = true;
                 }
                 IsSimulating = false;
@@ -224,6 +223,7 @@ public sealed partial class MainViewModel
             SelectedSolution = null!;
             ObservableSolutions.Clear();
             ChessboardVm?.ClearImages();
+            SimulationResults = new SimulationResults([], 0);
             NoOfSolutions = "0";
             ElapsedTimeInSec = $"{0,0:N1}";
             MemoryConsumption = "0";

@@ -281,6 +281,7 @@ public sealed partial class MainViewModel : ObservableObject, INotifyDataErrorIn
     {
         ObservableSolutions.Clear();
         SelectedSolution = null!;
+        SimulationResults = new SimulationResults([], 0);
         ProgressValue = 0.0;
         ProgressLabel = "0%";
         NoOfSolutions = "0";
