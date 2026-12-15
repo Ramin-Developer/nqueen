@@ -27,9 +27,9 @@ in the same change that touches `CHANGELOG.md`.
 >
 > **Unique GPU verification.** The user reported GUI times of 0.4/1.4/9.6/73.8 s for N=17/18/19/20; counts were not reported. The actual CUDA Unique solver with ILGPU 1.5.3 matched canonical counts for N=4–20, with N=20 taking 73.14 s including initialization. Exploratory ILGPU 1.5.1 CPU-first runs measured N=18 at 1.33 s GPU vs 3.22 s CPU and N=19 at 9.55 s GPU vs 23.65 s CPU; these are not controlled benchmarks.
 >
-> **N=21 GPU follow-up.** The user confirmed the Unique GUI count of 39,333,324,973 in 600.1 s on the RTX 4060. Verify the All GPU count (314,666,222,712), memory, batch duration, cancellation and Windows display-driver safety. CPU CountOnly retains known-count lookup at N≥21.
+> **N=21 GPU follow-up.** The user confirmed the Unique GUI count of 39,333,324,973 in 600.1 s on the RTX 4060. A shared-stack spike returned the same count in 405.649 s, excluding initialization, with an 8.959 s maximum host-observed batch; this is not a watchdog measurement. Verify the All GPU count (314,666,222,712), memory, cancellation and Windows display-driver safety. CPU CountOnly retains known-count lookup at N≥21.
 >
-> **GPU performance follow-up.** N=19 Nsight captures showed memory-related stalls and low active lanes in two sampled batches. Packed-stack and two-row workload-grouping candidates were slower and discarded. A per-thread atomic queue showed a small N=19/20 All timing difference, insufficient to justify production complexity; it too was discarded. Smaller 8,192-task batches were slower; production remains at 32,768. See `NQueen.GpuSpike/README.md` for scope and limitations.
+> **GPU performance follow-up.** A shared-memory stack reduced matched N=19 All and Unique timings by about 27% on the RTX 4060; integrated N=20 results matched known counts in single runs near 49 s. Other accelerators retain the local stack. Packed-stack, workload-grouping and per-thread queue experiments were discarded; 32,768-task batches remain the default. See `NQueen.GpuSpike/README.md` for scope and limitations.
 >
 > Earlier CPU-kernel work (iterative DFS, SIMD, `Backtrack2` bounds elision and penultimate-row inlining) measured within noise. Q27-style border pre-placement was correct for N=4..18 but 1.7x slower at N=18 (5,170 vs 3,108 ms All CountOnly); reverted. .NET 11 GA versus .NET 10 measurements are recorded in `docs/BASELINE-RESULTS.md`; gains were small and workload-dependent.
 
@@ -43,7 +43,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Item | Value |
 |---|---|
 | Latest release | **1.0.0** — 2026-05-29 (merged from `refactor/consolidate`) |
-| Active branch | `perf/gpu-dynamic-scheduling` — evaluate dynamic GPU task scheduling. |
+| Active branch | `perf/gpu-shared-stack` — use shared memory for CUDA DFS stacks. |
 | Target framework | .NET 11 / C# 15 (`net11.0` / `net11.0-windows` for GUI) |
 | Test count | Last full unfiltered Debug run: **866 / 866** (Unit 639 + ViewModel 227); updated ViewModel suite: **229 / 229**. Historical fast coverage: **773 / 773** (Unit 566 + ViewModel 207, Release). Earlier runs labeled non-Slow used an incorrect `Category!=Slow` filter. |
 | Code coverage | **94.4 % line / 82.6 % branch** (merged Cobertura report including TestShared, 773 fast-subset tests, Release, 2026-12-02). GUI: **94.2 % line / 79.8 % branch**. The previous 93.9 % / 82.9 % measurement used an ineffective `Category!=Slow` filter and is not directly comparable. Run both test projects with `--filter "Speed!=Slow&Speed!=Heavy&SkipInCI!=true" --coverage --coverage-output-format cobertura` and merge their reports with `reportgenerator`. |

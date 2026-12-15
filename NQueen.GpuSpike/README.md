@@ -98,6 +98,19 @@ Release spike, All / GPU-only, depth 6, RTX 4060 / driver 610.88, ILGPU 1.5.3, .
 
 N=20 maximum host-observed batch times were 2.130 / 2.139 / 2.135 / 2.133 s baseline and 2.123 / 2.120 / 2.086 / 2.110 s dynamic; these are not GPU watchdog timings and cannot establish display-driver safety. CUDA All and Unique counts also matched at N=8, 12 and 16 for the candidate. N=20 Unique and N=21 were not tested, nor were cancellation latency or kernel hardware counters. The small timing difference is not sufficient evidence to justify production complexity, and the prototype was removed. These results do not rule out other queue designs or task granularities.
 
+## Shared-memory DFS stack (2026-12-15)
+
+The CUDA kernel stores saved DFS alternatives in shared memory, indexed by row and thread within a 128-thread group; board state remains thread-local. Capable CUDA devices use this path; other accelerators retain the local-stack kernel. Batches, task mapping, progress and cancellation checks remain in the counter. Each shared group uses 10,752 bytes for the stack. A fixed batch size does not guarantee display-driver safety or cancellation latency.
+
+Release, RTX 4060 / driver 610.88, Windows WDDM, i7-14700K, ILGPU 1.5.3, SDK 11.0.101, GPU-only, depth 6, 32,768-task batches. Fresh processes included prefix generation, allocations and kernel compilation but excluded CUDA initialization; display GPU load was not controlled. At N=19, a matched experimental harness used identical 128-thread launch geometry and task mapping for both variants, differing only in stack allocation and addressing. Runs were ordered local / shared / shared / local / local / shared. All returned canonical counts.
+
+| N=19 mode | Local end-to-end (s) | Shared end-to-end (s) | Faster by mean |
+|---|---|---|---:|
+| All | 9.279 / 9.198 / 9.170 | 6.674 / 6.706 / 6.622 | 27.7% |
+| Unique | 9.182 / 9.177 / 9.185 | 6.764 / 6.689 / 6.716 | 26.8% |
+
+Integrated counter N=19 All took 6.743 / 6.692 s and Unique 6.748 / 6.717 s. Single integrated N=20 runs returned 39,029,188,884 All in 49.323 s and 4,878,666,808 Unique in 49.406 s. A single N=21 Unique run returned 39,333,324,973 in 405.649 s, excluding 0.162 s initialization. These N=20/21 measurements were not interleaved with a production baseline. Integrated maximum host-observed batch times were 1.617 s for N=20 All, 1.619 s for N=20 Unique and 8.959 s for N=21 Unique. These are not GPU watchdog timings and do not guarantee display-driver safety; cancellation is observed between batches. CUDA checks also covered small boards, mapped partial batches and mixed shares. N=21 All was not run. Occupancy was not measured because hardware performance-counter access was denied. No GPU memory-leak conclusion follows from these performance runs.
+
 ## Status
 
 On ILGPU 1.5.1, one exploratory Unique comparison gave N=18 GPU 1.33 s vs CPU 3.22 s, N=19 GPU 9.55 s vs CPU 23.65 s, and N=20 GPU 73.04 s vs CPU 190.97 s. N=18/19 were CPU-first, N=20 GPU-first, and device initialization (0.16–0.18 s) was excluded from GPU times. The N=20 run overlapped a build and test discovery, so its CPU timing may be affected. Counts matched the canonical Unique values. These are isolated runs, not controlled benchmark statistics.
