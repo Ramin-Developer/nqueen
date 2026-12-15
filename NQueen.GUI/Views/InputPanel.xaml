@@ -171,6 +171,7 @@
                     Grid.Row="6"
                     Grid.ColumnSpan="2"
                     Margin="{StaticResource LabelCellMargin}"
+                    FontSize="12"
                     Foreground="{StaticResource TextPrimaryBrush}"
                     Text="GPU requires All or Unique, Hide, CountOnly, and board size 4–20. CPU is the default."
                     TextWrapping="Wrap" />

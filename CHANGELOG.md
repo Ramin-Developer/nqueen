@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU guidance**: reduced the font size of the GPU requirements explanation.
+
 - **Board-size editing**: validate and apply the board size when the input loses focus, preserving NVIDIA GPU selection for supported sizes while clearing it for unsupported sizes. Recorded user-reported Unique GPU GUI timings for N=17–20 in `docs/BASELINE-RESULTS.md`.
 
 - **ILGPU update**: updated ILGPU from 1.5.1 to 1.5.3, including upstream CUDA compatibility and correctness fixes.
