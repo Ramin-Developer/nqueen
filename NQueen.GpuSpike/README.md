@@ -111,6 +111,21 @@ Release, RTX 4060 / driver 610.88, Windows WDDM, i7-14700K, ILGPU 1.5.3, SDK 11.
 
 Integrated counter N=19 All took 6.743 / 6.692 s and Unique 6.748 / 6.717 s. Single integrated N=20 runs returned 39,029,188,884 All in 49.323 s and 4,878,666,808 Unique in 49.406 s. A single N=21 Unique run returned 39,333,324,973 in 405.649 s, excluding 0.162 s initialization. These N=20/21 measurements were not interleaved with a production baseline. Integrated maximum host-observed batch times were 1.617 s for N=20 All, 1.619 s for N=20 Unique and 8.959 s for N=21 Unique. These are not GPU watchdog timings and do not guarantee display-driver safety; cancellation is observed between batches. CUDA checks also covered small boards, mapped partial batches and mixed shares. N=21 All was not run. Occupancy was not measured because hardware performance-counter access was denied. No GPU memory-leak conclusion follows from these performance runs.
 
+## Shared-stack profiling follow-up (2026-12-15)
+
+Release spike on Windows WDDM, i7-14700K, RTX 4060, driver 610.88, ILGPU 1.5.3 and SDK 11.0.101. Three fresh-process N=19 runs per mode were interleaved All / Unique / All / Unique / All / Unique, with GPU-only, depth 6, compact prefixes and 32,768-task batches. Every run used 1,158,842 tasks and 36 batches and matched its canonical count: 4,968,057,848 All and 621,012,754 Unique. Display GPU load was not isolated.
+
+| Mode | Counter elapsed (s) | Mean prefix generation (s) | Mean synchronized batches (s) | Mean maximum batch (s) |
+|---|---|---:|---:|---:|
+| All | 6.669 / 6.780 / 6.837 | 0.098 | 6.462 | 0.317 |
+| Unique | 6.703 / 6.740 / 6.818 | 0.097 | 6.448 | 0.318 |
+
+Counter elapsed includes prefix generation, allocations and transfers, kernel setup and warm-up, launches and synchronization, and result transfer. CUDA initialization took 0.134–0.162 s separately. Synchronized batches account for about 95.5% of mean counter elapsed; they include host launch and synchronization overhead, not just GPU execution. The spike reports batch sum and maximum, not individual first or middle batch timings. These host timings do not establish display-driver watchdog safety or cancellation latency.
+
+Nsight Compute 2026.4.1 was available, but querying GPU metrics returned `ERR_NVGPUCTRPERM`; no shared-kernel hardware counters were collected. Nsight Systems was not available on PATH. The available Visual Studio trace was allocation-only and not a CPU or CUDA kernel trace for this run. A 500 ms `nvidia-smi` sample reached 100% GPU utilization, but coarse device-wide telemetry cannot establish the limiting resource. The measurements show that batched counting dominates this scope; they do not distinguish divergence, scheduling, memory latency, launch overhead or other causes. No optimization was selected on this evidence.
+
+Reproduce the timing runs after building Release with `dotnet NQueen.GpuSpike\bin\Release\net11.0\NQueen.GpuSpike.dll 19 --skip-cpu-baseline`; add `--unique` for Unique.
+
 ## Compact prefix storage (2026-12-15)
 
 Tasks store only the `depth` occupied board rows instead of `N` rows. Both CPU and GPU task consumers use that prefix stride; list growth and copies remain. This is a peak-memory optimization, not a confirmed leak fix.

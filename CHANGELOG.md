@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU shared-stack profiling follow-up**: measured N=19 counting phases; hardware-counter permissions prevented identifying a kernel-level bottleneck. See `NQueen.GpuSpike/README.md` for results and limitations.
+
 - **GPU task depth investigation**: compared depths 5–7 with the shared-stack kernel. Depth 5 was faster but produced substantially longer batches; the production default remains unchanged. See `NQueen.GpuSpike/README.md` for measurements and limitations.
 
 - **GPU test maintenance**: share the private task-set reflection setup between prefix-storage and shared-stack tests.
