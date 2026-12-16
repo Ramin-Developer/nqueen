@@ -24,6 +24,21 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## All-only reflection decomposition experiment (2026-12-16)
+
+The existing corner/side-boundary constraints and leaf classifier jointly determine All weights and Unique representatives; simply flipping their prefixes would not preserve those invariants. A separate disposable All-only prototype independently tested a simpler alternative: top-down DFS over first-row left-half placements weighted by two, plus the fully enumerated center root weighted by one for odd boards. It split at depth 6, used 64-thread groups and two shared DFS arrays, and had no Unique classifier. It did not implement border constellations or bottom-up orientation.
+
+On RTX 4060 / driver 610.88, ILGPU 1.5.3, SDK 11.0.101, Release, GPU-only and 32,768-task batches, production and prototype matched canonical All counts at N=8, 9, 10, 12, 16 and 19; N=9 exercises the odd-center case. N=19 runs used fresh processes in production / candidate / candidate / production / production / candidate order. Startup checks verified the loaded assembly path and SHA-256 for each variant. CUDA initialization was excluded; desktop GPU load was uncontrolled.
+
+| Variant | Counter elapsed (s) | Maximum host-observed batch (ms) | Tasks / batches |
+|---|---|---|---|
+| Production | 6.480 / 6.504 / 6.476 | 282.2 / 304.1 / 289.8 | 1,158,842 / 36 |
+| Reflection candidate | 16.551 / 16.755 / 16.639 | 398.9 / 392.3 / 402.9 | 2,009,553 / 62 |
+
+All N=19 runs returned 4,968,057,848. Mean elapsed was about 2.57 times production; this candidate was discarded. OS process peak working sets were 410,730,496–411,828,224 bytes for production and 316,641,280–317,927,424 bytes for the candidate. Private bytes sampled at 10 ms peaked at 585,883,648–596,017,152 and 456,396,800–458,817,536 bytes respectively; sampled peaks may be missed. Estimated device payloads were 92,707,360 and 80,382,120 bytes, not measured VRAM peaks. Batch timings include host launch and synchronization and do not establish watchdog safety.
+
+The prototype did not test Unique, mixed CPU/GPU shares, cancellation, bottom-up orientation or N=20/21, and is not production-ready. This result rules out neither alternative border decomposition nor task orientation. Its source, runner and raw results remain in session artifacts rather than a persistent repository benchmark; no third-party source code was copied.
+
 ## Larger boards: feasibility assessment
 
 N=21 is available for explicitly selected GPU calculations. The current CPU CountOnly path uses published-count lookup from N=21 when a count is available, so comparing a real GPU calculation to this lookup would not show a speedup.

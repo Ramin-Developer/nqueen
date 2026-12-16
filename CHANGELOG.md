@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU reflection decomposition investigation**: an independent All-only prototype matched tested counts but was substantially slower at N=19; production remains unchanged. See `NQueen.GpuSpike/README.md` for scope and limitations.
+
 - **N=21 GPU All validation**: the production GPU counter returned the canonical count in a monitored spike run; see `NQueen.GpuSpike/README.md` for measurements and limitations.
 
 - **RTX 4060 GPU tuning**: use the measured 64-thread shared-stack kernel only for the exact NVIDIA GeForce RTX 4060 device name; other devices retain the 128-thread path. See `NQueen.GpuSpike/README.md` for benchmark evidence and limitations.
