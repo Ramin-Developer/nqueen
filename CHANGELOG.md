@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU border-orientation investigation**: an independent All-only prototype matched tested counts; reverse traversal was faster than forward but remained slower than production at N=19. Production remains unchanged; see `NQueen.GpuSpike/README.md` for scope and limitations.
+
 - **GPU reflection decomposition investigation**: an independent All-only prototype matched tested counts but was substantially slower at N=19; production remains unchanged. See `NQueen.GpuSpike/README.md` for scope and limitations.
 
 - **N=21 GPU All validation**: the production GPU counter returned the canonical count in a monitored spike run; see `NQueen.GpuSpike/README.md` for measurements and limitations.
