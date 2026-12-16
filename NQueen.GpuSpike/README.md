@@ -28,13 +28,21 @@ The counter measurement includes host prefix generation, ILGPU kernel setup, dev
 
 N=21 is available for explicitly selected GPU calculations. The current CPU CountOnly path uses published-count lookup from N=21 when a count is available, so comparing a real GPU calculation to this lookup would not show a speedup.
 
-For N=21 the stored reference counts are 39,333,324,973 Unique and 314,666,222,712 All. Both fit the counter's signed 64-bit result type, and the 21-column masks and absolute diagonal bits fit the current 32-bit and 64-bit representations respectively. The user confirmed that a Unique GUI run returned the reference count in 600.1 s on the RTX 4060; the All GPU count remains unverified.
+For N=21 the stored reference counts are 39,333,324,973 Unique and 314,666,222,712 All. Both fit the counter's signed 64-bit result type, and the 21-column masks and absolute diagonal bits fit the current 32-bit and 64-bit representations respectively. The user confirmed that a Unique GUI run returned the reference count in 600.1 s on the RTX 4060. A later GPU spike run returned the reference All count; details are below.
 
-The N=21 result is one user-reported run, not a controlled benchmark; GPU load, task distribution, batch duration, and initialization may affect elapsed time. The preceding N=20 Unique GUI time was 73.8 s. N=22 and higher are unsupported and should not be inferred from these measurements.
+The N=21 Unique result is one user-reported run, not a controlled benchmark; GPU load, task distribution, batch duration, and initialization may affect elapsed time. The preceding N=20 Unique GUI time was 73.8 s. N=22 and higher are unsupported and should not be inferred from these measurements.
 
 At depth 6, each generated prefix uses 80 bytes in the device metadata, state, six-row prefix, task map, and output buffers, excluding allocation overhead. The previously observed 2,778,575 N=21 tasks would require about 212 MiB for those buffers; actual peak device and host memory include other allocations, lists and copies. A fixed 32,768-task batch does not guarantee a safe kernel duration on a Windows display GPU; a larger board could trigger the display-driver timeout or delay cancellation.
 
-Further validation should check N=21 All against its reference count and repeat Unique and smaller-board regressions. Record initialization, full elapsed time, memory, maximum batch duration and cancellation responsiveness where feasible. Use an alternate accelerator or other independent verification where feasible. Report hardware, load, failures and variance; do not describe the lookup as a CPU search benchmark. Batch sizing and display-driver safety remain open concerns.
+Further validation should exercise N=21 All through the full solver and GUI, repeat Unique and smaller-board regressions, and measure cancellation responsiveness where feasible. Use an alternate accelerator or other independent verification where feasible. Report hardware, load, failures and variance; do not describe the lookup as a CPU search benchmark. Batch sizing and display-driver safety remain open concerns.
+
+### N=21 All GPU counter validation (2026-12-16)
+
+A fresh Release spike run on the NVIDIA GeForce RTX 4060, driver 610.88, with ILGPU 1.5.3 and SDK 11.0.101 used depth 6, 100% GPU tasks and 32,768-task batches. It enumerated 2,778,575 prefixes and returned **314,666,222,712**, matching the reference. The spike called the production GPU counter, not the full solver or GUI; the reference count was used for validation after counting. CUDA initialization took 0.181 s; counter elapsed was 398.127 s, including 0.227 s prefix generation. Process wall time was 399.626 s. The 85 synchronized batches totaled 397.616 s; the longest host-observed batch was 8.592 s.
+
+The process's OS-reported peak working set observed by the monitor was 633.68 MiB. Maximum sampled private bytes were 945.76 MiB; maximum sampled device-wide GPU memory was 2,233 of 8,188 MiB, including display and other applications (first sample: 1,763 MiB). The monitor took 193 samples about 2.07 s apart, so sampled peaks can miss short-lived spikes. Per-process GPU memory was unavailable under WDDM. Display load was not isolated; this single run is not a controlled performance comparison. Kernel selection follows the RTX 4060 name and capability checks but was not independently traced. The host-observed batch time does not establish watchdog safety or cancellation responsiveness.
+
+Reproduce with `dotnet run -c Release --project NQueen.GpuSpike -- 21 --depth=6 --gpu-percent=100 --batch-size=32768 --skip-cpu-baseline`. This skips the separate CPU baseline, which would be a known-count lookup at N=21.
 
 ## Batch-size investigation (2026-12-15)
 
