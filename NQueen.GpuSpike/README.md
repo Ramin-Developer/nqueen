@@ -78,7 +78,24 @@ Release, RTX 4060 / driver 610.88, ILGPU 1.5.3, SDK 11.0.101, GPU-only and 32,76
 | Border forward, depth 4 | 23.594 / 23.544 / 23.550 | 0.454 / 0.452 / 0.441 | 5,775,946 / 177 |
 | Border reverse, depth 4 | 16.200 / 16.191 / 16.089 | 0.753 / 0.746 / 0.718 | 4,786,462 / 147 |
 
-Every run returned 4,968,057,848. Reverse averaged about 31% less elapsed time than forward in this prototype, but still took about 2.53 times the production mean. Task count and work distribution change with orientation, so these runs do not isolate the cause. The algorithms, representations and split depths differ from production; this is not a single-variable benchmark. Host-observed batch durations are not watchdog measurements and do not establish cancellation responsiveness or driver safety. The prototype did not implement Unique, CPU/GPU sharing or cancellation; N=20/21, adaptive orientation, and other border algorithms remain untested. The prototype was discarded rather than integrated. Source, verification harness and raw results remain in temporary experiment storage, not a persistent repository benchmark.
+Every run returned 4,968,057,848. Reverse averaged about 31% less elapsed time than forward in this prototype, but still took about 2.53 times the production mean. Task count and work distribution change with orientation, so these runs do not isolate the cause. The algorithms, representations and split depths differ from production; this is not a single-variable benchmark. Host-observed batch durations are not watchdog measurements and do not establish cancellation responsiveness or driver safety. The prototype did not implement Unique, CPU/GPU sharing or cancellation; N=20/21 and adaptive orientation were not tested in this experiment. The prototype was discarded rather than integrated. Source, verification harness and raw results remain in temporary experiment storage, not a persistent repository benchmark.
+
+### Adaptive orientation follow-up
+
+A separate All-only prototype chose forward or reverse once per canonical border. For each orientation, it counted legal extension nodes over the first three unfixed rows; reverse was selected only when its score was lower, with ties selecting forward. It retained the border orbit weights, corner handling and GPU search kernel. The fixed and adaptive variants used the same immutable executable, kernel, split depth 4 and 64-thread groups; the production comparison used its own counter and depth 6. Heuristic preprocessing is included in elapsed time.
+
+Release, RTX 4060 / driver 610.88, ILGPU 1.5.3, SDK 11.0.101, GPU-only and 32,768-task batches. Two interleaved blocks each ran forward / reverse / adaptive / production / reverse / production / forward / adaptive / production / adaptive / reverse / forward, with a fresh process for every run. Each process checked loaded assembly paths and backing-file hashes. CUDA initialization was excluded; desktop GPU load was uncontrolled.
+
+| N=19 All | Counter elapsed (s) | Mean (s) | Maximum host-observed batch range (s) | Tasks / batches |
+|---|---|---:|---|---|
+| Fixed forward | 23.629 / 23.532 / 23.519 / 23.662 / 23.585 / 23.661 | 23.598 | 0.439–0.450 | 5,775,946 / 177 |
+| Fixed reverse | 16.362 / 16.189 / 16.070 / 16.130 / 16.219 / 16.140 | 16.185 | 0.700–0.786 | 4,786,462 / 147 |
+| Adaptive | 17.105 / 17.001 / 17.201 / 17.202 / 17.056 / 16.987 | 17.092 | 0.667–0.806 | 4,703,535 / 144 |
+| Production, depth 6 | 6.447 / 6.414 / 6.475 / 6.494 / 6.430 / 6.409 | 6.445 | 0.278–0.309 | 1,158,842 / 36 |
+
+All 64 GPU runs matched known counts for N=4–12, 16 and 19; N=19 returned 4,968,057,848. A separate exhaustive CPU check covered border symmetry and Unique for N=4–12; the GPU prototype did not implement Unique. Adaptive averaged 5.6% slower than fixed reverse despite generating fewer prefixes; about 0.020 s per run was spent on the heuristic itself. The cause of the slower batches was not established. The comparison with production is not isolated because its algorithm and split depth differ. This heuristic was discarded; other orientation strategies remain untested.
+
+N=20/21, cancellation and mixed CPU/GPU shares were not tested. Host batch durations do not establish watchdog safety. A controller monitored phase and batch output with a 120-second process limit and 25-second silence limit; no GPU benchmark stalled or required retry. Its timeout handling was separately tested with a deliberately sleeping process. Sources, raw logs, memory measurements and reproducer remain in temporary experiment storage; no production code was changed.
 
 ## All-only reflection decomposition experiment (2026-12-16)
 
