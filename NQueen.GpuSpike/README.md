@@ -24,6 +24,33 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Device-side reduction experiment (2026-12-16)
+
+A disposable candidate retained production task generation and counting but reduced the per-task unsigned 64-bit results on the GPU after all count batches. Its hierarchical, zero-padded 256-thread reduction copied one result to the host. The optimization applied only to the 64-thread RTX 4060 CUDA path at 100% GPU share; other paths retained host summation. It retained the per-task device buffer and allocated intermediate buffers. At N=19, calculated result payload was 8 bytes versus 9,270,736 bytes for the baseline, not measured bus traffic or peak memory.
+
+Fresh-process Release runs on RTX 4060 / driver 610.88, ILGPU 1.5.3, SDK 11.0.101, depth 6, 32,768-task batches and GPU-only. Each used 1,158,842 tasks and 36 batches. The order was baseline All / candidate All / candidate Unique / baseline Unique / candidate All / baseline All / baseline Unique / candidate Unique / baseline All / candidate All / candidate Unique / baseline Unique. Each process checked its loaded GPU assembly path and backing-file SHA-256; the baseline and candidate had distinct hashes. Counter elapsed includes generation, allocation, transfers, compilation, warm-up, synchronized batches and final aggregation; CUDA initialization was separately 0.134–0.154 s. Desktop load was uncontrolled; no device-kernel trace or reduction-only timing was captured.
+
+| N=19 mode | Baseline counter elapsed (s) | Candidate counter elapsed (s) |
+|---|---|---|
+| All | 6.375 / 6.339 / 6.349 | 6.353 / 6.446 / 6.399 |
+| Unique | 6.340 / 6.373 / 6.385 | 6.425 / 6.404 / 6.343 |
+
+All counts matched 4,968,057,848 and Unique counts 621,012,754; both variants also matched known All and Unique counts for N=4–12 and 16. The candidate's unchanged host-sum fallback matched N=10 All and Unique at 25% and 50% GPU shares. The candidate mean was 0.71% higher for All and 0.39% higher for Unique; this small uncontrolled sample establishes no performance difference. Host-observed maximum batch durations ranged from 0.273 to 0.284 s, excluding the final reduction; they are not watchdog measurements. N=20/21, cancellation, 128-thread and local-memory paths were not tested. No production change was made; generalizing this approach would require validating mixed shares, cancellation and cleanup, partial groups, overflow and fallback paths. Temporary source and a report remain outside the repository; separate raw run logs were not retained.
+
+## Burnside counting feasibility (2026-12-16)
+
+For N >= 4, Burnside's lemma gives `Unique = (All + 2 * R90 + R180) / 8`, where each rotation term counts boards fixed by that rotation. The inverse quarter-turns have identical fixed sets. A board fixed by a horizontal or vertical reflection would put every queen on its central row or column; under a diagonal reflection an off-diagonal queen attacks its mirror. Thus all four reflection terms vanish. The numerator must be divisible by eight.
+
+A disposable independent CPU experiment exhaustively enumerated boards for N=4–16, directly tested all eight transforms and canonical representatives, and checked both rotation counts against a separate rotation-orbit placement search. A second paired-row search agreed with both rotation counts through N=21. For N=17–21, All and Unique below are existing reference values, not newly enumerated totals; their Burnside results also matched. No GPU Burnside implementation was tested.
+
+| N | All (reference) | R90 | R180 | Unique (reference) |
+|---:|---:|---:|---:|---:|
+| 19 | 4,968,057,848 | 0 | 44,184 | 621,012,754 |
+| 20 | 39,029,188,884 | 480 | 144,620 | 4,878,666,808 |
+| 21 | 314,666,222,712 | 704 | 375,664 | 39,333,324,973 |
+
+Five single-threaded CPU rotation-orbit runs on an i7-14700K, Windows, g++ 13.2 `-O3`, measured R180 N=19 / 20 / 21 at 0.027 / 0.194–0.196 / 0.257–0.265 s. These include setup and traversal but exclude process startup; machine load was uncontrolled. They are exploratory CPU times, not GPU speedups. The production GPU All path already prunes and classifies leaves, and its final scalar All count cannot recover the fixed-rotation counts. A useful performance comparison therefore requires a genuinely different All search plus the rotation counters, or another way to return class totals, with correctness, overflow and cancellation verified. Neither approach was integrated or benchmarked end to end. Experiment source and raw results remain in temporary session storage; no third-party source code was copied.
+
 ## Border decomposition and orientation experiment (2026-12-16)
 
 An independently written, disposable All-only prototype enumerated nonattacking queens on the outer rows and columns. It retained the lexicographically smallest border tuple across the eight board symmetries, enumerated all completions of that border, and weighted each completion by the number of distinct borders in its orbit. Corners represent one queen even when they occupy two edges. Prefixed inner rows were generated on the host; GPU work items completed the remaining rows using shared-memory DFS stacks. Two variants traversed each retained border from its top or bottom, respectively; this is a fixed orientation comparison, not a per-border orientation heuristic. No external source code was copied.
