@@ -41,7 +41,7 @@ All counts matched 4,968,057,848 and Unique counts 621,012,754; both variants al
 
 For N >= 4, Burnside's lemma gives `Unique = (All + 2 * R90 + R180) / 8`, where each rotation term counts boards fixed by that rotation. The inverse quarter-turns have identical fixed sets. A board fixed by a horizontal or vertical reflection would put every queen on its central row or column; under a diagonal reflection an off-diagonal queen attacks its mirror. Thus all four reflection terms vanish. The numerator must be divisible by eight.
 
-A disposable independent CPU experiment exhaustively enumerated boards for N=4–16, directly tested all eight transforms and canonical representatives, and checked both rotation counts against a separate rotation-orbit placement search. A second paired-row search agreed with both rotation counts through N=21. For N=17–21, All and Unique below are existing reference values, not newly enumerated totals; their Burnside results also matched. No GPU Burnside implementation was tested.
+A disposable independent CPU experiment exhaustively enumerated boards for N=4–16, directly tested all eight transforms and canonical representatives, and checked both rotation counts against a separate rotation-orbit placement search. A second paired-row search agreed with both rotation counts through N=21. For N=17–21, All and Unique below are existing reference values, not newly enumerated totals; their Burnside results also matched.
 
 | N | All (reference) | R90 | R180 | Unique (reference) |
 |---:|---:|---:|---:|---:|
@@ -49,7 +49,20 @@ A disposable independent CPU experiment exhaustively enumerated boards for N=4�
 | 20 | 39,029,188,884 | 480 | 144,620 | 4,878,666,808 |
 | 21 | 314,666,222,712 | 704 | 375,664 | 39,333,324,973 |
 
-Five single-threaded CPU rotation-orbit runs on an i7-14700K, Windows, g++ 13.2 `-O3`, measured R180 N=19 / 20 / 21 at 0.027 / 0.194–0.196 / 0.257–0.265 s. These include setup and traversal but exclude process startup; machine load was uncontrolled. They are exploratory CPU times, not GPU speedups. The production GPU All path already prunes and classifies leaves, and its final scalar All count cannot recover the fixed-rotation counts. A useful performance comparison therefore requires a genuinely different All search plus the rotation counters, or another way to return class totals, with correctness, overflow and cancellation verified. Neither approach was integrated or benchmarked end to end. Experiment source and raw results remain in temporary session storage; no third-party source code was copied.
+Five single-threaded CPU rotation-orbit runs on an i7-14700K, Windows, g++ 13.2 `-O3`, measured R180 N=19 / 20 / 21 at 0.027 / 0.194–0.196 / 0.257–0.265 s. These include setup and traversal but exclude process startup; machine load was uncontrolled. They are exploratory CPU times, not GPU speedups. The production GPU All path already prunes and classifies leaves, and its final scalar All count cannot recover the fixed-rotation counts. Experiment source and raw results remain in temporary session storage; no third-party source code was copied.
+
+### End-to-end Burnside prototype
+
+A separate disposable harness combined the previously tested first-row reflection GPU All search with CPU rotation-orbit enumeration and the formula above. It used the GPU's actually enumerated All count, not the production result or a lookup; the rotation executable internally used reference totals only for self-checking. Separate production All and Unique runs and the candidate matched known All and Unique counts for N=4–12, 16 and 19; the candidate's N=19 rotation counts were R90=0 and R180=44,184.
+
+On RTX 4060 / driver 610.88, ILGPU 1.5.3, Release, depth 6, GPU-only and 32,768-task batches, three fresh-process N=19 runs per variant were interleaved as production / candidate / candidate / production / production / candidate. Production Unique used 1,158,842 tasks / 36 batches; the candidate used 2,009,553 / 62. Loaded assembly paths and backing-file SHA-256 hashes were checked on every run; desktop GPU load was uncontrolled.
+
+| Variant | Total elapsed (s) | Maximum host-observed batch (s) |
+|---|---|---|
+| Production Unique | 6.520 / 6.497 / 6.598 | 0.272 / 0.275 / 0.276 |
+| Reflection All + Burnside | 16.762 / 16.795 / 16.805 | 0.405 / 0.395 / 0.390 |
+
+Total includes CUDA initialization, GPU counting and, for the candidate, CPU subprocess and rotation work; it excludes .NET startup, identity checks and GPU disposal. Candidate CPU subprocess wall time was 0.050–0.068 s, including 0.027–0.028 s measured rotation computation. Both variants returned Unique 621,012,754; candidate All was 4,968,057,848. The candidate mean was about 2.57 times production. Since its All traversal was the previously slower reflection prototype, this rejects this combination, not Burnside counting generally. N=20/21, cancellation and mixed CPU/GPU sharing were not tested. Host batch timings do not establish watchdog safety. A 120-second per-process limit and 60-second no-output stall limit with one retry were configured; no stall, retry or device error occurred. Logs and source remain in temporary experiment storage; production was unchanged.
 
 ## Border decomposition and orientation experiment (2026-12-16)
 
