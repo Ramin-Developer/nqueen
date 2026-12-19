@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU work-partitioning investigation**: a block-cooperative task queue matched N=18/19 All and Unique counts but showed no speedup in small matched samples. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
+
 - **GPU Burnside follow-up**: verified production N=19 GPU All plus CPU rotation counts reproduces canonical Unique, but its separately timed estimate was 0.6% slower than production Unique; no solver change. See `NQueen.GpuSpike/README.md` for conditions and limitations.
 
 - **CA1068 analyzer cleanup**: moved the GPU symmetry counter's cancellation parameter to the final position and updated both private helper call sites.
