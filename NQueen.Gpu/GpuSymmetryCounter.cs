@@ -32,18 +32,18 @@ internal static class GpuSymmetryCounter
         int batchSize = DefaultBatchSize, Action<TimeSpan>? reportBatchTime = null,
         CancellationToken cancellation = default) =>
         CountCore(accelerator, n, splitDepth, gpuPercent, reportProgress, unique, batchSize,
-            reportBatchTime, cancellation, null, null);
+            reportBatchTime, null, null, cancellation);
 
     internal static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) CountWithSharedMemoryLimitForTesting(
         Accelerator accelerator, int n, int splitDepth, bool unique, int maxSharedMemoryPerGroup,
         Action<bool> reportSharedKernel) =>
-        CountCore(accelerator, n, splitDepth, 100, null, unique, DefaultBatchSize, null, default,
-            maxSharedMemoryPerGroup, reportSharedKernel);
+        CountCore(accelerator, n, splitDepth, 100, null, unique, DefaultBatchSize, null,
+            maxSharedMemoryPerGroup, reportSharedKernel, default);
 
     private static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) CountCore(
         Accelerator accelerator, int n, int splitDepth, int gpuPercent, Action<double>? reportProgress,
-        bool unique, int batchSize, Action<TimeSpan>? reportBatchTime, CancellationToken cancellation,
-        int? maxSharedMemoryLimit, Action<bool>? reportSharedKernel)
+        bool unique, int batchSize, Action<TimeSpan>? reportBatchTime,
+        int? maxSharedMemoryLimit, Action<bool>? reportSharedKernel, CancellationToken cancellation)
     {
         ArgumentNullException.ThrowIfNull(accelerator);
         if (maxSharedMemoryLimit is < 0)
