@@ -116,7 +116,7 @@ The prototype did not test Unique, mixed CPU/GPU shares, cancellation, bottom-up
 
 N=21 is available for explicitly selected GPU calculations. The current CPU CountOnly path uses published-count lookup from N=21 when a count is available, so comparing a real GPU calculation to this lookup would not show a speedup.
 
-For N=21 the stored reference counts are 39,333,324,973 Unique and 314,666,222,712 All. Both fit the counter's signed 64-bit result type, and the 21-column masks and absolute diagonal bits fit the current 32-bit and 64-bit representations respectively. The user confirmed that a Unique GUI run returned the reference count in 600.1 s on the RTX 4060. A later GPU spike run returned the reference All count; details are below.
+For N=21 the stored reference counts are 39,333,324,973 Unique and 314,666,222,712 All. Both fit the counter's signed 64-bit result type, and the 21-column masks and absolute diagonal bits fit the current 32-bit and 64-bit representations respectively. The user confirmed that a Unique GUI run returned the reference count in 600.1 s on the RTX 4060. A later GPU spike run returned the reference All count; details are below. An end-to-end full-solver run through `BitmaskSolver` also returned the canonical All count in 394.799 s including initialization.
 
 The N=21 Unique result is one user-reported run, not a controlled benchmark; GPU load, task distribution, batch duration, and initialization may affect elapsed time. The preceding N=20 Unique GUI time was 73.8 s. N=22 and higher are unsupported and should not be inferred from these measurements.
 
