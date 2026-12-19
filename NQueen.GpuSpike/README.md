@@ -24,6 +24,96 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Isolated shared-board experiment (2026-12-19; not integrated)
+
+This is an isolated prototype on `perf/gpu-shared-board-experiment` based on production baseline `ce2a713`, **not a production integration**. The hypothesis from the 64-thread kernel profiles is that moving the per-thread board out of local memory might help; the previous packed shared-stack experiment was slower and used a different design. The experiment keeps the existing shared alternatives stack and adds a second `uint[MaxN * 64]` shared board for `CountSharedKernel64`, indexed as `row * 64 + lane`. Prefix initialization, placement, backtracking and every `Classify` board access use the board stride and lane. The 128-thread shared-stack path and local kernel retain local boards using stride 1/lane 0; their logical operations are equivalent. The 64-thread capability requirement doubles from `21 * 64 * 4 = 5,376` to `10,752` shared bytes per group, alongside the existing CUDA and thread/group limits. If the selected shared path fails the capability guard, the existing local-memory kernel is used; there is no silent CPU fallback. The insufficient-capability fallback itself was **not tested**.
+
+### Correctness and scope
+
+Release test project build succeeded with 0 warnings/errors after restoring missing worktree assets. `NQUEEN_TEST_CUDA=1` and the built xUnit executable's two `-class` filters ran **32/32**, no failures or skips: 20 `GpuSharedStackLaunchTests` cases including CUDA 64/128 partial groups, deep N=21 **single-prefix** All/Unique, mixed shares/progress and batch cancellation; and 12 `GpuSymmetryCounterTests` cases, primarily on its explicitly selected CPU accelerator. The N=21 prefix expected 8 All / 1 Unique; it is **not** a full N=21 enumeration. Exact test command (external 120-second process limit):
+
+```powershell
+$env:NQUEEN_TEST_CUDA='1'
+dotnet NQueen.UnitTests\bin\Release\net11.0\NQueen.UnitTests.dll -class NQueen.UnitTests.Tests.Solver.GpuSharedStackLaunchTests -class NQueen.UnitTests.Tests.Solver.GpuSymmetryCounterTests -parallelMode none -reporter verbose -noColor -stopOnFail
+```
+
+On RTX 4060, both assemblies matched canonical counts for N=4–12, 16, 19 and 20 in both modes. In N order 4,5,6,7,8,9,10,11,12,16,19,20: All = `2, 10, 4, 40, 92, 352, 724, 2,680, 14,200, 14,772,512, 4,968,057,848, 39,029,188,884`; Unique = `1, 2, 1, 6, 12, 46, 92, 341, 1,787, 1,846,955, 621,012,754, 4,878,666,808`. No full N=21 candidate count or performance run, broad device coverage, or insufficient-capability fallback validation was performed. The observed performance mechanism is **not proven**.
+
+### Build identity and conditions
+
+Detached baseline and candidate Release spike builds were placed in separate immutable-by-convention artifact directories. The `DOTNET_STARTUP_HOOKS` assembly-load callback checked the **actually loaded** `NQueen.Gpu` path and backing-file SHA-256 against the expected values on every process; the confirmation additionally compared an all-artifact file-hash manifest before and after each run. Hashes:
+
+| Variant | `NQueen.Gpu.dll` SHA-256 |
+|---|---|
+| Baseline | `F0A5EB0907EDCBE741CE8768F50F0796591EA0C4E89A8AE549FCE800F6DB6EC2` |
+| Candidate | `AE5DE18FC15BFFC54978269FCD428533646BB217C985A42445A6F87C3A99C64B` |
+
+Windows 11 Pro build 10.0.26300, Intel i7-14700K, RTX 4060 8,188 MiB, driver 610.88, ILGPU 1.5.3, .NET SDK 11.0.101. Each invocation was a fresh process with `--depth=6 --gpu-percent=100 --batch-size=32768 --skip-cpu-baseline` and `--unique` for Unique. Counter time includes generation, allocation, transfers, compilation, synchronized kernels and aggregation; CUDA initialization is excluded and separately shown. Host-observed synchronized batch sum/max exclude warm-up and include host/driver scheduling; they are not kernel-only profiling or watchdog-safety guarantees. Wall time includes process startup and CUDA initialization; confirmation wall also includes harness sampling/cleanup overhead. Timings are rounded by the spike to milliseconds (batch max to 0.1 ms); small uncontrolled samples cannot establish a statistically certain gain.
+
+Builds were produced separately from their worktrees using `dotnet build NQueen.GpuSpike\NQueen.GpuSpike.csproj -c Release -o <artifact-dir> --nologo --ignore-failed-sources`. Representative process invocation, with `DOTNET_STARTUP_HOOKS`, `EXPECTED_GPU_PATH` and `EXPECTED_GPU_SHA256` set to the corresponding absolute artifact paths/hash:
+
+```powershell
+dotnet <artifact-dir>\NQueen.GpuSpike.dll 19 --depth=6 --gpu-percent=100 --batch-size=32768 --skip-cpu-baseline [--unique]
+```
+
+`[--unique]` is optional, not a literal argument. The initial validation ran small boards for baseline All, baseline Unique, candidate All, candidate Unique, then N=19 validation in the order shown below. N=19 used 1,158,842 tasks and 36 batches in every run; counts were as above. Table order is actual process order. All rows exited 0 with verified loaded assembly identity. `B` = baseline, `C` = candidate, `A` = All, `U` = Unique. Values are milliseconds; wall is seconds. The initial series had a 60-second external per-process timeout, no timeouts or retries. Before/after GPU utilization was sampled only, not controlled: measured-series boundary readings were 31–100% (often 100%, including residual activity), memory 2,385–2,388 MiB, temperature 46–59°C. Initial pre-run reading was 8% GPU, 13% memory utilization. Desktop load was uncontrolled.
+
+### Initial N=19 series
+
+| # | Phase | Build/mode | Init ms | Counter ms | Batch sum ms | Batch max ms | Wall s |
+|---:|---|---|---:|---:|---:|---:|---:|
+| 05 | validation | B/A | 128 | 6490 | 6178 | 283.5 | 6.754 |
+| 06 | validation | C/A | 143 | 6271 | 5953 | 277.7 | 6.518 |
+| 07 | validation | C/U | 142 | 6325 | 6004 | 285.4 | 6.583 |
+| 08 | validation | B/U | 131 | 6414 | 6107 | 273.7 | 6.688 |
+| 09 | measurement | B/A | 136 | 6423 | 6121 | 275.3 | 6.685 |
+| 10 | measurement | C/A | 166 | 6291 | 5996 | 278.5 | 6.674 |
+| 11 | measurement | C/U | 134 | 6259 | 5955 | 273.5 | 6.499 |
+| 12 | measurement | B/U | 131 | 6488 | 6173 | 286.7 | 6.727 |
+| 13 | measurement | C/A | 147 | 6232 | 5937 | 273.4 | 6.486 |
+| 14 | measurement | B/A | 137 | 6397 | 6071 | 280.5 | 6.662 |
+| 15 | measurement | B/U | 139 | 6435 | 6121 | 288.6 | 6.675 |
+| 16 | measurement | C/U | 150 | 6244 | 5948 | 282.0 | 6.524 |
+| 17 | measurement | B/A | 141 | 6418 | 6112 | 291.6 | 6.659 |
+| 18 | measurement | C/A | 136 | 6244 | 5944 | 275.1 | 6.527 |
+| 19 | measurement | C/U | 145 | 6283 | 5986 | 281.9 | 6.533 |
+| 20 | measurement | B/U | 192 | 6452 | 6156 | 296.5 | 6.751 |
+
+The measurement-only initial mean candidate counter was 2.45% lower for All (6,255.7 vs 6,412.7 ms) and 3.04% lower for Unique (6,262.0 vs 6,458.3 ms). Two earlier N=4–16 baseline-All process attempts produced correct `[OK]` outputs but the harness stopped on a locale thousands-separator parsing error; these were preserved separately and excluded. UTF-8 parsing was corrected before the listed series.
+
+### Independent confirmation
+
+The confirmation used the same unchanged binaries and a different balanced fresh-process order. Four non-overlapping idle GPU utilization snapshots, three seconds apart, were 6%, 0%, 8%, 3% (memory utilization 13%, 13%, 12%, 12%; 2,387 MiB used; 40–41°C; P8, 210 MHz). GPU and system CPU utilization were sampled at approximately two-second intervals during each process; samples across the series spanned GPU 0–100%, temperature 41–59°C, clocks 210–2,805 MHz, CPU 4.3–15.2%. These ranges include startup/teardown and do not establish controlled load. Each process had a 120-second external timeout; no timeout, device failure or retry occurred. All processes exited 0 with verified loaded identity and expected count. N=19 task/batch counts were 1,158,842/36; N=20 1,879,998/58. Table order is process order **within each N stage**. Init/counter/batch values are ms; wall is seconds.
+
+| N | # | Build/mode | Init ms | Counter ms | Batch sum ms | Batch max ms | Wall s |
+|---:|---:|---|---:|---:|---:|---:|---:|
+| 19 | 01 | C/U | 154 | 6235 | 5944 | 283.6 | 6.505 |
+| 19 | 02 | B/U | 145 | 6436 | 6139 | 281.5 | 6.687 |
+| 19 | 03 | B/A | 157 | 6464 | 6164 | 293.5 | 6.729 |
+| 19 | 04 | C/A | 146 | 6369 | 6055 | 283.8 | 6.695 |
+| 19 | 05 | B/U | 162 | 6457 | 6134 | 289.4 | 6.773 |
+| 19 | 06 | C/U | 130 | 6219 | 5913 | 278.3 | 6.476 |
+| 19 | 07 | C/A | 132 | 6218 | 5930 | 276.0 | 6.467 |
+| 19 | 08 | B/A | 145 | 6391 | 6094 | 282.1 | 6.696 |
+| 19 | 09 | C/U | 131 | 6226 | 5933 | 278.5 | 6.465 |
+| 19 | 10 | B/U | 131 | 6367 | 6072 | 281.2 | 6.606 |
+| 19 | 11 | B/A | 134 | 6418 | 6119 | 279.1 | 6.721 |
+| 19 | 12 | C/A | 137 | 6314 | 6027 | 291.2 | 6.563 |
+| 20 | 01 | B/A | 202 | 48237 | 47811 | 1534.9 | 48.565 |
+| 20 | 02 | C/A | 235 | 45449 | 45058 | 1404.2 | 45.872 |
+| 20 | 03 | C/U | 134 | 45520 | 45138 | 1441.0 | 45.808 |
+| 20 | 04 | B/U | 147 | 47925 | 47563 | 1504.7 | 48.183 |
+| 20 | 05 | C/A | 132 | 45529 | 45166 | 1440.7 | 45.838 |
+| 20 | 06 | B/A | 141 | 47895 | 47526 | 1462.4 | 48.154 |
+| 20 | 07 | B/U | 141 | 48111 | 47745 | 1475.6 | 48.374 |
+| 20 | 08 | C/U | 144 | 45485 | 45115 | 1408.3 | 45.754 |
+
+Confirmation mean candidate counter times were 1.93% lower for N=19 All (6,300.3 vs 6,424.3 ms), 3.01% lower for N=19 Unique (6,226.7 vs 6,420.0 ms), 5.36% lower for N=20 All (45,489.0 vs 48,066.0 ms), and 5.24% lower for N=20 Unique (45,502.5 vs 48,018.0 ms). The first N=20 baseline All process returned the canonical count and exit 0, but its parser did not accept the locale thousands separator in `max-batch`; the runner stopped, its original raw output/metadata were preserved, an independent correction verified its count and identity, and the remaining sequence resumed without rerunning that process. The initial test attempt with unsupported MTP options ran zero tests; the supported direct xUnit command above was then used. The first no-restore build reported `NETSDK1004` for missing assets; the subsequent build restored assets and passed.
+
+Session artifacts (not permanent repository files): `C:\Users\ramin\AppData\Local\Microsoft\VisualStudio\CopilotCli\session-state\files\gpu-shared-board-experiment`, with initial `logs`, the baseline/candidate binaries, hook and `run.py`; independent confirmation is under `confirmation-20261219` with raw `.stdout.bin`, per-process JSON samples, `environment.txt`, `manifest.json`, and `run-confirmation.py`. The initial runner overwrites its named logs if rerun; preserve them first. Confirmation refuses to overwrite completed logs. Actual assembly paths in each raw log and the manifest identify the artifacts.
+
+**Next before any integration:** deliberately validate insufficient-capability local fallback, N=21 full All and Unique counts and cancellation/batch/display-driver safety under suitable limits, other accelerator/device paths, and repeat controlled measurements with device profiling to test the mechanism. Avoid treating this isolated candidate as already shipped.
+
 ## Device-side reduction experiment (2026-12-16)
 
 A disposable candidate retained production task generation and counting but reduced the per-task unsigned 64-bit results on the GPU after all count batches. Its hierarchical, zero-padded 256-thread reduction copied one result to the host. The optimization applied only to the 64-thread RTX 4060 CUDA path at 100% GPU share; other paths retained host summation. It retained the per-task device buffer and allocated intermediate buffers. At N=19, calculated result payload was 8 bytes versus 9,270,736 bytes for the baseline, not measured bus traffic or peak memory.
