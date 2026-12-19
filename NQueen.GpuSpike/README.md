@@ -204,7 +204,19 @@ On RTX 4060 / driver 610.88, ILGPU 1.5.3, Release, depth 6, GPU-only and 32,768-
 
 Total includes CUDA initialization, GPU counting and, for the candidate, CPU subprocess and rotation work; it excludes .NET startup, identity checks and GPU disposal. Candidate CPU subprocess wall time was 0.050–0.068 s, including 0.027–0.028 s measured rotation computation. Both variants returned Unique 621,012,754; candidate All was 4,968,057,848. The candidate mean was about 2.57 times production. Since its All traversal was the previously slower reflection prototype, this rejects this combination, not Burnside counting generally. N=20/21, cancellation and mixed CPU/GPU sharing were not tested. Host batch timings do not establish watchdog safety. A 120-second per-process limit and 60-second no-output stall limit with one retry were configured; no stall, retry or device error occurred. Logs and source remain in temporary experiment storage; production was unchanged.
 
+### Production All plus CPU rotations (2026-12-19)
+
+To isolate Burnside's CPU rotation overhead from the older reflection-All prototype, the current Release `NQueen.GpuSpike --verify-solver` path was run at N=19 using the production CUDA All and Unique counters. Three fresh processes per mode were interleaved All / Unique. RTX 4060, driver 610.88, ILGPU 1.5.3, CUDA initialization included; process startup excluded. Desktop load was uncontrolled.
+
+| Mode | Solver elapsed (ms) | Returned count |
+|---|---:|---:|
+| Production All | 6,460 / 6,431 / 6,366 | 4,968,057,848 |
+| Production Unique | 6,411 / 6,416 / 6,398 | 621,012,754 |
+
+Every solver result matched its expected canonical count. The separately timed CPU rotation counter returned R90=0 and R180=44,184 in 27.171 ms (including rotation setup/traversal, excluding process startup). Applying `Unique = (All + 2 * R90 + R180) / 8` to the actual GPU All result gives 621,012,754 with zero remainder. The resulting All-plus-rotation estimate is 6.446 s (6.419 s mean All solver + 0.027 s CPU rotations), versus 6.408 s mean production Unique solver: an estimated 38 ms / 0.6% slower. This is a composition of separate timings, not a measured integrated implementation; the sample is small and the difference is below the All-run range. It establishes correctness and negligible CPU rotation cost, but no Unique speedup. The user's GUI timings (6.1 s Unique / 6.9 s All) are not directly comparable to this console solver timing. N=20/21, cancellation, and an integrated implementation were not tested; production code is unchanged.
+
 ## Border decomposition and orientation experiment (2026-12-16)
+
 
 An independently written, disposable All-only prototype enumerated nonattacking queens on the outer rows and columns. It retained the lexicographically smallest border tuple across the eight board symmetries, enumerated all completions of that border, and weighted each completion by the number of distinct borders in its orbit. Corners represent one queen even when they occupy two edges. Prefixed inner rows were generated on the host; GPU work items completed the remaining rows using shared-memory DFS stacks. Two variants traversed each retained border from its top or bottom, respectively; this is a fixed orientation comparison, not a per-border orientation heuristic. No external source code was copied.
 

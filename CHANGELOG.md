@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU Burnside follow-up**: verified production N=19 GPU All plus CPU rotation counts reproduces canonical Unique, but its separately timed estimate was 0.6% slower than production Unique; no solver change. See `NQueen.GpuSpike/README.md` for conditions and limitations.
+
 - **CA1068 analyzer cleanup**: moved the GPU symmetry counter's cancellation parameter to the final position and updated both private helper call sites.
 
 - **GPU compact-board investigation**: tested byte-index shared board storage; verified N=18/19 runs were slower despite higher measured occupancy. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
