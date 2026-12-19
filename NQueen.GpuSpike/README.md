@@ -269,6 +269,17 @@ Sampled instruction dependencies include a local-memory load followed by a long-
 
 To reproduce, build the Release spike and run Nsight Compute as administrator on the target machine. For example, with `ncu` and the built `NQueen.GpuSpike.exe` on PATH, use `ncu --replay-mode kernel --kernel-name regex:Kernel_CountSharedKernel --launch-skip 1 --launch-count 1 --kill 1 --section SpeedOfLight --section LaunchStats --section Occupancy --section ComputeWorkloadAnalysis --section InstructionStats --section MemoryWorkloadAnalysis --section SchedulerStats --section WarpStateStats --section SourceCounters --export n19-first NQueen.GpuSpike.exe 19 --depth=6 --gpu-percent=100 --batch-size=32768 --skip-cpu-baseline`; change the skip to 17 for batch 17. The `--kill 1` capture does not validate the full count, so run the application separately without profiling as well.
 
+### Production 64-thread timing follow-up (2026-12-19)
+
+Six fresh Release processes alternated All and Unique (three runs per mode) on Windows WDDM, Intel Core i7-14700K, RTX 4060 (8,188 MiB), driver 610.88, ILGPU 1.5.3 and .NET SDK 11.0.101. Each used N=19, depth 6, 100% GPU tasks, 32,768-task batches and `--skip-cpu-baseline`; production selected its 64-thread shared-stack kernel. GPU utilization snapshots were 0% before and 4% after the run series, but load was not continuously monitored or controlled. All runs processed 1,158,842 tasks in 36 batches and returned the canonical count.
+
+| Mode | Count | Counter elapsed (s), mean (range) | Synchronized batches (s), mean (range) | Prefix generation (mean) | Maximum batch (s), range |
+|---|---:|---|---|---:|---|
+| All | 4,968,057,848 | 6.418 (6.401–6.439) | 6.107 (6.086–6.138) | 96 ms | 0.284–0.299 |
+| Unique | 621,012,754 | 6.428 (6.393–6.463) | 6.122 (6.080–6.159) | 95 ms | 0.280–0.284 |
+
+Elapsed-time sample CV was 0.30% for All and 0.54% for Unique. CUDA initialization (138–186 ms) is excluded from counter elapsed; counter elapsed includes compilation, warm-up and other counter work. Synchronized batches account for about 95% of observed counter elapsed, but host batch durations include launch and synchronization and are not kernel-only timings. Nsight Compute 2026.4.1 was installed, but querying metrics returned `ERR_NVGPUCTRPERM`; Nsight Systems was not available on PATH. The earlier elevated detailed capture used 128 threads per block, not this production 64-thread path, so its hardware counters are hypotheses only for this run. These measurements confirm counts and workload repeatability but do not attribute the limiting resource or justify a kernel optimization. The next attribution step is an authorized Nsight Compute capture of the current 64-thread kernel, preferably an early and a middle batch.
+
 ## Packed shared-stack backtracking experiment (2026-12-15)
 
 An isolated candidate stored the placed-column index in bits 27–31 of each 32-bit stack entry alongside saved alternatives, reconstructing the placed bit during backtracking instead of reading it from the local board. The board remained populated for symmetry classification. For supported N up to 21, the alternatives fit below bit 27 and the column index fits in five bits. This is distinct from the earlier discarded packed 64-bit local-stack experiment. The candidate was discarded; production code is unchanged.
