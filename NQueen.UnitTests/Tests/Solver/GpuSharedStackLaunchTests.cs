@@ -25,6 +25,83 @@ public class GpuSharedStackLaunchTests
         GpuSymmetryCounter.GetSharedGroupSize(acceleratorName, acceleratorType).ShouldBe(expectedGroupSize);
 
     [Theory]
+    [InlineData(AcceleratorType.Cuda, 64, 64, 64, 5376, false)]
+    [InlineData(AcceleratorType.Cuda, 64, 64, 64, 10751, false)]
+    [InlineData(AcceleratorType.Cuda, 64, 64, 64, 10752, true)]
+    [InlineData(AcceleratorType.Cuda, 128, 128, 128, 10751, false)]
+    [InlineData(AcceleratorType.Cuda, 128, 128, 128, 10752, true)]
+    [InlineData(AcceleratorType.Cuda, 64, 63, 64, 10752, false)]
+    [InlineData(AcceleratorType.Cuda, 64, 64, 63, 10752, false)]
+    [InlineData(AcceleratorType.Cuda, 128, 127, 128, 10752, false)]
+    [InlineData(AcceleratorType.Cuda, 128, 128, 127, 10752, false)]
+    [InlineData(AcceleratorType.CPU, 128, 128, 128, 10752, false)]
+    public void SharedKernelGuard_RequiresCudaAndSufficientResources(
+        AcceleratorType type, int groupSize, int maxThreads, int maxGroupX, int sharedBytes, bool expected) =>
+        GpuSymmetryCounter.CanUseSharedKernel(type, groupSize, maxThreads, maxGroupX, sharedBytes).ShouldBe(expected);
+
+    [Theory]
+    [InlineData(false, 724L)]
+    [InlineData(true, 92L)]
+    public void Counter_ZeroGpuShareUsesCpuOnly(bool unique, long expected)
+    {
+        using var context = Context.Create(builder => builder.CPU(new CPUDevice(32, 4, 1)));
+        using var accelerator = context.CreateCPUAccelerator(0);
+        List<double> progress = [];
+        List<TimeSpan> batches = [];
+        var (count, tasks, _) = GpuSymmetryCounter.Count(accelerator, 10, 5, 0,
+            reportProgress: progress.Add, unique: unique, reportBatchTime: batches.Add);
+        count.ShouldBe(expected);
+        tasks.ShouldBeGreaterThan(0);
+        progress.ShouldBeEmpty();
+        batches.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LocalKernel_OnlyProcessesRequestedMixedMappedTasks(bool unique)
+    {
+        const int n = 10, depth = 5, offset = 3, batchLength = 129;
+        using var context = CreateContext();
+        using var accelerator = CreateAccelerator(context);
+        if (Environment.GetEnvironmentVariable("NQUEEN_TEST_CUDA") == "1")
+            accelerator.AcceleratorType.ShouldBe(AcceleratorType.Cuda);
+        var tasks = GpuTaskSetTestHelper.CreateTasks(n, depth);
+        int count = tasks.Metadata.Length / 5;
+        ulong[] cpuCounts = [.. Enumerable.Range(0, count).Select(i => CountCpuTask(i, n, depth, tasks, unique))];
+        int[] corner = [.. Enumerable.Range(0, count).Where(i => tasks.Metadata[i * 5] != 0)
+            .OrderByDescending(i => cpuCounts[i]).ThenByDescending(i => i)];
+        int[] noncorner = [.. Enumerable.Range(0, count).Where(i => tasks.Metadata[i * 5] == 0)
+            .OrderByDescending(i => cpuCounts[i]).ThenByDescending(i => i)];
+        int[] map = [.. Enumerable.Range(0, Math.Max(corner.Length, noncorner.Length))
+            .SelectMany(i => new[] { i < corner.Length ? corner[i] : -1, i < noncorner.Length ? noncorner[i] : -1 })
+            .Where(i => i >= 0)];
+        count.ShouldBeGreaterThan(offset + batchLength);
+        int[] selected = map[offset..(offset + batchLength)];
+        selected.ShouldContain(i => tasks.Metadata[i * 5] != 0);
+        selected.ShouldContain(i => tasks.Metadata[i * 5] == 0);
+        ulong[] initial = [.. Enumerable.Repeat(ulong.MaxValue, count)];
+        ulong[] expected = (ulong[])initial.Clone();
+        foreach (int i in selected)
+            expected[i] = cpuCounts[i];
+        Assert.True(selected.Any(i => tasks.Metadata[i * 5] != 0 && expected[i] > 0));
+        Assert.True(selected.Any(i => tasks.Metadata[i * 5] == 0 && expected[i] > 0));
+
+        using var metadata = accelerator.Allocate1D(tasks.Metadata);
+        using var states = accelerator.Allocate1D(tasks.States);
+        using var boards = accelerator.Allocate1D(tasks.Boards);
+        using var taskMap = accelerator.Allocate1D(map);
+        using var output = accelerator.Allocate1D(initial);
+        var method = typeof(GpuSymmetryCounter).GetMethod("CountKernel", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var action = method.CreateDelegate<Action<Index1D, ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int>>();
+        var kernel = accelerator.LoadAutoGroupedKernel(action);
+        kernel(accelerator.DefaultStream, batchLength, metadata.View, states.View, boards.View,
+            taskMap.View, output.View, n, (1u << n) - 1u, depth, offset, count, unique ? 1 : 0);
+        accelerator.Synchronize();
+        output.GetAsArray1D().ShouldBe(expected);
+    }
+
+    [Theory]
     [InlineData(64, 1, false)]
     [InlineData(64, 63, true)]
     [InlineData(64, 64, false)]

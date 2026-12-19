@@ -18,6 +18,14 @@ internal static class GpuSymmetryCounter
             ? Rtx4060SharedGroupSize
             : SharedGroupSize;
 
+    internal static bool CanUseSharedKernel(AcceleratorType acceleratorType, int sharedGroupSize,
+        int maxThreadsPerGroup, int maxGroupSizeX, int maxSharedMemoryPerGroup) =>
+        acceleratorType == AcceleratorType.Cuda &&
+        maxThreadsPerGroup >= sharedGroupSize &&
+        maxGroupSizeX >= sharedGroupSize &&
+        maxSharedMemoryPerGroup >= MaxN * sharedGroupSize * sizeof(uint) *
+            (sharedGroupSize == Rtx4060SharedGroupSize ? 2 : 1);
+
     public static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) Count(
         Accelerator accelerator, int n, int splitDepth, int gpuPercent = 100,
         Action<double>? reportProgress = null, bool unique = false,
@@ -85,11 +93,8 @@ internal static class GpuSymmetryCounter
 
             Action<int, int> launch;
             int sharedGroupSize = GetSharedGroupSize(accelerator.Name, accelerator.AcceleratorType);
-            if (accelerator.AcceleratorType == AcceleratorType.Cuda &&
-                accelerator.MaxNumThreadsPerGroup >= sharedGroupSize &&
-                accelerator.MaxGroupSize.X >= sharedGroupSize &&
-                accelerator.MaxSharedMemoryPerGroup >= MaxN * sharedGroupSize * sizeof(uint) *
-                    (sharedGroupSize == Rtx4060SharedGroupSize ? 2 : 1))
+            if (CanUseSharedKernel(accelerator.AcceleratorType, sharedGroupSize,
+                accelerator.MaxNumThreadsPerGroup, accelerator.MaxGroupSize.X, accelerator.MaxSharedMemoryPerGroup))
             {
                 if (sharedGroupSize == Rtx4060SharedGroupSize)
                 {
