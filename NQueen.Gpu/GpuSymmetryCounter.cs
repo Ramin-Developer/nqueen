@@ -18,13 +18,36 @@ internal static class GpuSymmetryCounter
             ? Rtx4060SharedGroupSize
             : SharedGroupSize;
 
+    internal static bool CanUseSharedKernel(AcceleratorType acceleratorType, int sharedGroupSize,
+        int maxThreadsPerGroup, int maxGroupSizeX, int maxSharedMemoryPerGroup) =>
+        acceleratorType == AcceleratorType.Cuda &&
+        maxThreadsPerGroup >= sharedGroupSize &&
+        maxGroupSizeX >= sharedGroupSize &&
+        maxSharedMemoryPerGroup >= MaxN * sharedGroupSize * sizeof(uint) *
+            (sharedGroupSize == Rtx4060SharedGroupSize ? 2 : 1);
+
     public static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) Count(
         Accelerator accelerator, int n, int splitDepth, int gpuPercent = 100,
         Action<double>? reportProgress = null, bool unique = false,
         int batchSize = DefaultBatchSize, Action<TimeSpan>? reportBatchTime = null,
-        CancellationToken cancellation = default)
+        CancellationToken cancellation = default) =>
+        CountCore(accelerator, n, splitDepth, gpuPercent, reportProgress, unique, batchSize,
+            reportBatchTime, cancellation, null, null);
+
+    internal static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) CountWithSharedMemoryLimitForTesting(
+        Accelerator accelerator, int n, int splitDepth, bool unique, int maxSharedMemoryPerGroup,
+        Action<bool> reportSharedKernel) =>
+        CountCore(accelerator, n, splitDepth, 100, null, unique, DefaultBatchSize, null, default,
+            maxSharedMemoryPerGroup, reportSharedKernel);
+
+    private static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) CountCore(
+        Accelerator accelerator, int n, int splitDepth, int gpuPercent, Action<double>? reportProgress,
+        bool unique, int batchSize, Action<TimeSpan>? reportBatchTime, CancellationToken cancellation,
+        int? maxSharedMemoryLimit, Action<bool>? reportSharedKernel)
     {
         ArgumentNullException.ThrowIfNull(accelerator);
+        if (maxSharedMemoryLimit is < 0)
+            throw new ArgumentOutOfRangeException(nameof(maxSharedMemoryLimit));
         if (n is < 4 or > MaxN)
             throw new ArgumentOutOfRangeException(nameof(n));
         if (splitDepth is < 2 or > 19)
@@ -85,10 +108,12 @@ internal static class GpuSymmetryCounter
 
             Action<int, int> launch;
             int sharedGroupSize = GetSharedGroupSize(accelerator.Name, accelerator.AcceleratorType);
-            if (accelerator.AcceleratorType == AcceleratorType.Cuda &&
-                accelerator.MaxNumThreadsPerGroup >= sharedGroupSize &&
-                accelerator.MaxGroupSize.X >= sharedGroupSize &&
-                accelerator.MaxSharedMemoryPerGroup >= MaxN * sharedGroupSize * sizeof(uint))
+            int sharedMemory = Math.Min(accelerator.MaxSharedMemoryPerGroup,
+                maxSharedMemoryLimit ?? accelerator.MaxSharedMemoryPerGroup);
+            bool useSharedKernel = CanUseSharedKernel(accelerator.AcceleratorType, sharedGroupSize,
+                accelerator.MaxNumThreadsPerGroup, accelerator.MaxGroupSize.X, sharedMemory);
+            reportSharedKernel?.Invoke(useSharedKernel);
+            if (useSharedKernel)
             {
                 if (sharedGroupSize == Rtx4060SharedGroupSize)
                 {
@@ -230,7 +255,8 @@ internal static class GpuSymmetryCounter
         int n, uint mask, int depth, int offset, int taskCount, int unique)
     {
         var stack = LocalMemory.Allocate1D<uint>(MaxN);
-        CountKernelCore(index, metadata, states, prefixes, taskIndices, output, n, mask, depth, offset, taskCount, unique, stack, 1, 0);
+        var board = LocalMemory.Allocate1D<uint>(MaxN);
+        CountKernelCore(index, metadata, states, prefixes, taskIndices, output, n, mask, depth, offset, taskCount, unique, stack, 1, 0, board, 1, 0);
     }
 
     private static void CountSharedKernel(
@@ -239,11 +265,12 @@ internal static class GpuSymmetryCounter
         int depth, int offset, int taskCount, int unique, int batchLength)
     {
         var stack = SharedMemory.Allocate1D<uint>(MaxN * SharedGroupSize);
+        var board = LocalMemory.Allocate1D<uint>(MaxN);
         int lane = Group.IdxX;
         int index = Grid.IdxX * SharedGroupSize + lane;
         if (index >= batchLength)
             return;
-        CountKernelCore(index, metadata, states, prefixes, taskIndices, output, n, mask, depth, offset, taskCount, unique, stack, SharedGroupSize, lane);
+        CountKernelCore(index, metadata, states, prefixes, taskIndices, output, n, mask, depth, offset, taskCount, unique, stack, SharedGroupSize, lane, board, 1, 0);
     }
 
     private static void CountSharedKernel64(
@@ -252,18 +279,20 @@ internal static class GpuSymmetryCounter
         int depth, int offset, int taskCount, int unique, int batchLength)
     {
         var stack = SharedMemory.Allocate1D<uint>(MaxN * Rtx4060SharedGroupSize);
+        var board = SharedMemory.Allocate1D<uint>(MaxN * Rtx4060SharedGroupSize);
         int lane = Group.IdxX;
         int index = Grid.IdxX * Rtx4060SharedGroupSize + lane;
         if (index >= batchLength)
             return;
-        CountKernelCore(index, metadata, states, prefixes, taskIndices, output, n, mask, depth, offset, taskCount, unique, stack, Rtx4060SharedGroupSize, lane);
+        CountKernelCore(index, metadata, states, prefixes, taskIndices, output, n, mask, depth, offset, taskCount, unique, stack, Rtx4060SharedGroupSize, lane, board, Rtx4060SharedGroupSize, lane);
     }
 
     private static void CountKernelCore(
         Index1D index, ArrayView<uint> metadata, ArrayView<ulong> states,
         ArrayView<uint> prefixes, ArrayView<int> taskIndices, ArrayView<ulong> output,
         int n, uint mask, int depth, int offset, int taskCount, int unique,
-        ArrayView<uint> stack, int stackStride, int stackLane)
+        ArrayView<uint> stack, int stackStride, int stackLane,
+        ArrayView<uint> board, int boardStride, int boardLane)
     {
         int localIndex = (int)index;
         int mappedIndex = localIndex + offset;
@@ -273,7 +302,6 @@ internal static class GpuSymmetryCounter
         if (taskIndex >= taskCount)
             return;
 
-        var board = LocalMemory.Allocate1D<uint>(MaxN);
         int metadataBase = taskIndex * 5;
         int stateBase = taskIndex * 3;
         int prefixBase = taskIndex * depth;
@@ -287,7 +315,7 @@ internal static class GpuSymmetryCounter
         int sizeE = n - 1;
 
         for (int row = 0; row < depth; row++)
-            board[row] = prefixes[prefixBase + row];
+            board[row * boardStride + boardLane] = prefixes[prefixBase + row];
 
         ulong columns = states[stateBase];
         ulong diagonalDown = states[stateBase + 1];
@@ -309,15 +337,15 @@ internal static class GpuSymmetryCounter
                 }
                 else if (leafBits != 0 && (leafBits & lastMask) == 0)
                 {
-                    board[y] = leafBits;
-                    uint symmetryClass = (uint)Classify(board, sizeE, bound1, bound2, topBit, endBit);
+                    board[y * boardStride + boardLane] = leafBits;
+                    uint symmetryClass = (uint)Classify(board, sizeE, bound1, bound2, topBit, endBit, boardStride, boardLane);
                     count += unique != 0 ? (symmetryClass == 0 ? 0u : 1u) : symmetryClass;
                 }
 
                 if (y == depth)
                     break;
                 y--;
-                uint placed = board[y];
+                uint placed = board[y * boardStride + boardLane];
                 columns ^= placed;
                 diagonalDown ^= (ulong)placed << y;
                 diagonalUp ^= (ulong)placed << (sizeE - y);
@@ -330,7 +358,7 @@ internal static class GpuSymmetryCounter
                 if (y == depth)
                     break;
                 y--;
-                uint placed = board[y];
+                uint placed = board[y * boardStride + boardLane];
                 columns ^= placed;
                 diagonalDown ^= (ulong)placed << y;
                 diagonalUp ^= (ulong)placed << (sizeE - y);
@@ -341,7 +369,7 @@ internal static class GpuSymmetryCounter
             uint bit = available & (0u - available);
             available &= available - 1;
             stack[y * stackStride + stackLane] = available;
-            board[y] = bit;
+            board[y * boardStride + boardLane] = bit;
             columns |= bit;
             diagonalDown |= (ulong)bit << y;
             diagonalUp |= (ulong)bit << (sizeE - y);
@@ -375,55 +403,55 @@ internal static class GpuSymmetryCounter
         return available;
     }
 
-    private static int Classify(ArrayView<uint> board, int sizeE, int bound1, int bound2, uint topBit, uint endBit)
+    private static int Classify(ArrayView<uint> board, int sizeE, int bound1, int bound2, uint topBit, uint endBit, int boardStride, int boardLane)
     {
         int own;
         int you;
         uint bit;
         uint ptr;
 
-        if (board[bound2] == 1u)
+        if (board[bound2 * boardStride + boardLane] == 1u)
         {
             for (ptr = 2u, own = 1; own <= sizeE; own++, ptr <<= 1)
             {
                 bit = 1u;
-                for (you = sizeE; board[you] != ptr && board[own] >= bit; you--)
+                for (you = sizeE; board[you * boardStride + boardLane] != ptr && board[own * boardStride + boardLane] >= bit; you--)
                     bit <<= 1;
-                if (board[own] > bit)
+                if (board[own * boardStride + boardLane] > bit)
                     return 0;
-                if (board[own] < bit)
+                if (board[own * boardStride + boardLane] < bit)
                     break;
             }
             if (own > sizeE)
                 return 2;
         }
 
-        if (board[sizeE] == endBit)
+        if (board[sizeE * boardStride + boardLane] == endBit)
         {
             for (you = sizeE - 1, own = 1; own <= sizeE; own++, you--)
             {
                 bit = 1u;
-                for (ptr = topBit; ptr != board[you] && board[own] >= bit; ptr >>= 1)
+                for (ptr = topBit; ptr != board[you * boardStride + boardLane] && board[own * boardStride + boardLane] >= bit; ptr >>= 1)
                     bit <<= 1;
-                if (board[own] > bit)
+                if (board[own * boardStride + boardLane] > bit)
                     return 0;
-                if (board[own] < bit)
+                if (board[own * boardStride + boardLane] < bit)
                     break;
             }
             if (own > sizeE)
                 return 4;
         }
 
-        if (board[bound1] == topBit)
+        if (board[bound1 * boardStride + boardLane] == topBit)
         {
             for (ptr = topBit >> 1, own = 1; own <= sizeE; own++, ptr >>= 1)
             {
                 bit = 1u;
-                for (you = 0; board[you] != ptr && board[own] >= bit; you++)
+                for (you = 0; board[you * boardStride + boardLane] != ptr && board[own * boardStride + boardLane] >= bit; you++)
                     bit <<= 1;
-                if (board[own] > bit)
+                if (board[own * boardStride + boardLane] > bit)
                     return 0;
-                if (board[own] < bit)
+                if (board[own * boardStride + boardLane] < bit)
                     break;
             }
         }
