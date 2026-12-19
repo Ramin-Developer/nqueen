@@ -20,7 +20,8 @@ public static class SymmetryPrunedUniqueCounter
         int pruneDepthGate = int.MaxValue;
         if (localPrefixMinimality || localReflectionPruning)
         {
-            if (N >= 20) pruneDepthGate = 1; else if (N >= 16) pruneDepthGate = 2;
+            if (N >= SimulationSettings.PruneDepthGateThresholdN) pruneDepthGate = 1;
+            else if (N >= 16) pruneDepthGate = 2;
         }
         Parallel.ForEach(Partitioner.Create(0, N), range =>
         {

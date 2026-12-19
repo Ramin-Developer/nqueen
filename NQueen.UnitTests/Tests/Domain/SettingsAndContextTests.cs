@@ -16,6 +16,8 @@ public class SettingsAndContextTests
         BoardSettings.MaxSizeForSingle.ShouldBe(37);
         BoardSettings.MaxSizeForUnique.ShouldBe(25);
         BoardSettings.MaxSizeForAll.ShouldBe(25);
+        BoardSettings.MaxCpuCountOnlyEnumerationBoardSize.ShouldBe(20);
+        BoardSettings.MaxGpuCountBoardSize.ShouldBe(21);
         BoardSettings.WhiteQueenChar.ShouldBe('\u2655');
     }
 
@@ -33,6 +35,9 @@ public class SettingsAndContextTests
         BoardSettings.DefaultBoardSize.ShouldBeLessThanOrEqualTo(BoardSettings.MaxSizeForAll);
         BoardSettings.MaxSizeForUnique.ShouldBe(BoardSettings.MaxSizeForAll);
         BoardSettings.MaxSizeForSingle.ShouldBeGreaterThan(BoardSettings.MaxSizeForUnique);
+        BoardSettings.MaxCpuCountOnlyEnumerationBoardSize.ShouldBeLessThan(SimulationSettings.LookupThresholdN);
+        SimulationSettings.LookupThresholdN.ShouldBeLessThanOrEqualTo(BoardSettings.MaxGpuCountBoardSize);
+        BoardSettings.MaxGpuCountBoardSize.ShouldBeLessThanOrEqualTo(BoardSettings.MaxSizeForAll);
         ExpectedSolutionCounts.AllSolutions.Keys.Max().ShouldBeGreaterThanOrEqualTo(BoardSettings.MaxSizeForAll);
         BoardSettings.MaxSizeForSingle.ShouldBeLessThanOrEqualTo(BoardSettings.MaxBitmaskBoardSize);
     }
@@ -59,6 +64,7 @@ public class SettingsAndContextTests
     public void SimulationSettings_ThresholdsArePositive()
     {
         SimulationSettings.LookupThresholdN.ShouldBeGreaterThan(0);
+        SimulationSettings.PruneDepthGateThresholdN.ShouldBeGreaterThan(0);
         SimulationSettings.ParallelAllMaterializeAutoEnableThresholdN.ShouldBeGreaterThan(0);
         SimulationSettings.UniqueCountOnlyParallelThresholdN.ShouldBeGreaterThan(0);
         SimulationSettings.QueenPlacedSamplingThresholdSize.ShouldBeGreaterThan(0);
