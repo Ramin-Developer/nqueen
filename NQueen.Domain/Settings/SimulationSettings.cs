@@ -9,8 +9,8 @@ public static class SimulationSettings
     public const SolutionMode DefaultSolutionMode = SolutionMode.Unique;
     public const DisplayMode DefaultDisplayMode = DisplayMode.Hide;
 
-    // Global lookup threshold for using precomputed counts instead of enumeration
-    public const int LookupThresholdN = 21;
+    // Global lookup threshold for using precomputed counts instead of CPU enumeration.
+    public const int LookupThresholdN = BoardSettings.MaxCpuCountOnlyEnumerationBoardSize + 1;
 
     // Parallel tuning
     public const bool DefaultUseParallel = true;
@@ -52,6 +52,9 @@ public static class SimulationSettings
 
     // Early prefix-pruning depth gate activation threshold for large boards
     public const int PrefixPruneEarlyThresholdN = 20;
+
+    // Depth-gate threshold used when prefix or reflection pruning is enabled.
+    public const int PruneDepthGateThresholdN = 20;
 
     // Constructive sampling threshold for large boards (avoid heavy engine materialization)
     public const int ConstructiveSampleThresholdN = 20;

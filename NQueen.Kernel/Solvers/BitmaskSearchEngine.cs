@@ -102,7 +102,7 @@ internal sealed class BitmaskSearchEngine
         int pruneDepthGate = int.MaxValue;
         if (prefixEnabled || reflectionEnabled)
         {
-            if (N >= 20) pruneDepthGate = 1;
+            if (N >= SimulationSettings.PruneDepthGateThresholdN) pruneDepthGate = 1;
             else if (N >= 16) pruneDepthGate = 2;
             else if (N >= 15) pruneDepthGate = 3;
         }
@@ -233,7 +233,7 @@ internal sealed class BitmaskSearchEngine
         bool reflectionEnabled = request.ReflectionPruning;
         if (prefixEnabled || reflectionEnabled)
         {
-            if (N >= 20) pruneDepthGate = 1;
+            if (N >= SimulationSettings.PruneDepthGateThresholdN) pruneDepthGate = 1;
             else if (N >= 16) pruneDepthGate = 2;
             else if (N >= 15) pruneDepthGate = 3;
         }

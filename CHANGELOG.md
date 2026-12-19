@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Named CPU/GPU count limits**: defined the CPU CountOnly enumeration cap and tied the count-lookup threshold to it; named the shared pruning depth gate and added limit invariants. The existing GPU CountOnly cap remains explicit.
+
 - **Adaptive GPU border orientation investigation**: tested a per-border search heuristic; counts matched, but N=19 was slower than fixed reverse orientation. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
 
 - **End-to-end Burnside experiment**: combined GPU reflection All with CPU rotation counting; tested counts matched, but N=19 was slower than production Unique. No production change; see `NQueen.GpuSpike/README.md`.
