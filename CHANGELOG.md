@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Production 64-thread GPU profile**: captured two N=19 RTX 4060 kernel launches with authorized Nsight Compute access and separately validated the All count. See `NQueen.GpuSpike/README.md` for measurements and limitations.
+
 - **Named CPU/GPU count limits**: defined the CPU CountOnly enumeration cap and tied the count-lookup threshold to it; named the shared pruning depth gate and added limit invariants. The existing GPU CountOnly cap remains explicit.
 
 - **Adaptive GPU border orientation investigation**: tested a per-border search heuristic; counts matched, but N=19 was slower than fixed reverse orientation. Production remains unchanged; see `NQueen.GpuSpike/README.md`.

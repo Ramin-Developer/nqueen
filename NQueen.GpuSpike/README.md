@@ -278,7 +278,25 @@ Six fresh Release processes alternated All and Unique (three runs per mode) on W
 | All | 4,968,057,848 | 6.418 (6.401–6.439) | 6.107 (6.086–6.138) | 96 ms | 0.284–0.299 |
 | Unique | 621,012,754 | 6.428 (6.393–6.463) | 6.122 (6.080–6.159) | 95 ms | 0.280–0.284 |
 
-Elapsed-time sample CV was 0.30% for All and 0.54% for Unique. CUDA initialization (138–186 ms) is excluded from counter elapsed; counter elapsed includes compilation, warm-up and other counter work. Synchronized batches account for about 95% of observed counter elapsed, but host batch durations include launch and synchronization and are not kernel-only timings. Nsight Compute 2026.4.1 was installed, but querying metrics returned `ERR_NVGPUCTRPERM`; Nsight Systems was not available on PATH. The earlier elevated detailed capture used 128 threads per block, not this production 64-thread path, so its hardware counters are hypotheses only for this run. These measurements confirm counts and workload repeatability but do not attribute the limiting resource or justify a kernel optimization. The next attribution step is an authorized Nsight Compute capture of the current 64-thread kernel, preferably an early and a middle batch.
+Elapsed-time sample CV was 0.30% for All and 0.54% for Unique. CUDA initialization (138–186 ms) is excluded from counter elapsed; counter elapsed includes compilation, warm-up and other counter work. Synchronized batches account for about 95% of observed counter elapsed, but host batch durations include launch and synchronization and are not kernel-only timings. Nsight Compute 2026.4.1 was installed, but querying metrics returned `ERR_NVGPUCTRPERM`; Nsight Systems was not available on PATH. The earlier elevated detailed capture used 128 threads per block, not this production 64-thread path, so its hardware counters alone do not characterize this run.
+
+### Elevated production 64-thread capture (2026-12-19)
+
+After reopening Visual Studio as administrator, Nsight Compute 2026.4.1 successfully captured two launches of the production `Kernel_CountSharedKernel64` without changing NVIDIA counter permissions. Conditions: Windows WDDM, RTX 4060 (8,188 MiB), driver 610.88, ILGPU 1.5.3, SDK 11.0.101, Release, N=19 All, depth 6, 100% GPU tasks and 32,768 tasks per full batch. GPU utilization snapshots were 9% before and after the captures; load was not isolated. A separate unprofiled run returned the canonical count 4,968,057,848 in 6.468 s counter elapsed, with 1,158,842 tasks, 36 batches and a 286 ms maximum host-observed batch.
+
+| Metric | First batch | Batch 17 |
+|---|---:|---:|
+| Kernel replay passes | 22 | 24 |
+| Kernel duration under replay | 130.71 ms | 211.52 ms |
+| Achieved occupancy | 50.27% | 52.30% |
+| Active threads per warp | 10.53 / 32 | 10.39 / 32 |
+| Scheduler cycles with no eligible warp | 42.45% | 40.33% |
+| L2 throughput / peak | 68.84% | 73.21% |
+| DRAM throughput / peak | 0.55% | 0.64% |
+
+Nsight's warp-state analysis reports approximately 5.4 and 4.8 cycles per warp per instruction interval waiting on L1TEX scoreboard dependencies, with 1.16 and 1.26 eligible warps per scheduler. That stall category includes local, global, surface and texture operations; it does not identify a specific access. The reports show no local or shared spilling requests, but sampled instructions include explicit local and shared loads. There is no C# line mapping that identifies a particular array or operation. Dependent local DFS-state loads are therefore an investigation hypothesis, not a confirmed cause. L2 hit rate was about 99.6% in both captures. Each block used 31 registers per thread and 5.38 KiB static shared memory; theoretical occupancy was 66.67%, limited by shared-memory use, but higher occupancy alone does not establish a speedup.
+
+Both launches used 512 blocks of 64 threads. The captures used the documented sections and command above with launch skips 1 and 17; `--kill 1` stopped each profiled process after capture, so the profiled runs themselves did not verify the full count. Replay durations are not normal application timings. Capture wall times were 23.7 and 42.4 s; Nsight warned about slow workload launching, but both completed. Two replayed batches are not representative proof of the limiting resource, display-driver safety, cancellation latency or a speedup. Low active lanes and eligible-warp availability motivate investigating divergence and dependency latency, but do not by themselves establish the root cause. The `.ncu-repz` reports are retained as local session artifacts, not committed to the repository.
 
 ## Packed shared-stack backtracking experiment (2026-12-15)
 
