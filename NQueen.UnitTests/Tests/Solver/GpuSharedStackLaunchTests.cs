@@ -40,6 +40,32 @@ public class GpuSharedStackLaunchTests
         GpuSymmetryCounter.CanUseSharedKernel(type, groupSize, maxThreads, maxGroupX, sharedBytes).ShouldBe(expected);
 
     [Theory]
+    [InlineData(false, 724L, 10751)]
+    [InlineData(true, 92L, 10751)]
+    [InlineData(false, 724L, 10752)]
+    [InlineData(true, 92L, 10752)]
+    public void Counter_SimulatedSharedMemoryLimitRoutesAndCounts(bool unique, long expected, int sharedBytes)
+    {
+        using var context = CreateContext();
+        using var accelerator = CreateAccelerator(context);
+        if (Environment.GetEnvironmentVariable("NQUEEN_TEST_CUDA") == "1")
+            accelerator.AcceleratorType.ShouldBe(AcceleratorType.Cuda);
+        int groupSize = GpuSymmetryCounter.GetSharedGroupSize(accelerator.Name, accelerator.AcceleratorType);
+        bool expectedShared = GpuSymmetryCounter.CanUseSharedKernel(accelerator.AcceleratorType, groupSize,
+            accelerator.MaxNumThreadsPerGroup, accelerator.MaxGroupSize.X,
+            Math.Min(sharedBytes, accelerator.MaxSharedMemoryPerGroup));
+        List<bool> selections = [];
+        var (count, tasks, _) = GpuSymmetryCounter.CountWithSharedMemoryLimitForTesting(
+            accelerator, 10, 5, unique, sharedBytes, selections.Add);
+        selections.ShouldBe([expectedShared]);
+        count.ShouldBe(expected);
+        tasks.ShouldBeGreaterThan(0);
+        if (accelerator.AcceleratorType == AcceleratorType.Cuda &&
+            accelerator.Name == "NVIDIA GeForce RTX 4060")
+            expectedShared.ShouldBe(sharedBytes == 10752);
+    }
+
+    [Theory]
     [InlineData(false, 724L)]
     [InlineData(true, 92L)]
     public void Counter_ZeroGpuShareUsesCpuOnly(bool unique, long expected)

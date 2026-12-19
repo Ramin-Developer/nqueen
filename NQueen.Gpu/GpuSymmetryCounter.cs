@@ -30,9 +30,24 @@ internal static class GpuSymmetryCounter
         Accelerator accelerator, int n, int splitDepth, int gpuPercent = 100,
         Action<double>? reportProgress = null, bool unique = false,
         int batchSize = DefaultBatchSize, Action<TimeSpan>? reportBatchTime = null,
-        CancellationToken cancellation = default)
+        CancellationToken cancellation = default) =>
+        CountCore(accelerator, n, splitDepth, gpuPercent, reportProgress, unique, batchSize,
+            reportBatchTime, cancellation, null, null);
+
+    internal static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) CountWithSharedMemoryLimitForTesting(
+        Accelerator accelerator, int n, int splitDepth, bool unique, int maxSharedMemoryPerGroup,
+        Action<bool> reportSharedKernel) =>
+        CountCore(accelerator, n, splitDepth, 100, null, unique, DefaultBatchSize, null, default,
+            maxSharedMemoryPerGroup, reportSharedKernel);
+
+    private static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) CountCore(
+        Accelerator accelerator, int n, int splitDepth, int gpuPercent, Action<double>? reportProgress,
+        bool unique, int batchSize, Action<TimeSpan>? reportBatchTime, CancellationToken cancellation,
+        int? maxSharedMemoryLimit, Action<bool>? reportSharedKernel)
     {
         ArgumentNullException.ThrowIfNull(accelerator);
+        if (maxSharedMemoryLimit is < 0)
+            throw new ArgumentOutOfRangeException(nameof(maxSharedMemoryLimit));
         if (n is < 4 or > MaxN)
             throw new ArgumentOutOfRangeException(nameof(n));
         if (splitDepth is < 2 or > 19)
@@ -93,8 +108,12 @@ internal static class GpuSymmetryCounter
 
             Action<int, int> launch;
             int sharedGroupSize = GetSharedGroupSize(accelerator.Name, accelerator.AcceleratorType);
-            if (CanUseSharedKernel(accelerator.AcceleratorType, sharedGroupSize,
-                accelerator.MaxNumThreadsPerGroup, accelerator.MaxGroupSize.X, accelerator.MaxSharedMemoryPerGroup))
+            int sharedMemory = Math.Min(accelerator.MaxSharedMemoryPerGroup,
+                maxSharedMemoryLimit ?? accelerator.MaxSharedMemoryPerGroup);
+            bool useSharedKernel = CanUseSharedKernel(accelerator.AcceleratorType, sharedGroupSize,
+                accelerator.MaxNumThreadsPerGroup, accelerator.MaxGroupSize.X, sharedMemory);
+            reportSharedKernel?.Invoke(useSharedKernel);
+            if (useSharedKernel)
             {
                 if (sharedGroupSize == Rtx4060SharedGroupSize)
                 {
