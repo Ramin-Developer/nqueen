@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU prefix granularity investigation**: compared depth/batch configurations and assessed a selective-splitting predictor; neither justified a production change. See `NQueen.GpuSpike/README.md`.
+
 - **GPU shared-board validation**: tested simulated resource-limited counter routing on CUDA, and documented N=21 shorter-batch and cancellation observations. See `NQueen.GpuSpike/README.md` for limitations.
 
 - **RTX 4060 GPU shared board**: use shared-memory DFS board storage in the existing 64-thread CUDA kernel on the exact NVIDIA GeForce RTX 4060, with capability-checked local fallback. Other devices retain their existing paths. Tested N=21 All/Unique counts matched; N=19/20 comparisons favored the candidate in small samples. GUI N=21, other physical devices and watchdog safety remain unverified; see `NQueen.GpuSpike/README.md`.
