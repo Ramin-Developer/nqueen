@@ -24,6 +24,25 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Byte-index shared-board investigation (2026-12-19)
+
+An independent disposable candidate encoded board rows as byte-sized column indices rather than 32-bit one-hot values to reduce shared memory and potentially raise occupancy. The candidate also modified its local-board fallback, which was not tested; it was not integrated. A one-DLL overlay ensured that only `NQueen.Gpu.dll` differed from the baseline output. Both versions matched canonical All and Unique counts at N=4–12, 16, 18 and 19; N=20/21, cancellation, mixed shares and other accelerator paths were not tested.
+
+On RTX 4060 / driver 610.88, ILGPU 1.5.3, Release, baseline `319d16a`, depth 6, 32,768 tasks/batch and 100% GPU share, six fresh processes per build/mode were interleaved at each N. Loaded GPU assembly path and backing-file hash were checked. Counter times include task generation, allocations, copies, compilation/warm-up, synchronized batches and aggregation, but exclude CUDA initialization and process startup. Desktop load was not isolated.
+
+| N / mode | Baseline mean (range), ms | Candidate mean (range), ms | Change |
+|---|---:|---:|---:|
+| 19 All | 6,242 (6,213–6,271) | 6,569 (6,530–6,618) | +5.24% |
+| 19 Unique | 6,234 (6,210–6,251) | 6,574 (6,525–6,624) | +5.46% |
+| 18 All | 1,058 (1,054–1,062) | 1,123 (1,116–1,131) | +6.13% |
+| 18 Unique | 1,060 (1,053–1,071) | 1,121 (1,113–1,133) | +5.72% |
+
+Two N=19 All Nsight Compute replay captures, first and 17th full batches, showed achieved occupancy of 25.30–27.92% baseline versus 39.35–42.82% candidate and roughly 22% more executed warp instructions in the candidate. A further matched source-counter capture of those batch positions reported approximately two-way shared-memory conflicts on two hot candidate byte operations versus one-way on corresponding baseline word operations; the reported metric does not mean every warp had a conflict. Extra integer, logic and shift operations and excessive shared wavefronts are plausible contributors, but the samples lack C# line attribution and cannot quantify causes of the slowdown. Profiled processes were stopped after capture and did not count a complete board; separate unprofiled runs above verified counts. Host-observed maximum batch ranges at N=19 were 271.4–284.7 ms baseline and 285.0–315.3 ms candidate; these are not watchdog measurements or cancellation bounds. No driver settings were changed.
+
+A separate matched depth comparison at 8,192 tasks/batch found N=19 depth 5 about 8.8% faster than depth 6 but with approximately 6.2 times longer maximum host-observed batches; depth 5 remained about 38% slower than the default depth 6 / 32,768 configuration. Three fresh processes per configuration and mode matched canonical All and Unique counts. Different depths change task distribution and do not isolate a cause. No production change is justified by these samples.
+
+Commands, raw timing and profiler evidence, candidate patch and build identities are preserved in `D:\repos\Code\nqueen-gpu-next-evidence-20261219`. Results do not rule out different board representations or scheduling.
+
 ## Prefix granularity and selective splitting (2026-12-19)
 
 On RTX 4060 / driver 610.88, ILGPU 1.5.3, Release, merged baseline `29fe9ff`, two fresh-process N=19 All runs at depth 6 / batch 32,768 took 6.247 and 6.228 s counter time; depth 5 / batch 8,192 took 8.652 and 8.686 s. All returned 4,968,057,848. Maximum host-observed batches were 273–277 ms versus 711–713 ms. One depth 6 / batch 8,192 run took 9.514 s, so the matched-batch depth comparison was not replicated. CUDA initialization was excluded, desktop load uncontrolled, and these small samples do not isolate depth from batch size or establish watchdog safety. No N=20/21, Unique or cancellation test was run in this comparison.

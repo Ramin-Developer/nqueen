@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU compact-board investigation**: tested byte-index shared board storage; verified N=18/19 runs were slower despite higher measured occupancy. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
+
 - **GPU prefix granularity investigation**: compared depth/batch configurations and assessed a selective-splitting predictor; neither justified a production change. See `NQueen.GpuSpike/README.md`.
 
 - **GPU shared-board validation**: tested simulated resource-limited counter routing on CUDA, and documented N=21 shorter-batch and cancellation observations. See `NQueen.GpuSpike/README.md` for limitations.
