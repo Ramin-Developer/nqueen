@@ -24,6 +24,21 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Block-cooperative queue investigation (2026-12-20)
+
+A disposable candidate replaced the RTX 4060 64-thread kernel's fixed task assignment with a per-batch atomic queue. One lane claims 64 consecutive tasks for each block, whose lanes process them in parallel; the block can claim again after synchronizing. The queue is reset for each launch and the grid has the same number of blocks as production. The experiment did not measure how many chunks were actually claimed per block, so it does not establish how much work was redistributed. Queue initialization and barriers add overhead; no production code was changed.
+
+On RTX 4060 / driver 610.88, ILGPU 1.5.3, .NET SDK 11.0.101 and Release baseline `d086c07`, the candidate and production builds ran GPU-only at depth 6 and 32,768 tasks/batch. Three fresh processes per build and case ran in production/candidate, candidate/production, production/candidate order. Counter time includes generation, allocation, transfers, compilation, warm-up, launches and aggregation; CUDA initialization and process startup are excluded. Desktop load was uncontrolled. The process's loaded GPU assembly path and backing-file SHA-256 were checked at runtime in every run; baseline `38E42731B105348CFEFA2D61511DA9781AC3B9535A1EEBDD30FC50DF33F910BC`, candidate `A72C80129C16C49B8083024A5CFEA5F1B66938932F8CC5A768DCF0BB83D91DE3`.
+
+| N / mode | Production counter (ms) | Candidate counter (ms) | Mean change |
+|---|---|---|---:|
+| 18 All | 1,058 / 1,059 / 1,067 | 1,088 / 1,060 / 1,067 | +1.0% |
+| 18 Unique | 1,053 / 1,056 / 1,057 | 1,076 / 1,074 / 1,064 | +1.5% |
+| 19 All | 6,258 / 6,283 / 6,297 | 6,349 / 6,326 / 6,300 | +0.7% |
+| 19 Unique | 6,254 / 6,290 / 6,252 | 6,285 / 6,270 / 6,290 | +0.3% |
+
+All 24 runs matched canonical counts: N=18 All 666,090,624 and Unique 83,263,591; N=19 All 4,968,057,848 and Unique 621,012,754. These small, uncontrolled samples show no speedup for this queue; they do not rule out different queue designs. N=20/21, cancellation, mixed CPU/GPU sharing, other devices and production fallback behavior were not tested. Host-observed maximum batch durations ranged from 56.9 to 59.5 ms at N=18 and 274.1 to 288.1 ms at N=19; these are not GPU watchdog or cancellation bounds. Candidate sources and the identity-checking runner and raw logs are session artifacts, not a persistent repository benchmark.
+
 ## Byte-index shared-board investigation (2026-12-19)
 
 An independent disposable candidate encoded board rows as byte-sized column indices rather than 32-bit one-hot values to reduce shared memory and potentially raise occupancy. The candidate also modified its local-board fallback, which was not tested; it was not integrated. A one-DLL overlay ensured that only `NQueen.Gpu.dll` differed from the baseline output. Both versions matched canonical All and Unique counts at N=4–12, 16, 18 and 19; N=20/21, cancellation, mixed shares and other accelerator paths were not tested.
