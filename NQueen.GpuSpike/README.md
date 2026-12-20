@@ -24,6 +24,31 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Depth-5 batch sizing (2026-12-20)
+
+The Release spike used the production RTX 4060 counter at depth 5 with 8,192, 16,384 and 32,768 tasks per batch, compared with depth 6 / 32,768. GPU task share was 100%; host prefix generation and aggregation remained enabled. Four fresh-process runs per case were sequential and interleaved in position-balanced order. RTX 4060 driver 610.88, ILGPU 1.5.3 and .NET runtime 11.0.1 were used; desktop load was uncontrolled. Every run verified the loaded GPU assembly path and SHA-256 `4EF506809C0B50854E7E9A5FF2BFBE03BF7EC01ADE64CC0C8204E3C9E1921C77`. Counter time includes generation, allocation, transfers, compilation, warm-up, launches and aggregation, excluding process startup and CUDA initialization.
+
+| N / mode | Depth / batch | Counter mean (range), ms | Change vs depth 6 | Per-run batch maxima range, ms |
+|---|---:|---:|---:|---:|
+| 18 All | 5 / 8,192 | 1,366.75 (1,358–1,375) | +29.24% | 138.0–139.1 |
+| 18 All | 5 / 16,384 | 1,053.25 (1,032–1,065) | -0.40% | 197.1–201.0 |
+| 18 All | 5 / 32,768 | 926.00 (917–932) | -12.43% | 320.9–325.0 |
+| 18 All | 6 / 32,768 | 1,057.50 (1,051–1,064) | reference | 57.1–59.3 |
+| 18 Unique | 5 / 8,192 | 1,369.50 (1,354–1,400) | +24.08% | 137.9–140.2 |
+| 18 Unique | 5 / 16,384 | 1,051.00 (1,045–1,057) | -4.78% | 197.3–201.2 |
+| 18 Unique | 5 / 32,768 | 996.00 (920–1,218) | -9.76% | 320.2–339.8 |
+| 18 Unique | 6 / 32,768 | 1,103.75 (1,056–1,237) | reference | 56.3–143.0 |
+| 19 All | 5 / 8,192 | 8,862.00 (8,791–8,894) | +42.48% | 736.9–743.9 |
+| 19 All | 5 / 16,384 | 6,569.25 (6,529–6,613) | +5.62% | 1,068.5–1,078.9 |
+| 19 All | 5 / 32,768 | 5,609.25 (5,583–5,628) | -9.82% | 1,711.7–1,738.8 |
+| 19 All | 6 / 32,768 | 6,219.75 (6,153–6,259) | reference | 273.4–280.9 |
+| 19 Unique | 5 / 8,192 | 8,861.75 (8,803–8,893) | +42.37% | 735.1–743.9 |
+| 19 Unique | 5 / 16,384 | 6,538.75 (6,474–6,571) | +5.05% | 1,057.5–1,075.1 |
+| 19 Unique | 5 / 32,768 | 5,599.25 (5,513–5,664) | -10.04% | 1,703.0–1,796.8 |
+| 19 Unique | 6 / 32,768 | 6,224.25 (6,148–6,273) | reference | 269.9–281.8 |
+
+All 64 runs returned canonical counts: N=18 All 666,090,624 and Unique 83,263,591; N=19 All 4,968,057,848 and Unique 621,012,754. N=18 Unique included counter-time outliers in both the depth-5 / 32,768 and reference groups; these small samples do not establish statistical significance. Batch maxima are host-observed launch-and-synchronization times excluding warm-up and including driver and scheduling overhead, not watchdog-safety or cancellation-latency guarantees. N=20/21, cancellation, mixed CPU/GPU sharing and other devices were not tested. No GPU or relevant display-driver error was detected by the experiment checks. Production remains unchanged. Raw process logs and results are temporary local artifacts, not persistent repository benchmarks.
+
 ## Isolated prefix-depth comparison (2026-12-20)
 
 The Release spike compared depths 5 and 6 on the same production 32-thread RTX 4060 counter with 32,768 tasks per batch and 100% GPU task share. The RTX 4060 used driver 610.88, ILGPU 1.5.3 and .NET runtime 11.0.1. Six fresh processes per depth and mode at N=18/19 ran sequentially in adjacent pairs, alternating depth order. Desktop load was uncontrolled. Each process verified the loaded GPU assembly path and backing-file SHA-256 `4EF506809C0B50854E7E9A5FF2BFBE03BF7EC01ADE64CC0C8204E3C9E1921C77`. Counter time includes host prefix generation, allocations, copies, compilation, warm-up, launches and aggregation, but excludes process startup and CUDA initialization.
