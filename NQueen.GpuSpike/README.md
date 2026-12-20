@@ -24,6 +24,20 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Depth-5 striped task-map pilot (2026-12-20)
+
+A disposable GPU-only candidate reordered the depth-5 task map by interleaving 32-task contiguous groups across 32 stripes, retaining the incomplete final group. Length, bounds and uniqueness checks verified an exact map permutation; for N=18, 105,541 indices were checked. The kernel, task payloads and GPU assignment were unchanged. The candidate matched All/Unique canonical counts for N=4–12 with 31-task batches, including partial batches; N=4/5 use an effective depth below 5.
+
+The Release spike used RTX 4060 / driver 610.88, ILGPU 1.5.3, .NET runtime 11.0.1, GPU-only task share and 32,768-task batches. Two fresh-process N=18 All pilots per configuration ran sequentially in order depth-5 baseline, depth-6 baseline, candidate, candidate, depth-6 baseline, depth-5 baseline; all returned 666,090,624. Loaded GPU assembly identity was verified in each run. Desktop load was uncontrolled; this is a small pilot, not a general performance conclusion.
+
+| Configuration | Counter times, ms | Synchronized totals, ms | Maximum launch times, ms |
+|---|---|---|---|
+| Depth 5 baseline | 943, 918 | 750, 728 | 314.2, 321.0 |
+| Depth 6 baseline | 1,066, 1,072 | 798, 808 | 57.5, 57.5 |
+| Depth 5 striped candidate | 1,118, 1,134 | 928, 938 | 300.7, 292.1 |
+
+Mean counter times were 930.5, 1,069 and 1,126 ms respectively: the candidate was 21.0% slower than depth 5 and 5.3% slower than depth 6. Its mean maximum launch was 6.7% shorter than the depth-5 baseline but remained far above depth 6. The candidate-only map construction, allocation and permutation validation were inside the counter timing; validation overhead was not measured separately. Both variants used the same instrumented spike with per-batch logging inside the counter timing. Launch durations are host-observed synchronized times excluding warm-up and logging, not watchdog or cancellation bounds. N=18 Unique performance, N=19–21, cancellation, mixed CPU/GPU sharing and other devices were not measured. The candidate was not pursued further; production remains unchanged. Raw logs and candidate source are temporary local artifacts.
+
 ## Depth-5 batch sizing (2026-12-20)
 
 The Release spike used the production RTX 4060 counter at depth 5 with 8,192, 16,384 and 32,768 tasks per batch, compared with depth 6 / 32,768. GPU task share was 100%; host prefix generation and aggregation remained enabled. Four fresh-process runs per case were sequential and interleaved in position-balanced order. RTX 4060 driver 610.88, ILGPU 1.5.3 and .NET runtime 11.0.1 were used; desktop load was uncontrolled. Every run verified the loaded GPU assembly path and SHA-256 `4EF506809C0B50854E7E9A5FF2BFBE03BF7EC01ADE64CC0C8204E3C9E1921C77`. Counter time includes generation, allocation, transfers, compilation, warm-up, launches and aggregation, excluding process startup and CUDA initialization.
