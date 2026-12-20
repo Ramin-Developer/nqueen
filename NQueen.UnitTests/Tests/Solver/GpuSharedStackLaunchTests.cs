@@ -15,7 +15,7 @@ public class GpuSharedStackLaunchTests
     private static readonly int[] s_singleTaskMap = [0];
 
     [Theory]
-    [InlineData("NVIDIA GeForce RTX 4060", AcceleratorType.Cuda, 64)]
+    [InlineData("NVIDIA GeForce RTX 4060", AcceleratorType.Cuda, 32)]
     [InlineData("NVIDIA GeForce RTX 4060 Laptop GPU", AcceleratorType.Cuda, 128)]
     [InlineData("NVIDIA GeForce RTX 4060 Ti", AcceleratorType.Cuda, 128)]
     [InlineData("NVIDIA GeForce RTX 4070", AcceleratorType.Cuda, 128)]
@@ -25,21 +25,25 @@ public class GpuSharedStackLaunchTests
         GpuSymmetryCounter.GetSharedGroupSize(acceleratorName, acceleratorType).ShouldBe(expectedGroupSize);
 
     [Theory]
-    [InlineData(AcceleratorType.Cuda, 64, 64, 64, 5376, false)]
-    [InlineData(AcceleratorType.Cuda, 64, 64, 64, 10751, false)]
-    [InlineData(AcceleratorType.Cuda, 64, 64, 64, 10752, true)]
+    [InlineData(AcceleratorType.Cuda, 32, 32, 32, 5375, false)]
+    [InlineData(AcceleratorType.Cuda, 32, 32, 32, 5376, true)]
     [InlineData(AcceleratorType.Cuda, 128, 128, 128, 10751, false)]
     [InlineData(AcceleratorType.Cuda, 128, 128, 128, 10752, true)]
-    [InlineData(AcceleratorType.Cuda, 64, 63, 64, 10752, false)]
-    [InlineData(AcceleratorType.Cuda, 64, 64, 63, 10752, false)]
+    [InlineData(AcceleratorType.Cuda, 32, 31, 32, 5376, false)]
+    [InlineData(AcceleratorType.Cuda, 32, 32, 31, 5376, false)]
     [InlineData(AcceleratorType.Cuda, 128, 127, 128, 10752, false)]
     [InlineData(AcceleratorType.Cuda, 128, 128, 127, 10752, false)]
+    [InlineData(AcceleratorType.CPU, 32, 32, 32, 5376, false)]
     [InlineData(AcceleratorType.CPU, 128, 128, 128, 10752, false)]
     public void SharedKernelGuard_RequiresCudaAndSufficientResources(
         AcceleratorType type, int groupSize, int maxThreads, int maxGroupX, int sharedBytes, bool expected) =>
         GpuSymmetryCounter.CanUseSharedKernel(type, groupSize, maxThreads, maxGroupX, sharedBytes).ShouldBe(expected);
 
     [Theory]
+    [InlineData(false, 724L, 5375)]
+    [InlineData(true, 92L, 5375)]
+    [InlineData(false, 724L, 5376)]
+    [InlineData(true, 92L, 5376)]
     [InlineData(false, 724L, 10751)]
     [InlineData(true, 92L, 10751)]
     [InlineData(false, 724L, 10752)]
@@ -62,7 +66,7 @@ public class GpuSharedStackLaunchTests
         tasks.ShouldBeGreaterThan(0);
         if (accelerator.AcceleratorType == AcceleratorType.Cuda &&
             accelerator.Name == "NVIDIA GeForce RTX 4060")
-            expectedShared.ShouldBe(sharedBytes == 10752);
+            expectedShared.ShouldBe(sharedBytes >= 5376);
     }
 
     [Theory]
@@ -128,10 +132,10 @@ public class GpuSharedStackLaunchTests
     }
 
     [Theory]
-    [InlineData(64, 1, false)]
-    [InlineData(64, 63, true)]
-    [InlineData(64, 64, false)]
-    [InlineData(64, 65, true)]
+    [InlineData(32, 1, false)]
+    [InlineData(32, 31, true)]
+    [InlineData(32, 32, false)]
+    [InlineData(32, 33, true)]
     [InlineData(128, 1, false)]
     [InlineData(128, 127, true)]
     [InlineData(128, 128, false)]
@@ -163,8 +167,8 @@ public class GpuSharedStackLaunchTests
     }
 
     [Theory]
-    [InlineData(64, false, 8UL)]
-    [InlineData(64, true, 1UL)]
+    [InlineData(32, false, 8UL)]
+    [InlineData(32, true, 1UL)]
     [InlineData(128, false, 8UL)]
     [InlineData(128, true, 1UL)]
     public void SharedKernel_HandlesN21DeepPrefix(int groupSize, bool unique, ulong expected)
@@ -243,7 +247,7 @@ public class GpuSharedStackLaunchTests
 
     private static Action<KernelConfig, ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int, int> LoadSharedKernel(Accelerator accelerator, int groupSize)
     {
-        string kernelName = groupSize == 64 ? "CountSharedKernel64" : "CountSharedKernel";
+        string kernelName = groupSize == 32 ? "CountSharedKernelRtx4060" : "CountSharedKernel";
         var method = typeof(GpuSymmetryCounter).GetMethod(kernelName, BindingFlags.NonPublic | BindingFlags.Static)!;
         var action = method.CreateDelegate<Action<ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int, int>>();
         return accelerator.LoadStreamKernel(action);

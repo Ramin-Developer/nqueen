@@ -10,7 +10,7 @@ internal static class GpuSymmetryCounter
     private const int MaxN = BoardSettings.MaxGpuCountBoardSize;
     internal const int DefaultBatchSize = 32768;
     private const int SharedGroupSize = 128;
-    private const int Rtx4060SharedGroupSize = 64;
+    private const int Rtx4060SharedGroupSize = 32;
 
     internal static int GetSharedGroupSize(string acceleratorName, AcceleratorType acceleratorType) =>
         acceleratorType == AcceleratorType.Cuda &&
@@ -118,7 +118,7 @@ internal static class GpuSymmetryCounter
                 if (sharedGroupSize == Rtx4060SharedGroupSize)
                 {
                     var kernel = accelerator.LoadStreamKernel<
-                        ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int, int>(CountSharedKernel64);
+                        ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int, int>(CountSharedKernelRtx4060);
                     launch = (length, offset) => kernel(
                         new KernelConfig((length - 1) / sharedGroupSize + 1, sharedGroupSize),
                         metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, offset, taskCount, unique ? 1 : 0, length);
@@ -273,7 +273,7 @@ internal static class GpuSymmetryCounter
         CountKernelCore(index, metadata, states, prefixes, taskIndices, output, n, mask, depth, offset, taskCount, unique, stack, SharedGroupSize, lane, board, 1, 0);
     }
 
-    private static void CountSharedKernel64(
+    private static void CountSharedKernelRtx4060(
         ArrayView<uint> metadata, ArrayView<ulong> states, ArrayView<uint> prefixes,
         ArrayView<int> taskIndices, ArrayView<ulong> output, int n, uint mask,
         int depth, int offset, int taskCount, int unique, int batchLength)
