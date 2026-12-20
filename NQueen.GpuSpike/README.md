@@ -24,6 +24,20 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Selective depth-5 splitting pilot (2026-12-20)
+
+A disposable candidate retained a depth-5 prefix unless it had at least five symmetry-filtered legal children, in which case it emitted all depth-6 children instead. Separate homogeneous-depth batch sequences used the existing kernels and combined counts; small-board depth stayed capped at N−1. CPU tests checked exact partitions, metadata, board bits and state masks against existing generators for N=4–12 and 14; N=14 selected-parent counts matched their child sums in both modes. A 34-test CPU suite passed before an instrumentation-only change, and the CUDA gate passed 54 canonical N=4–12 All/Unique checks across all three variants with 13-task batches. These checks reuse the production symmetry classifier; they are not an independent proof.
+
+The Release CUDA harness used RTX 4060 / driver 610.88, ILGPU 1.5.3, .NET runtime 11.0.1, 100% GPU share and 32,768-task batches. Two fresh N=18 All processes per configuration ran sequentially in order candidate, depth 5, depth 6, depth 6, depth 5, candidate. All returned 666,090,624 and verified loaded assembly SHA-256 `A04A2E56E046AA8DD964CFE8F592A052B3928E5B7B8F035E879AFF4F09E29F0B`. All used the same experimental assembly and unchanged kernels, but the reference host code was refactored and is not a pristine production binary. Desktop load was uncontrolled; pre-launch GPU utilization samples were 9–14% after the user closed a GPU-using application, but do not establish load during kernels.
+
+| Configuration | Counter times, ms | Per-run maximum launch, ms |
+|---|---|---|
+| Depth 5 reference | 933.092, 909.624 | 315.739, 314.610 |
+| Depth 6 reference | 1,046.024, 1,051.948 | 56.292, 56.267 |
+| Selective candidate | 1,123.107, 1,101.261 | 66.915, 59.311 |
+
+Candidate mean counter time was 1,112.184 ms, 20.71% longer than depth 5 and 6.02% longer than depth 6. It generated 728,685 tasks versus 105,541 and 739,154 respectively. Counter timing includes generation, allocation, JIT/kernel setup, warm-up, launches and aggregation but excludes CUDA initialization; callbacks and heartbeat instrumentation were shared and their overhead was not separately measured. Batch maxima are host-observed synchronized times, not watchdog-safety or cancellation-latency guarantees. N=18 Unique performance, N=19–21, other devices and selective-entry-point cancellation/progress were not tested. No production change was made; raw logs and prototype are temporary local artifacts.
+
 ## Depth-5 striped task-map pilot (2026-12-20)
 
 A disposable GPU-only candidate reordered the depth-5 task map by interleaving 32-task contiguous groups across 32 stripes, retaining the incomplete final group. Length, bounds and uniqueness checks verified an exact map permutation; for N=18, 105,541 indices were checked. The kernel, task payloads and GPU assignment were unchanged. The candidate matched All/Unique canonical counts for N=4–12 with 31-task batches, including partial batches; N=4/5 use an effective depth below 5.
