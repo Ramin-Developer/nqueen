@@ -33,7 +33,7 @@ in the same change that touches `CHANGELOG.md`.
 >
 > **Compact-board investigation.** A byte-index shared-board candidate was 5–6% slower at N=18/19 All and Unique in small matched RTX 4060 comparisons, despite higher occupancy in two Nsight replay samples. Counts matched, but no causal mechanism was established; it was discarded. N=20/21 and other accelerator paths were not tested. See `NQueen.GpuSpike/README.md`.
 >
-> **Work partitioning.** A block-cooperative 64-task queue matched canonical N=18/19 All and Unique counts but showed no speedup in small matched samples. Actual redistribution per block was not measured; other queue designs remain open. No production change; see `NQueen.GpuSpike/README.md`.
+> **Work partitioning.** A block-cooperative 64-task queue showed no speedup in small matched N=18/19 samples. Capping its grid at four blocks per SM was substantially slower; eight blocks per SM showed no convincing gain in six matched repetitions. Counts matched, and full batches necessarily reused blocks, but actual per-block distribution was not measured. Other queue designs remain open; production is unchanged. See `NQueen.GpuSpike/README.md`.
 >
 > **Prefix granularity follow-up.** On the merged shared-board path, N=19 depth 5 / batch 8,192 was slower than the depth 6 / 32,768 default in small, non-isolating samples. A CPU-only three-level heavy-prefix predictor missed most of the heaviest tenth at N=14–16 and did not improve a crude lane-work proxy at N=16. No production change; other predictors and split policies remain open. See `NQueen.GpuSpike/README.md` for conditions and limitations.
 >
