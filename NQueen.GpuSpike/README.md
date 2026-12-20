@@ -24,6 +24,23 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## 32-thread shared-board group investigation (2026-12-20)
+
+A disposable candidate changed the RTX 4060 group-size constant from 64 to 32. The shared stack and board strides, allocations, capability guard and launch geometry use that constant; no production code was changed. On RTX 4060 / driver 610.88, ILGPU 1.5.3, .NET SDK 11.0.101 and Release baseline `e0acc75`, runs used GPU-only, depth 6 and 32,768-task batches. Each process included generation, allocation, transfers, kernel compilation, warm-up, launches and aggregation in its counter time, but excluded CUDA initialization and process startup. Desktop load was uncontrolled.
+
+Six fresh processes per build and mode at N=18/19 were interleaved in alternating baseline/candidate and candidate/baseline order; N=20 used three per build and mode with alternating order. Each process verified the loaded GPU assembly path and backing-file SHA-256: baseline `16435A41D94DD8AEEB8F7889D2742275DCA21B6D5C62569998819B757B3A832A`, candidate `F38BA314DC371E9B921E72775E931D84B2F7AC67F1136157AA1B5835B8501C34`.
+
+| N / mode | Baseline mean (range), ms | Candidate mean (range), ms | Mean change |
+|---|---:|---:|---:|
+| 18 All | 1,064.5 (1,046–1,076) | 1,032.0 (1,023–1,055) | -3.05% |
+| 18 Unique | 1,052.8 (1,047–1,061) | 1,031.0 (1,027–1,038) | -2.07% |
+| 19 All | 6,251.7 (6,208–6,298) | 6,068.3 (6,035–6,117) | -2.93% |
+| 19 Unique | 6,241.5 (6,202–6,276) | 6,070.3 (6,033–6,102) | -2.74% |
+| 20 All | 45,586.0 (45,511–45,676) | 44,370.3 (44,280–44,471) | -2.67% |
+| 20 Unique | 45,616.7 (45,508–45,765) | 44,263.3 (44,192–44,361) | -2.97% |
+
+All 60 timed runs matched canonical counts: N=18 All 666,090,624 and Unique 83,263,591; N=19 All 4,968,057,848 and Unique 621,012,754; N=20 All 39,029,188,884 and Unique 4,878,666,808. The candidate also matched All/Unique N=4–12 and 16 with 997-task batches, including partial batches. These small, uncontrolled samples suggest a modest gain on this device, not a portable result or established cause. N=21, cancellation, mixed CPU/GPU sharing, CUDA fallback routing, other devices and full solver integration were not tested. Further correctness and safety validation is needed before changing production. Raw logs and the candidate are session artifacts, not a persistent repository benchmark.
+
 ## Persistent-block queue investigation (2026-12-20)
 
 Two disposable variants of the block-cooperative queue below capped the grid at `min(ceil(batchLength / 64), NumMultiprocessors * multiplier)`, with multipliers 4 and 8. The per-batch queue reset, 64-task claims, barriers and result mapping remained in place. ILGPU reported 24 multiprocessors on the tested RTX 4060: a full 32,768-task batch contains 512 chunks and launches at most 96 or 192 blocks respectively. Thus at least some blocks must claim multiple chunks for a correct full-batch result; the actual per-block claim distribution was not instrumented.

@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU 32-thread group investigation**: a disposable candidate matched N=18–20 All and Unique counts and was 2–3% faster in small matched RTX 4060 samples. Production remains unchanged pending further validation; see `NQueen.GpuSpike/README.md`.
+
 - **GPU persistent-block investigation**: capped block queues matched N=18/19 All and Unique counts but did not improve matched RTX 4060 timings. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
 
 - **GPU work-partitioning investigation**: a block-cooperative task queue matched N=18/19 All and Unique counts but showed no speedup in small matched samples. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
