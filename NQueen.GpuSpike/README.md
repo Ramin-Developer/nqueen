@@ -24,6 +24,35 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Isolated prefix-depth comparison (2026-12-20)
+
+The Release spike compared depths 5 and 6 on the same production 32-thread RTX 4060 counter with 32,768 tasks per batch and 100% GPU task share. The RTX 4060 used driver 610.88, ILGPU 1.5.3 and .NET runtime 11.0.1. Six fresh processes per depth and mode at N=18/19 ran sequentially in adjacent pairs, alternating depth order. Desktop load was uncontrolled. Each process verified the loaded GPU assembly path and backing-file SHA-256 `4EF506809C0B50854E7E9A5FF2BFBE03BF7EC01ADE64CC0C8204E3C9E1921C77`. Counter time includes host prefix generation, allocations, copies, compilation, warm-up, launches and aggregation, but excludes process startup and CUDA initialization.
+
+| N / mode | Depth 5 mean (range), ms | Depth 6 mean (range), ms | Depth 5 mean change |
+|---|---:|---:|---:|
+| 18 All | 921.83 (914–933) | 1,075.00 (1,054–1,126) | -14.25% |
+| 18 Unique | 917.33 (908–931) | 1,064.00 (1,058–1,078) | -13.78% |
+| 19 All | 5,593.00 (5,545–5,640) | 6,230.50 (6,199–6,266) | -10.23% |
+| 19 Unique | 5,646.17 (5,616–5,721) | 6,244.83 (6,226–6,268) | -9.59% |
+
+| N / mode | Depth 5 per-run maximum batch mean (range), ms | Depth 6 per-run maximum batch mean (range), ms |
+|---|---:|---:|
+| 18 All | 323.67 (320.0–330.6) | 57.58 (57.0–58.0) |
+| 18 Unique | 325.83 (320.4–335.0) | 57.37 (56.3–58.5) |
+| 19 All | 1,720.20 (1,708.0–1,737.9) | 273.57 (269.9–276.6) |
+| 19 Unique | 1,743.52 (1,725.8–1,775.6) | 273.77 (270.0–278.4) |
+
+All 48 runs returned canonical counts: N=18 All 666,090,624 and Unique 83,263,591; N=19 All 4,968,057,848 and Unique 621,012,754. For reproduction, run the Release spike with a board size and `--depth=5 --batch-size=32768 --gpu-percent=100 --skip-cpu-baseline`, repeat with `--depth=6`, and add `--unique` for Unique. Individual counter times (ms), in per-depth run order, were:
+
+| N / mode | Depth 5 | Depth 6 |
+|---|---|---|
+| 18 All | 918, 925, 923, 914, 918, 933 | 1,081, 1,073, 1,057, 1,054, 1,059, 1,126 |
+| 18 Unique | 911, 931, 923, 911, 908, 920 | 1,078, 1,058, 1,061, 1,066, 1,059, 1,062 |
+| 19 All | 5,600, 5,593, 5,545, 5,605, 5,575, 5,640 | 6,266, 6,203, 6,247, 6,234, 6,199, 6,234 |
+| 19 Unique | 5,637, 5,721, 5,616, 5,618, 5,661, 5,624 | 6,238, 6,268, 6,237, 6,226, 6,265, 6,235 |
+
+Batch measurements are host-observed launch-and-synchronization times, excluding warm-up and including driver and scheduling overhead. The largest observed batch, 1,775.6 ms, does not establish a watchdog-safe limit or cancellation-latency bound. N=20/21, cancellation, mixed CPU/GPU sharing and other devices were not tested in this comparison. Raw process logs were not retained; individual counter times and batch summaries are recorded above. Production remains at depth 6.
+
 ## 48-thread shared-board group investigation (2026-12-20)
 
 A disposable candidate changed only the exact RTX 4060 shared-board group-size constant from 32 to 48; the capability guard, shared storage strides and launch geometry used that constant. A 48-thread block occupies two 32-lane warps, leaving 16 lanes without threads in the second warp. No candidate occupancy measurement was made.
