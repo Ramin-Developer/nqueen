@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU prefix-depth comparison**: at the same batch size, depth 5 was 10–14% faster than depth 6 at N=18/19 All and Unique in small RTX 4060 samples, but produced much longer observed batches. Counts matched; production remains unchanged. See `NQueen.GpuSpike/README.md`.
+
 - **GPU 48-thread investigation**: a disposable RTX 4060 candidate matched N=18/19 All and Unique counts but was 10–12% slower than the 32-thread path in small matched samples. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
 
 - **GPU GUI result**: recorded the user's post-merge N=20 Unique CountOnly / Hide result and canonical count; this single run is not a matched benchmark. See `NQueen.GpuSpike/README.md`.
