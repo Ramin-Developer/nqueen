@@ -24,6 +24,21 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Persistent-block queue investigation (2026-12-20)
+
+Two disposable variants of the block-cooperative queue below capped the grid at `min(ceil(batchLength / 64), NumMultiprocessors * multiplier)`, with multipliers 4 and 8. The per-batch queue reset, 64-task claims, barriers and result mapping remained in place. ILGPU reported 24 multiprocessors on the tested RTX 4060: a full 32,768-task batch contains 512 chunks and launches at most 96 or 192 blocks respectively. Thus at least some blocks must claim multiple chunks for a correct full-batch result; the actual per-block claim distribution was not instrumented.
+
+On RTX 4060 / driver 610.88, ILGPU 1.5.3, .NET SDK 11.0.101 and Release baseline `e7bcf01`, six fresh processes per build, N and mode were interleaved in balanced order, GPU-only at depth 6 and 32,768 tasks/batch. Counter time includes generation, allocation, transfers, compilation, warm-up, launches and aggregation, but excludes CUDA initialization and process startup. Desktop load was uncontrolled. The loaded GPU assembly path and backing-file SHA-256 were verified in every run: production `EF91506E2CAFD37E7E0893A93364E9F04E4021530334B4E23CDEDBDCCBC54792`, cap-4 `B4177C3F99E33DECF4E6051D5BD824DFFCFB2231C0C616422B3C912CB324427B`, cap-8 `D1106FE71ADD285D50078144525C8D725699D2558CE8DFF52F1F1B1482A03779`.
+
+| N / mode | Production mean (ms) | Cap-4 mean (ms; change) | Cap-8 mean (ms; change) |
+|---|---:|---:|---:|
+| 18 All | 1,056.0 | 1,450.5 (+37.36%) | 1,067.0 (+1.04%) |
+| 18 Unique | 1,058.0 | 1,447.7 (+36.83%) | 1,064.7 (+0.63%) |
+| 19 All | 6,231.3 | 9,227.7 (+48.08%) | 6,267.2 (+0.58%) |
+| 19 Unique | 6,239.7 | 9,223.5 (+47.82%) | 6,258.5 (+0.30%) |
+
+All 72 runs matched canonical counts: N=18 All 666,090,624 and Unique 83,263,591; N=19 All 4,968,057,848 and Unique 621,012,754. Separate candidate checks used 997-task batches, including partial batches, and matched All and Unique at N=4–12 and 16 for cap-4 and N=4, 7, 8, 10, 12 and 16 for cap-8. These samples do not demonstrate a gain, so production remains unchanged. N=20/21, cancellation, mixed CPU/GPU sharing, other devices and fallback behavior were not tested. No occupancy, cause of slowdown or watchdog bound was established. Candidate builds and raw logs are session artifacts, not a persistent repository benchmark.
+
 ## Block-cooperative queue investigation (2026-12-20)
 
 A disposable candidate replaced the RTX 4060 64-thread kernel's fixed task assignment with a per-batch atomic queue. One lane claims 64 consecutive tasks for each block, whose lanes process them in parallel; the block can claim again after synchronizing. The queue is reset for each launch and the grid has the same number of blocks as production. The experiment did not measure how many chunks were actually claimed per block, so it does not establish how much work was redistributed. Queue initialization and barriers add overhead; no production code was changed.

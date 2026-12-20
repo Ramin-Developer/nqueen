@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU persistent-block investigation**: capped block queues matched N=18/19 All and Unique counts but did not improve matched RTX 4060 timings. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
+
 - **GPU work-partitioning investigation**: a block-cooperative task queue matched N=18/19 All and Unique counts but showed no speedup in small matched samples. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
 
 - **GPU Burnside follow-up**: verified production N=19 GPU All plus CPU rotation counts reproduces canonical Unique, but its separately timed estimate was 0.6% slower than production Unique; no solver change. See `NQueen.GpuSpike/README.md` for conditions and limitations.
