@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU selective-depth pilot**: splitting depth-5 prefixes with at least five legal children shortened observed N=18 batches but did not retain the depth-5 speed in two instrumented samples. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
+
 - **GPU depth-5 task-order pilot**: a striped task map modestly shortened the longest N=18 All launch but was slower in two instrumented samples. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
 
 - **GPU depth-5 batch sizing**: smaller batches shortened observed N=19 launches but were slower than the depth-6 default in small matched RTX 4060 samples. Counts matched; production remains unchanged. See `NQueen.GpuSpike/README.md`.
