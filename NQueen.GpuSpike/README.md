@@ -24,6 +24,25 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## 48-thread shared-board group investigation (2026-12-20)
+
+A disposable candidate changed only the exact RTX 4060 shared-board group-size constant from 32 to 48; the capability guard, shared storage strides and launch geometry used that constant. A 48-thread block occupies two 32-lane warps, leaving 16 lanes without threads in the second warp. No candidate occupancy measurement was made.
+
+On RTX 4060 / driver 610.88, ILGPU 1.5.3, .NET SDK 11.0.101 and Release baseline `a8d0cbc`, six fresh processes per build and mode at N=18/19 were interleaved in alternating baseline/candidate and candidate/baseline order, GPU-only at depth 6 and 32,768 tasks/batch. Counter time includes generation, allocations, copies, compilation, warm-up, launches and aggregation, but excludes CUDA initialization and process startup. Desktop load was uncontrolled. The process loaded GPU assembly path and backing-file SHA-256 were verified in every run: baseline `4EF506809C0B50854E7E9A5FF2BFBE03BF7EC01ADE64CC0C8204E3C9E1921C77`, candidate `F56C0B4076412BDF4922C841920888976C2F0FB00506C25AA1040C42BE47B654`.
+
+| N / mode | Baseline mean (range), ms | Candidate mean (range), ms | Mean change |
+|---|---:|---:|---:|
+| 18 All | 1,032.67 (1,022–1,046) | 1,138.33 (1,128–1,165) | +10.23% |
+| 18 Unique | 1,026.33 (1,022–1,036) | 1,133.00 (1,126–1,139) | +10.39% |
+| 19 All | 6,061.33 (6,041–6,100) | 6,800.83 (6,758–6,848) | +12.20% |
+| 19 Unique | 6,053.83 (6,007–6,103) | 6,803.67 (6,760–6,831) | +12.39% |
+
+All 48 runs matched canonical counts: N=18 All 666,090,624 and Unique 83,263,591; N=19 All 4,968,057,848 and Unique 621,012,754. Separate candidate checks matched All/Unique N=4–12 and 16 using 997-task batches, including partial batches. N=20/21, cancellation, mixed CPU/GPU sharing, other devices and fallback behavior were not tested. Production is unchanged.
+
+A separate Nsight Compute 2026.4.1 capture on the production 32-thread N=19 All kernel, first full batch, used 13 replay passes and recorded 26.78% achieved occupancy, 10.53 active threads per warp and 38.44% scheduler cycles without an eligible warp. The full profiled run returned the canonical All count, and the loaded GPU assembly was verified. One replayed batch does not establish a bottleneck or representative performance; replayed duration is not a benchmark. Neither these observations nor the 48-thread comparison establishes the cause of the slowdown. Candidate builds and raw logs are session artifacts, not a persistent repository benchmark.
+
+After the 32-thread change merged, the user reported one GUI N=20 Unique / CountOnly / Hide run with GPU enabled: 4,878,666,808 solutions, 43.8 s elapsed and 730 MB memory usage. The count matches the canonical value. This was not a matched performance comparison; the memory metric and measurement conditions were not further specified.
+
 ## 32-thread shared-board group investigation (2026-12-20)
 
 A disposable candidate changed the RTX 4060 group-size constant from 64 to 32. The shared stack and board strides, allocations, capability guard and launch geometry use that constant. The change was subsequently integrated only for the exact `NVIDIA GeForce RTX 4060` CUDA name; other devices retain their existing paths. On RTX 4060 / driver 610.88, ILGPU 1.5.3, .NET SDK 11.0.101 and Release baseline `e0acc75`, runs used GPU-only, depth 6 and 32,768-task batches. Each process included generation, allocation, transfers, kernel compilation, warm-up, launches and aggregation in its counter time, but excluded CUDA initialization and process startup. Desktop load was uncontrolled.
