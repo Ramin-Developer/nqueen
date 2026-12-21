@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU selective-depth threshold pilot**: a higher split threshold improved N=18 All timing versus an experimental depth-6 reference but missed the predeclared batch-duration target. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
+
 - **GPU selective-depth pilot**: splitting depth-5 prefixes with at least five legal children shortened observed N=18 batches but did not retain the depth-5 speed in two instrumented samples. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
 
 - **GPU depth-5 task-order pilot**: a striped task map modestly shortened the longest N=18 All launch but was slower in two instrumented samples. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
