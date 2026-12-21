@@ -24,6 +24,21 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Selective depth-5 N=19 comparison (2026-12-21)
+
+The eight-child selective-splitting candidate was compared with fixed-depth 5 and 6 references on RTX 4060 / driver 610.88, ILGPU 1.5.3 and .NET runtime 11.0.1. All variants used the same experimental assembly and refactored host, not pristine production references. Six fresh GPU-only processes per configuration and mode ran sequentially in balanced rounds with 32,768-task batches. Each verified loaded assembly SHA-256 `B468683860B3F4664B582F432698410E766DB41F013EB9663785C1BCD9901AA1` and returned the canonical N=19 All count 4,968,057,848 or Unique count 621,012,754. The CPU gate passed 34/34 tests; the CUDA gate passed 60 canonical checks across all three variants at N=4–12 and 14, including partial batches and actual candidate splits. These checks reuse the production symmetry classifier.
+
+| Mode | Configuration | Counter mean ± sample SD, ms | Counter range, ms | Worst observed batch, ms |
+|---|---|---:|---:|---:|
+| All | Depth 5 | 5,455.350 ± 74.343 | 5,377.614–5,548.002 | 1,718.395 |
+| All | Depth 6 | 6,138.968 ± 56.424 | 6,079.310–6,229.232 | 273.209 |
+| All | Selective ≥8 | 5,971.718 ± 78.531 | 5,896.093–6,082.724 | 1,174.880 |
+| Unique | Depth 5 | 5,464.760 ± 94.545 | 5,357.406–5,586.976 | 1,723.993 |
+| Unique | Depth 6 | 6,110.259 ± 45.642 | 6,064.210–6,195.571 | 275.966 |
+| Unique | Selective ≥8 | 5,927.992 ± 22.272 | 5,902.129–5,966.008 | 1,145.099 |
+
+Candidate means were 2.72% lower for All and 2.98% lower for Unique versus depth 6, but 9.47% and 8.48% higher versus depth 5. Candidate worst observed batches were 31.63% and 33.58% lower than depth 5, respectively, yet over four times the depth-6 maxima. An optional continuation initially stopped before launching a GPU process due to a JSON resume-bookkeeping error; the 24-run checkpoint was verified, the runner fixed and 12 further runs completed. Counter time includes generation, allocation, JIT, warm-up, launches and aggregation but excludes CUDA initialization; shared instrumentation overhead was not separately measured. Desktop load and clocks were uncontrolled. The monitor's two-second stop rule runs only after a batch synchronizes; observed launch times do not establish watchdog safety or cancellation latency. N=20/21, other devices and candidate cancellation/progress remain untested. Production remains unchanged; per-run and batch records are local artifacts.
+
 ## Selective depth-5 N=18 repeat (2026-12-21)
 
 The eight-child selective-splitting candidate was compared with fixed-depth 5 and 6 references on RTX 4060 / driver 610.88, ILGPU 1.5.3 and .NET runtime 11.0.1. All variants used the same experimental assembly and refactored host, not pristine production references. Six fresh GPU-only processes per configuration and mode ran sequentially in balanced rounds with 32,768-task batches. Each verified loaded assembly SHA-256 `9EA93DCAC1E214AF273530F9C60CD973D3ACFE0C67750BC236AD2306B6E2CC88` and returned the canonical N=18 All count 666,090,624 or Unique count 83,263,591. The CPU gate passed 34/34 tests; the CUDA gate passed 60 canonical checks across all three variants at N=4–12 and 14, including partial batches and actual candidate splits. These checks reuse the production symmetry classifier.
