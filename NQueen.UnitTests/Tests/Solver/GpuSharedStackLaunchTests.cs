@@ -132,21 +132,28 @@ public class GpuSharedStackLaunchTests
     }
 
     [Theory]
-    [InlineData(32, 1, false)]
-    [InlineData(32, 31, true)]
-    [InlineData(32, 32, false)]
-    [InlineData(32, 33, true)]
-    [InlineData(128, 1, false)]
-    [InlineData(128, 127, true)]
-    [InlineData(128, 128, false)]
-    [InlineData(128, 129, true)]
-    public void SharedKernel_OnlyProcessesRequestedMappedTasks(int groupSize, int batchLength, bool unique)
+    [InlineData(32, 1, false, 5)]
+    [InlineData(32, 31, true, 5)]
+    [InlineData(32, 32, false, 5)]
+    [InlineData(32, 33, true, 5)]
+    [InlineData(32, 25, false, 2)]
+    [InlineData(32, 25, true, 2)]
+    [InlineData(32, 33, false, 8)]
+    [InlineData(32, 33, true, 8)]
+    [InlineData(32, 1, false, 9)]
+    [InlineData(32, 1, true, 9)]
+    [InlineData(128, 1, false, 5)]
+    [InlineData(128, 127, true, 5)]
+    [InlineData(128, 128, false, 5)]
+    [InlineData(128, 129, true, 5)]
+    public void SharedKernel_OnlyProcessesRequestedMappedTasks(int groupSize, int batchLength, bool unique, int depth)
     {
-        const int n = 10, depth = 5, offset = 3;
+        const int n = 10, offset = 3;
         using var context = CreateContext();
         using var accelerator = CreateAccelerator(context);
         var tasks = GpuTaskSetTestHelper.CreateTasks(n, depth);
         int count = tasks.Metadata.Length / 5;
+        count.ShouldBeGreaterThanOrEqualTo(offset + batchLength);
         int[] map = [.. Enumerable.Range(0, count).Reverse()];
         ulong[] initial = [.. Enumerable.Repeat(ulong.MaxValue, count)];
         using var metadata = accelerator.Allocate1D(tasks.Metadata);
@@ -155,7 +162,10 @@ public class GpuSharedStackLaunchTests
         using var taskMap = accelerator.Allocate1D(map);
         using var output = accelerator.Allocate1D(initial);
         var kernel = LoadSharedKernel(accelerator, groupSize);
-        kernel(new KernelConfig((batchLength - 1) / groupSize + 1, groupSize),
+        var stackMemory = groupSize == 32
+            ? SharedMemoryConfig.RequestDynamic<uint>(Math.Max(1, n - 1 - depth) * groupSize)
+            : default;
+        kernel(new KernelConfig((batchLength - 1) / groupSize + 1, groupSize, stackMemory),
             metadata.View, states.View, boards.View, taskMap.View, output.View,
             n, (1u << n) - 1u, depth, offset, count, unique ? 1 : 0, batchLength);
         accelerator.Synchronize();
@@ -194,7 +204,7 @@ public class GpuSharedStackLaunchTests
         using var boards = accelerator.Allocate1D(tasks.Boards);
         using var taskMap = accelerator.Allocate1D(s_singleTaskMap);
         using var output = accelerator.Allocate1D(s_unwrittenOutput);
-        var kernel = LoadSharedKernel(accelerator, groupSize);
+        var kernel = LoadSharedKernel(accelerator, groupSize, tailStack: false);
         kernel(new KernelConfig(1, groupSize), metadata.View, states.View, boards.View,
             taskMap.View, output.View, n, (1u << n) - 1u, depth, 0, 1, unique ? 1 : 0, 1);
         accelerator.Synchronize();
@@ -225,15 +235,17 @@ public class GpuSharedStackLaunchTests
         }
     }
 
-    [Fact]
-    public void Counter_CancelsAfterFirstSynchronizedBatch()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Counter_CancelsAfterFirstSynchronizedBatch(bool unique)
     {
         using var context = CreateContext();
         using var accelerator = CreateAccelerator(context);
         using var cancellation = new CancellationTokenSource();
         int batches = 0, progress = 0;
         Assert.Throws<OperationCanceledException>(() => GpuSymmetryCounter.Count(
-            accelerator, 10, 5, 100, _ => progress++, batchSize: 129,
+            accelerator, 10, 5, 100, _ => progress++, unique: unique, batchSize: 129,
             reportBatchTime: _ => { batches++; cancellation.Cancel(); }, cancellation: cancellation.Token));
         batches.ShouldBe(1);
         progress.ShouldBe(0);
@@ -245,9 +257,11 @@ public class GpuSharedStackLaunchTests
     private static Accelerator CreateAccelerator(Context context) => Environment.GetEnvironmentVariable("NQUEEN_TEST_CUDA") == "1"
         ? context.GetPreferredDevice(preferCPU: false).CreateAccelerator(context) : context.CreateCPUAccelerator(0);
 
-    private static Action<KernelConfig, ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int, int> LoadSharedKernel(Accelerator accelerator, int groupSize)
+    private static Action<KernelConfig, ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int, int> LoadSharedKernel(Accelerator accelerator, int groupSize, bool tailStack = true)
     {
-        string kernelName = groupSize == 32 ? "CountSharedKernelRtx4060" : "CountSharedKernel";
+        string kernelName = groupSize == 32
+            ? tailStack ? "CountTailSharedKernelRtx4060" : "CountSharedKernelRtx4060"
+            : "CountSharedKernel";
         var method = typeof(GpuSymmetryCounter).GetMethod(kernelName, BindingFlags.NonPublic | BindingFlags.Static)!;
         var action = method.CreateDelegate<Action<ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int, int>>();
         return accelerator.LoadStreamKernel(action);

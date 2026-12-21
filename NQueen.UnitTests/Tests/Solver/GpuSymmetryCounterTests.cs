@@ -11,6 +11,7 @@ public class GpuSymmetryCounterTests
     [InlineData(2)]
     [InlineData(5)]
     [InlineData(7)]
+    [InlineData(19)]
     public void Count_MatchesKnownCountsAcrossTaskShares(int depth)
     {
         using var context = Context.Create(builder => builder.CPU());
@@ -30,6 +31,7 @@ public class GpuSymmetryCounterTests
     [InlineData(2)]
     [InlineData(5)]
     [InlineData(7)]
+    [InlineData(19)]
     public void CountUnique_MatchesKnownCountsAcrossTaskShares(int depth)
     {
         using var context = Context.Create(builder => builder.CPU());
