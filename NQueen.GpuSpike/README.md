@@ -24,6 +24,25 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Tail-only shared-stack pilot (2026-12-21)
+
+An isolated RTX 4060 candidate retained full-width stack entries, board storage, traversal, symmetry rules, task order, 32-thread groups and batching. It replaced the 21-row static DFS stack with dynamic shared storage for `max(1, N−1−effectiveDepth)` rows and indexed saved alternatives relative to the split depth. The last row needs no saved alternatives; the single allocation row in zero-tail cases is unused. CPU completion and other-device paths were unchanged and not exercised. This differs from earlier byte-board and packed-stack experiments.
+
+Release, RTX 4060 / driver 610.88, ILGPU 1.5.3, .NET 11, 100% GPU tasks, depth 6, 32,768-task batches. Baseline sources matched production at `5e958c9`; both variants used identical isolated project definitions. Three fresh-process sequential pairs per mode ran in production/candidate, candidate/production, production/candidate order, All then Unique within each round, without adaptive continuation. All twelve N=19 runs returned canonical All 4,968,057,848 or Unique 621,012,754, with 1,158,842 tasks and 36 batches each.
+
+| Mode | Configuration | Counter mean ± sample SD, ms | Counter range, ms | Worst observed batch, ms |
+|---|---|---:|---:|---:|
+| All | Production | 6,080.901 ± 20.592 | 6,057.136–6,093.430 | 271.207 |
+| All | Tail stack | 5,791.844 ± 26.397 | 5,765.445–5,818.239 | 259.431 |
+| Unique | Production | 6,042.424 ± 11.257 | 6,029.989–6,051.919 | 268.895 |
+| Unique | Tail stack | 5,803.384 ± 7.431 | 5,795.667–5,810.491 | 263.389 |
+
+Candidate means were 4.75% lower for All and 3.96% lower for Unique in this small uncontrolled sample. Each variant/mode also passed 30 small-board canonical CUDA checks (N=4–12 and 14, split arguments 2/6/19, capped at N−1, 127-task batches including partial and zero-tail cases), plus an N=18 gate: 120 small checks and four gates in total. These reuse existing symmetry logic rather than independently proving it. The three isolated builds and seven synthetic monitor checks passed; production sources and the unit suite were unchanged.
+
+Separate first-full-batch All Nsight Compute captures verified 1,024 blocks of 32 threads for both. Actual static/dynamic/driver shared bytes per block changed from 5,376/0/1,024 to 2,688/1,536/1,024: total allocation fell from 6,400 to 5,248 bytes, and the reported shared-memory residency limit rose from 16 to 19 blocks/SM. Theoretical occupancy rose from 33.33% to 39.58%; achieved occupancy in these samples was 26.25% / 31.36%, and eligible warps per scheduler 1.11 / 1.52. Register use also changed from 35 to 34, so the elapsed change cannot be attributed exclusively to occupancy. Each capture used ten replay passes and stopped after capture, without completing its own full count. Replay durations are not application timings.
+
+The same harness measured both counter calls including generation, allocations, JIT, warm-up, launches, synchronization, transfers, aggregation and common instrumentation; startup/CUDA initialization were excluded. Callback and heartbeat overhead were not calibrated; desktop load, clocks and thermals were uncontrolled. Batch maxima exclude warm-up and include host/driver scheduling; they do not establish watchdog safety or cancellation latency. Raw logs, source and binary hashes, commands and verified records are retained locally. Production remains unchanged pending repeat/larger-board validation; GUI, cancellation/progress integration, N=20/21, CPU/hybrid modes and other devices were not tested.
+
 ## Production 32-thread detailed profile (2026-12-21)
 
 Nsight Compute 2026.4.1 captured two launches of unchanged `Kernel_CountSharedKernelRtx4060` on RTX 4060 / driver 610.88, Windows WDDM, ILGPU 1.5.3 and .NET 11. The session was already elevated; permissions and watchdog settings were not changed. N=19 All used depth 6, 100% GPU tasks, 32,768-task batches and 32-thread groups. The retained Release source matched production at `50ec3be`. A separate unprofiled process returned canonical 4,968,057,848 in 6,046.197 ms counter elapsed, with 36 batches and a 265.525 ms maximum host-observed batch. This single timing is not evidence of a gain.
