@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU observational preflight review**: a CPU-only simulator tested a weaker-evidence alternative, but cannot prove GPU idleness or authorize a launch. The original pilot remains locked; see `NQueen.GpuSpike/README.md`.
+
 - **GPU telemetry diagnosis**: the experimental controller unconditionally rejects unverified selected-device attribution; its gate cannot currently pass even if compute counters appear. The cause of unavailable metrics remains unconfirmed. See `NQueen.GpuSpike/README.md`.
 
 - **GPU telemetry handoff**: Windows GPU tracing tools are installed, but their selected-device compute attribution has not been validated; no trace or GPU pilot ran. See `NQueen.GpuSpike/README.md`.
