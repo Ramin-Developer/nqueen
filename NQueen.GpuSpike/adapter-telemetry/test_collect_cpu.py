@@ -35,10 +35,13 @@ class CollectorTests(unittest.TestCase):
     def test_missing_owner_is_not_zero(self):
         result = check(document())
         self.assertEqual('CPU_ONLY_NO_GPU_AUTHORIZATION', result['status'])
+        self.assertEqual('UNVERIFIED_FIXED_PATH_EXPANSION', result['dynamicDiscovery'])
         self.assertEqual([], result['samples'][0]['owned'])
         self.assertIn('no observation', result['interpretation'])
+        self.assertIn('may miss instances', result['interpretation'])
+        self.assertIn('returned paths only', result['interpretation'])
 
-    def test_instance_start_and_exit_are_reported(self):
+    def test_synthetic_instance_start_and_exit_are_reported(self):
         data = document()
         data['samples'][1]['owned'] = [record()]
         result = check(data)

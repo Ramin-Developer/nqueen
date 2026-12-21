@@ -102,7 +102,8 @@ def validate(document, pid, before_ticks, after_ticks, received_utc):
             'queryStartTicks': a, 'queryEndTicks': b, 'tickFrequency': frequency, 'samples': samples,
             'ownedInstanceChanges': [{'added': len(sets[i] - sets[i-1]), 'removed': len(sets[i-1] - sets[i])}
                                      for i in range(1, len(sets))],
-            'interpretation': 'Missing owner instances are no observation, not zero utilization. Arrival ticks are not measurement boundaries; late instances lack a verified baseline. CUDA coverage is unverified.'}
+            'dynamicDiscovery': 'UNVERIFIED_FIXED_PATH_EXPANSION',
+            'interpretation': 'Missing owner instances are no observation, not zero utilization. Get-Counter may miss instances created after wildcard expansion; reported changes describe returned paths only. Arrival ticks are not measurement boundaries; late instances lack a verified baseline. CUDA coverage is unverified.'}
 
 
 def main():
