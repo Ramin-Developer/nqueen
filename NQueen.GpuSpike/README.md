@@ -24,6 +24,24 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Pilot bounded health experiment (2026-12-21)
+
+In a separate locked controller copy, the real health callback runs in a Python worker assigned to a Windows job before the worker receives its request. Its wait uses the remaining total/silence budget; on timeout the job is terminated, including normally inherited subprocesses. Stage preflight uses a separate 30-second worker timeout. Failure to create or assign the job fails closed. The preserved original health evaluator still rejects unverified device attribution, and the original sealed controller and C# GPU entry are unchanged.
+
+Ten CPU-only tests passed against an independently patched copy: successful and failed synthetic health, malformed and invalid results, invalid budgets, stalled warm-up and batch checks with no later authorization, a 65-authorization synthetic protocol, worker timeout, worker serialization with a synthetic health module, GPU lock, and termination of a synthetic owned descendant. Seven prior deadline tests also passed. No live telemetry, CUDA context or GPU workload was exercised. The original controller and `synthetic_child.py` required to reproduce this experiment remain in ignored local artifacts; the tracked patch and helper/test files are under `pilot-bounded-health`.
+
+To reproduce, copy the original `pair-domain-synthetic-integrity-20261221\controller.py` and `synthetic_child.py` to a new ignored directory, then copy the four `pilot-bounded-health` Python files there. In PowerShell 7, with `$d` set to that repository-relative directory, apply the two committed patch blobs directly:
+
+```powershell
+git show HEAD:NQueen.GpuSpike/pilot-deadline/controller.patch | git apply --directory="$d"
+git show HEAD:NQueen.GpuSpike/pilot-bounded-health/controller.patch | git apply --directory="$d"
+python "$d\test_bounded_health.py"
+```
+
+Using the Git blobs avoids Windows checkout line-ending conversion corrupting patch context. The tests use synthetic workers only. Do not overwrite sealed evidence. The controller baseline and its original SHA-256 are listed in the following section.
+
+These timeouts are not hard real-time guarantees: process creation, job setup, termination/cleanup and pipes can block, and scheduling can intervene. Only the exact `real_health` path receives the worker budget; arbitrary injected callbacks remain synchronous. Job-assignment failure, nested-job policies, abnormal termination and actual telemetry subprocess coverage require further live review, as do executable trust and re-sealing of the new files. The modified copy is not authorized for GPU use. Fresh risk acceptance, strict attribution, actual device identity, I/O, cancellation and watchdog safety remain unresolved; none of these tests demonstrate GPU idleness or speedup.
+
 ## Pilot authorization deadline correction (2026-12-21)
 
 A CPU-only review found that a slow health callback could finish after the controller's total or silence deadline and still send the child a launch authorization. An isolated copy now checks monotonic deadlines before processing queued events and immediately before sending a reply, and advances protocol state only after the send returns. The original sealed experiment was not changed. The tracked `pilot-deadline/controller.patch` applies to a fresh copy of `BenchmarkDotNet.Artifacts\pair-domain-synthetic-integrity-20261221\controller.py` (SHA-256 `f7fdcfea1c7920f9564d62b6251352a5729ce4b931350a2c3643d440d82de28f`); the modified local copy and test evidence are in ignored `BenchmarkDotNet.Artifacts\pair-domain-deadline-20261221`.

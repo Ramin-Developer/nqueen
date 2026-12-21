@@ -1,0 +1,30 @@
+diff --git a/controller.py b/controller.py
+--- a/controller.py
++++ b/controller.py
+@@ -161,9 +161,9 @@ def query(command, timeout=5):
+     return run.stdout.strip()
+
+
+-def real_health(owner=None):
+-    import health
+-    return health.real_health(owner)
++def real_health(owner=None, timeout=30):
++    import bounded_health
++    return bounded_health.real_health(owner,timeout)
+
+
+ def device_snapshot():
+@@ -189,7 +189,12 @@ def supervise(command,prefix,protocol,health,startup=60,silence=30,total=300,own
+             raise
+         def health_check():
+             if p.poll() is not None:raise ValueError('owned child exited before authorization')
+-            result=health(owner) if owner_factory is not None else health()
++            if health is real_health:
++                check_deadlines()
++                remaining=min(begin+total,last+silence)-time.monotonic()
++                result=health(owner,timeout=remaining)
++            else:
++                result=health(owner) if owner_factory is not None else health()
+             if p.poll() is not None:raise ValueError('owned child exited during health check')
+             return result
+         def check_deadlines():
