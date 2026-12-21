@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU telemetry diagnosis**: the experimental controller unconditionally rejects unverified selected-device attribution; its gate cannot currently pass even if compute counters appear. The cause of unavailable metrics remains unconfirmed. See `NQueen.GpuSpike/README.md`.
+
 - **GPU telemetry handoff**: Windows GPU tracing tools are installed, but their selected-device compute attribution has not been validated; no trace or GPU pilot ran. See `NQueen.GpuSpike/README.md`.
 
 - **GPU pilot CPU preparation**: isolated controller, liveness and synthetic N=10 input/output checks passed, but per-process compute telemetry was unavailable and the GPU pilot remains locked and untested. See `NQueen.GpuSpike/README.md`.
