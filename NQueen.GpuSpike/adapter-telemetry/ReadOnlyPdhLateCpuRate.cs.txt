@@ -1,0 +1,122 @@
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+public sealed class ReadOnlyPdhLateCpuRate : IDisposable
+{
+    const uint MoreData = 0x800007D2;
+    const uint DoubleNoCap = 0x00000200 | 0x00008000;
+    const int MaxBytes = 16 * 1024 * 1024;
+    IntPtr query;
+    IntPtr counter;
+
+    [StructLayout(LayoutKind.Explicit)]
+    struct FormattedCounter
+    {
+        [FieldOffset(0)] public uint Status;
+        [FieldOffset(8)] public double Value;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct Item
+    {
+        public IntPtr Name;
+        public FormattedCounter Value;
+    }
+
+    public sealed class Observation
+    {
+        public long BeforeTicks { get; set; }
+        public long AfterTicks { get; set; }
+        public int Matches { get; set; }
+        public uint? Status { get; set; }
+        public double? Value { get; set; }
+    }
+
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+    static extern uint PdhOpenQueryW(string source, UIntPtr userData, out IntPtr query);
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+    static extern uint PdhAddEnglishCounterW(IntPtr query, string path, UIntPtr userData, out IntPtr counter);
+    [DllImport("pdh.dll")]
+    static extern uint PdhCollectQueryData(IntPtr query);
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+    static extern uint PdhGetFormattedCounterArrayW(IntPtr counter, uint format, ref uint bytes, out uint count, IntPtr buffer);
+    [DllImport("pdh.dll")]
+    static extern uint PdhCloseQuery(IntPtr query);
+
+    static void Check(uint status, string operation)
+    {
+        if (status != 0) throw new InvalidOperationException(operation + " failed: 0x" + status.ToString("X8"));
+    }
+
+    public ReadOnlyPdhLateCpuRate()
+    {
+        Check(PdhOpenQueryW(null, UIntPtr.Zero, out query), "PdhOpenQuery");
+        uint status = PdhAddEnglishCounterW(query, @"\Process V2(*)\% Processor Time", UIntPtr.Zero, out counter);
+        if (status != 0)
+        {
+            uint close = PdhCloseQuery(query);
+            query = IntPtr.Zero;
+            Check(close, "PdhCloseQuery");
+            Check(status, "PdhAddEnglishCounter");
+        }
+    }
+
+    public Observation Collect(int ownedPid)
+    {
+        if (query == IntPtr.Zero) throw new ObjectDisposedException(nameof(ReadOnlyPdhLateCpuRate));
+        if (ownedPid < 0) throw new ArgumentOutOfRangeException(nameof(ownedPid));
+        var result = new Observation();
+        result.BeforeTicks = Stopwatch.GetTimestamp();
+        Check(PdhCollectQueryData(query), "PdhCollectQueryData");
+        result.AfterTicks = Stopwatch.GetTimestamp();
+        if (ownedPid == 0) return result;
+        for (int attempt = 0; attempt < 4; attempt++)
+        {
+            uint bytes = 0;
+            uint count;
+            uint status = PdhGetFormattedCounterArrayW(counter, DoubleNoCap, ref bytes, out count, IntPtr.Zero);
+            if (status != MoreData) throw new InvalidOperationException("PDH array size query failed: 0x" + status.ToString("X8"));
+            if (bytes == 0 || bytes > MaxBytes) throw new InvalidOperationException("Invalid PDH array size.");
+            int allocated = checked((int)bytes);
+            IntPtr buffer = Marshal.AllocHGlobal(allocated);
+            try
+            {
+                status = PdhGetFormattedCounterArrayW(counter, DoubleNoCap, ref bytes, out count, buffer);
+                if (status == MoreData) continue;
+                Check(status, "PdhGetFormattedCounterArray");
+                int size = Marshal.SizeOf<Item>();
+                if (bytes > allocated || count > bytes / size) throw new InvalidOperationException("Invalid PDH array length.");
+                for (int i = 0; i < count; i++)
+                {
+                    Item item = Marshal.PtrToStructure<Item>(IntPtr.Add(buffer, checked(i * size)));
+                    long offset = item.Name.ToInt64() - buffer.ToInt64();
+                    if (offset < 0 || offset >= bytes || (offset & 1) != 0) throw new InvalidOperationException("Invalid PDH instance name pointer.");
+                    int maxChars = checked((int)((bytes - offset) / 2));
+                    int length = 0;
+                    while (length < maxChars && Marshal.ReadInt16(item.Name, length * 2) != 0) length++;
+                    if (length == maxChars) throw new InvalidOperationException("Unterminated PDH instance name.");
+                    string name = Marshal.PtrToStringUni(item.Name, length);
+                    if (!name.EndsWith(":" + ownedPid.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase)) continue;
+                    result.Matches++;
+                    result.Status = item.Value.Status;
+                    if (item.Value.Status == 0 || item.Value.Status == 1) result.Value = item.Value.Value;
+                }
+                if (result.Matches > 1) throw new InvalidOperationException("Ambiguous owned process instance.");
+                return result;
+            }
+            finally { Marshal.FreeHGlobal(buffer); }
+        }
+        throw new InvalidOperationException("PDH array changed repeatedly during allocation.");
+    }
+
+    public void Dispose()
+    {
+        if (query != IntPtr.Zero)
+        {
+            IntPtr old = query;
+            query = IntPtr.Zero;
+            Check(PdhCloseQuery(old), "PdhCloseQuery");
+        }
+    }
+}
