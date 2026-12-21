@@ -24,6 +24,25 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Selective depth-5 batch sizing at N=19 (2026-12-21)
+
+On RTX 4060 / driver 610.88, ILGPU 1.5.3 and .NET runtime 11.0.1, the eight-child selective prototype was compared with pristine production and a candidate capped at 16,384 tasks only for its depth-5 group. Both references and the candidate's depth-6 group used 32,768 tasks. Six fresh GPU-only processes per variant and mode ran sequentially in interleaved rounds. All 36 returned canonical All 4,968,057,848 or Unique 621,012,754.
+
+| Mode | Configuration | Counter mean ± sample SD, ms | Counter range, ms | Worst depth-5 batch, ms | Worst depth-6 batch, ms |
+|---|---|---:|---:|---:|---:|
+| All | Pristine production | 6,090.773 ± 41.686 | 6,047.666–6,168.485 | — | 269.157 |
+| All | Existing selective | 5,935.568 ± 22.741 | 5,895.940–5,961.572 | 1,143.030 | 256.104 |
+| All | Smaller depth-5 batches | 6,283.633 ± 51.811 | 6,221.308–6,364.166 | 807.795 | 260.140 |
+| Unique | Pristine production | 6,052.701 ± 18.466 | 6,025.480–6,074.916 | — | 268.044 |
+| Unique | Existing selective | 5,929.073 ± 16.357 | 5,902.685–5,949.545 | 1,124.580 | 265.059 |
+| Unique | Smaller depth-5 batches | 6,250.459 ± 15.961 | 6,226.383–6,274.028 | 806.318 | 262.441 |
+
+The candidate was 5.86% / 5.42% slower than existing selective and 3.17% / 3.27% slower than production for All / Unique. Its worst depth-5 batches were 29.3% / 28.3% shorter than existing selective but about three times the respective production depth-6 maxima. It does not justify a production change in this sample.
+
+The same modified harness and per-depth callback instrumentation were used for all variants; the candidate's counter source differs from the original selective source only in its depth-5 batch cap, but was built separately. Counter timing includes generation, allocation, JIT, per-group warm-up, launches, transfers, aggregation, callbacks and heartbeat interference; process startup and CUDA initialization are excluded. Callback overhead was not calibrated, and variants have different numbers of batches. Desktop GPU activity, clocks and thermals were uncontrolled. Host-observed launch-and-synchronization maxima exclude warm-up and do not establish watchdog safety or cancellation latency.
+
+All three variants passed 20 small-board CUDA checks each (N=4–12 and 14, both modes), including splits and partial batches. Their batch arguments were below the candidate cap, so only the N=19 trials exercised that cap. These checks reuse existing symmetry logic; the earlier selective CPU tests were not rerun on this build. GUI responsiveness, cancellation, progress, N=20/21 and other devices were not tested. No monitored GPU/display error was detected. Raw logs, source and binary hashes, commands and analysis are retained in local experiment artifacts; production remains unchanged.
+
 ## N=19 GPU-counter cancellation observations (2026-12-21)
 
 Pristine production depth 6 and the complete eight-child selective prototype were tested on the RTX 4060 / driver 610.88 with the same instrumented harness, 100% GPU share and 32,768-task batches. A dedicated thread requested cancellation after a nominal delay from the first completed batch callback. Each table cell is one fresh process; times run from the registered token callback to the counter throwing `OperationCanceledException`, including counter-owned buffer unwinding but excluding explicit accelerator and context disposal.
