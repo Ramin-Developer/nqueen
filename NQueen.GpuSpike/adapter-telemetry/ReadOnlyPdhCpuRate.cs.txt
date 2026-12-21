@@ -1,0 +1,109 @@
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+public sealed class ReadOnlyPdhCpuRate : IDisposable
+{
+    const uint FormatDoubleNoCap = 0x00000200 | 0x00008000;
+    IntPtr query;
+    IntPtr counter;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct RawCounter
+    {
+        public uint Status;
+        public System.Runtime.InteropServices.ComTypes.FILETIME TimeStamp;
+        public long FirstValue;
+        public long SecondValue;
+        public uint MultiCount;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    struct FormattedCounter
+    {
+        [FieldOffset(0)] public uint Status;
+        [FieldOffset(8)] public double Value;
+    }
+
+    public sealed class Observation
+    {
+        public long BeforeTicks { get; set; }
+        public long AfterTicks { get; set; }
+        public string BeforeUtc { get; set; }
+        public string AfterUtc { get; set; }
+        public uint RawStatus { get; set; }
+        public long RawFileTime { get; set; }
+        public long RawFirst { get; set; }
+        public long RawSecond { get; set; }
+        public uint FormatCallStatus { get; set; }
+        public uint? FormatStatus { get; set; }
+        public double? Value { get; set; }
+    }
+
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+    static extern uint PdhOpenQueryW(string source, UIntPtr userData, out IntPtr query);
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+    static extern uint PdhAddEnglishCounterW(IntPtr query, string path, UIntPtr userData, out IntPtr counter);
+    [DllImport("pdh.dll")]
+    static extern uint PdhCollectQueryData(IntPtr query);
+    [DllImport("pdh.dll")]
+    static extern uint PdhGetRawCounterValue(IntPtr counter, out uint type, out RawCounter raw);
+    [DllImport("pdh.dll")]
+    static extern uint PdhGetFormattedCounterValue(IntPtr counter, uint format, out uint type, out FormattedCounter value);
+    [DllImport("pdh.dll")]
+    static extern uint PdhCloseQuery(IntPtr query);
+
+    static void Check(uint status, string operation)
+    {
+        if (status != 0) throw new InvalidOperationException(operation + " failed: 0x" + status.ToString("X8"));
+    }
+
+    public ReadOnlyPdhCpuRate()
+    {
+        Check(PdhOpenQueryW(null, UIntPtr.Zero, out query), "PdhOpenQuery");
+        uint status = PdhAddEnglishCounterW(query, @"\Processor(_Total)\% Processor Time", UIntPtr.Zero, out counter);
+        if (status != 0)
+        {
+            uint close = PdhCloseQuery(query);
+            query = IntPtr.Zero;
+            Check(close, "PdhCloseQuery");
+            Check(status, "PdhAddEnglishCounter");
+        }
+    }
+
+    public Observation Collect()
+    {
+        if (query == IntPtr.Zero) throw new ObjectDisposedException(nameof(ReadOnlyPdhCpuRate));
+        var result = new Observation();
+        result.BeforeUtc = DateTimeOffset.UtcNow.ToString("o");
+        result.BeforeTicks = Stopwatch.GetTimestamp();
+        Check(PdhCollectQueryData(query), "PdhCollectQueryData");
+        result.AfterTicks = Stopwatch.GetTimestamp();
+        result.AfterUtc = DateTimeOffset.UtcNow.ToString("o");
+        uint type;
+        RawCounter raw;
+        Check(PdhGetRawCounterValue(counter, out type, out raw), "PdhGetRawCounterValue");
+        result.RawStatus = raw.Status;
+        result.RawFileTime = ((long)raw.TimeStamp.dwHighDateTime << 32) | (uint)raw.TimeStamp.dwLowDateTime;
+        result.RawFirst = raw.FirstValue;
+        result.RawSecond = raw.SecondValue;
+        FormattedCounter formatted;
+        result.FormatCallStatus = PdhGetFormattedCounterValue(counter, FormatDoubleNoCap, out type, out formatted);
+        if (result.FormatCallStatus == 0)
+        {
+            result.FormatStatus = formatted.Status;
+            if (formatted.Status == 0 || formatted.Status == 1) result.Value = formatted.Value;
+        }
+        return result;
+    }
+
+    public void Dispose()
+    {
+        if (query != IntPtr.Zero)
+        {
+            IntPtr old = query;
+            query = IntPtr.Zero;
+            Check(PdhCloseQuery(old), "PdhCloseQuery");
+        }
+    }
+}

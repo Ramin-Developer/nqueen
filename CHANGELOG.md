@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CPU PDH rate baseline**: a fixed CPU counter needed a baseline before producing valid formatted values; documented local raw timestamps and a read-only post-wake adapter check. GPU timing and attribution remain unverified; see `NQueen.GpuSpike/README.md`.
+
 - **Fresh GPU path observations**: eight read-only queries returned unchanged selected-adapter path sets; natural GPU-instance churn and PDH dynamic discovery remain unverified. No GPU workload ran; see `NQueen.GpuSpike/README.md`.
 
 - **CPU-only PDH wildcard control**: a native raw-array query observed an owned process start and exit in three controls. GPU provider behavior, rate baselines and attribution remain unverified; see `NQueen.GpuSpike/README.md`.
