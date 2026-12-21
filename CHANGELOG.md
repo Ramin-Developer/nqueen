@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Production 32-thread GPU profile**: two N=19 All Nsight captures identify shared-memory-limited theoretical residency and low active lanes; a separate full run returned the canonical count. A tail-only stack is a follow-up hypothesis, not a demonstrated gain. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
+
 - **GPU All traversal pilot**: an adjacent-row-swap candidate matched tested counts but averaged 24.17% slower than production in three N=19 All pairs. The candidate was discarded; production remains unchanged. See `NQueen.GpuSpike/README.md`.
 
 - **GPU selective-depth batch sizing**: halving only the selective prototype's depth-5 batch size shortened observed N=19 batches but was slower than both production and the original selective configuration in six repetitions per mode. Counts matched; production remains unchanged. See `NQueen.GpuSpike/README.md`.
