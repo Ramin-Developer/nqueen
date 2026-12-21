@@ -6,7 +6,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-- **GPU CPU-only telemetry diagnostic**: added a read-only owned-process collector prototype and synthetic controls. No natural instance churn was observed, so dynamic discovery and measurement intervals remain unverified; the pilot stays locked. See `NQueen.GpuSpike/README.md`.
+- **Telemetry wildcard discovery limitation**: a CPU-only process control and PowerShell 7.7.1 source show that an ongoing `Get-Counter` query can miss new instances. The diagnostic now flags unverified discovery; the GPU pilot remains locked. See `NQueen.GpuSpike/README.md`.
+
+- **GPU CPU-only telemetry diagnostic**: added a read-only owned-process collector prototype and synthetic controls. Returned-path churn and measurement intervals do not establish complete telemetry; the pilot stays locked. See `NQueen.GpuSpike/README.md`.
 
 - **GPU CUDA telemetry validation design**: documented an unexecuted, staged method to distinguish a positive selected-process observation from missing or inconclusive samples. No GPU work was authorized or run; see `NQueen.GpuSpike/README.md`.
 
