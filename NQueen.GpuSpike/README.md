@@ -36,6 +36,8 @@ Subsequent CPU-only preparation built an isolated pilot and tested a locked cont
 
 A read-only follow-up found GPUView, Windows Performance Recorder and Xperf installed, and a WPR GPU activity profile. Both Intel and NVIDIA adapters are present. No trace was captured, and installed tools do not establish selected-adapter coverage, compute attribution, freshness, loss handling or privacy suitability. A documentation request timed out. Investigate this route separately before treating it as satisfying the pilot gate.
 
+Further inspection found a separate, deliberate limitation in the experimental `health.py`: even if acceptable-looking Compute/CUDA counter samples are present, it unconditionally rejects them because selected-device coverage and attribution have not been implemented. Thus the current gate cannot pass as written; unavailable counters are not the only blocker. The cause of unavailable per-process NVIDIA metrics and absent named Windows counters is not established, and neither indicates a GPU fault. No new trace or GPU workload was run during this diagnosis.
+
 The GPU entry points remain locked. The actual GPU runner and its manifest checks, device identity, live orchestration, input/output and failure paths remain untested. Establish the missing telemetry prerequisite and complete those checks before any GPU trial; do not treat a low aggregate utilization snapshot as proof of no competing compute. No device settings were changed, and no GPU speedup, cancellation bound or watchdog safety was established. Detailed CPU-only evidence is retained in `BenchmarkDotNet.Artifacts\pair-domain-synthetic-integrity-20261221` (ignored locally).
 
 ## N=19 pair-domain work predictor (2026-12-21)
