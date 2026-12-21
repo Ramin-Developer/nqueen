@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU telemetry adapter mapping**: a read-only DXGI and GPU Engine probe matched the RTX 4060 adapter to observed counter instances, but CUDA coverage and competing-workload attribution remain unverified. The pilot remains locked; see `NQueen.GpuSpike/README.md`.
+
 - **GPU pilot bounded health experiment**: a locked controller copy limits live health-worker waiting and contains its subprocesses in a Windows job; CPU-only timeout and process-tree controls passed. GPU execution and strict attribution remain locked; see `NQueen.GpuSpike/README.md`.
 
 - **GPU pilot authorization deadline**: a locked experimental controller copy rejects expired requests before sending authorization; CPU-only regression and protocol checks passed. The strict attribution gate and GPU locks remain unchanged; see `NQueen.GpuSpike/README.md`.
