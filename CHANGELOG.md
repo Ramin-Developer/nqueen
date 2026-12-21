@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU per-task work investigation**: N=19 All/Unique instrumented counts matched the baseline per task; loop work varied substantially. An idealized ordering model suggests a possible research direction, not a measured speedup. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
+
 - **Integrated tail-stack GPU profile**: four N=19 All/Unique kernel-replay captures showed low active lanes and scheduler gaps; separate complete counts matched. These observations motivate further investigation, not a claimed speedup. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
 
 - **N=21 tail-stack comparison**: two matched pairs per mode at 8,192 tasks per batch returned canonical counts but showed no speedup over the existing static stack. Production remains unchanged; the default 32,768-task configuration was not compared. See `NQueen.GpuSpike/README.md`.

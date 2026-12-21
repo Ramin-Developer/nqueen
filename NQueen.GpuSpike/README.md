@@ -24,6 +24,24 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## N=19 per-task work investigation (2026-12-21)
+
+An isolated copy of the integrated RTX 4060 tail-stack kernel counted DFS loop iterations per task; a separate baseline copy changed only host-side output dumping. Both used merged source at `c7bf0d8`, .NET 11 Release, ILGPU 1.5.3, Windows WDDM, RTX 4060 / driver 610.88, depth 6, 100% GPU tasks, 32 threads per group and 32,768 tasks per N=19 batch. Instrumentation adds an increment and an output per task, so it may alter compiled code and execution; iteration counts are not GPU timings or instruction counts. Production was not changed.
+
+All four complete N=19 runs returned canonical All 4,968,057,848 or Unique 621,012,754, with 1,158,842 tasks and 36 batches each. Every instrumented per-task solution count matched its baseline counterpart; All and Unique iteration arrays also matched. Four N=10 controls passed canonical and per-task comparisons with 127-task batches. A separate CPU traversal audited 135 N=19 task iteration counts, including batch boundaries; it reused production task generation and `GetAvailable`, so it is not an independent proof of those routines. Binary identities were checked around runs, and seven synthetic monitor tests passed.
+
+| N=19 population | Median iterations | 90th percentile | 99th percentile | Maximum |
+|---|---:|---:|---:|---:|
+| All tasks | 161,301 | 293,477 | 408,431 | 777,433 |
+| First full batch | 117,111 | 184,339 | 246,663 | 364,391 |
+| Full batch 17 | 199,817 | 299,559 | 383,237 | 550,235 |
+
+A **lifetime-only model** groups consecutive tasks into 32 lanes within each batch and divides total iterations by `32 × sum(maximum iterations per group)`, including the padded final group. It yields 63.56% overall, 64.26% for batch 1 and 69.00% for batch 17. This assumes equal cost per iteration and synchronized completion; it does not measure active lanes, branch divergence, scheduling, instruction latency, memory behavior or runtime. It cannot be compared directly with the Nsight active-lane percentage below.
+
+Within each batch, sorting by the already measured exact work reduces this model's sum-of-group-maxima by 36.34% overall; three seeded within-batch shuffles increase it by 19.53–19.63%. The exact-work sort is an unavailable oracle unless that work is first performed, and neither result is a speedup estimate. Existing task ordering already benefits this model relative to random shuffling. Earlier two-row grouping was slower on the GPU, and a three-level predictor missed most heavy tasks at smaller sizes; do not repeat those heuristics merely because the oracle looks promising. An evidence-led next step is to assess a different low-cost predictor on held-out N=19 tasks, including preprocessing cost, before considering matched end-to-end All/Unique GPU tests.
+
+Recognizable competing GPU processes were checked, but desktop load, clocks and thermals were uncontrolled. Observed N=19 host batch maxima were 256–262 ms in these four runs; a two-second stop check occurs only after synchronization, excludes warm-up and does not establish watchdog safety or cancellation bounds. N=20/21, GUI responsiveness and other devices were not measured. Sources, scripts, per-task binary dumps, identities and logs are retained in ignored local artifacts.
+
 ## Integrated tail-stack profile (2026-12-21)
 
 Nsight Compute 2026.4.1 profiled the integrated `Kernel_CountTailSharedKernelRtx4060` built from merged source at `20c1a3d`. Windows WDDM, RTX 4060 / driver 610.88, ILGPU 1.5.3, .NET 11 Release, N=19, depth 6, 100% GPU tasks, 32,768 tasks per batch and 32 threads per group. The already-elevated session did not change counter permissions, drivers or watchdog settings. Visual Studio's available profiler interface did not expose CUDA hardware counters, so Nsight was used locally. Recognizable competing GPU workloads were checked before each phase, but desktop activity, clocks and thermals were not controlled.
