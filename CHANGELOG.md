@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU predictor identity checks**: CPU task regeneration and small-board mapping controls passed, but the old GPU trace lacks captured task states. The staged GPU pilot stopped at preflight because display idleness could not be established; no GPU workload ran. See `NQueen.GpuSpike/README.md`.
+
 - **GPU pair-domain predictor feasibility**: a CPU-only N=19 study improved a held-out task-order model over the earlier predictor and passed its predeclared feasibility gate. No GPU speedup or watchdog safety was established; production remains unchanged. See `NQueen.GpuSpike/README.md`.
 
 - **GPU work predictor feasibility**: a CPU-only N=19 row-domain predictor gave a modest improvement in a held-out task-order model, with measurable preprocessing cost. No GPU speedup was established; production remains unchanged. See `NQueen.GpuSpike/README.md`.
