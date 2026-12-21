@@ -1,0 +1,103 @@
+using System;
+using System.Runtime.InteropServices;
+
+public sealed class ReadOnlyPdhProcessArray : IDisposable
+{
+    const uint MoreData = 0x800007D2;
+    const int MaxBytes = 16 * 1024 * 1024;
+    IntPtr query;
+    IntPtr counter;
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct RawCounter
+    {
+        public uint Status;
+        public System.Runtime.InteropServices.ComTypes.FILETIME TimeStamp;
+        public long FirstValue;
+        public long SecondValue;
+        public uint MultiCount;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct RawItem
+    {
+        public IntPtr Name;
+        public RawCounter RawValue;
+    }
+
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+    static extern uint PdhOpenQueryW(string source, UIntPtr userData, out IntPtr query);
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+    static extern uint PdhAddEnglishCounterW(IntPtr query, string path, UIntPtr userData, out IntPtr counter);
+    [DllImport("pdh.dll")]
+    static extern uint PdhCollectQueryData(IntPtr query);
+    [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
+    static extern uint PdhGetRawCounterArrayW(IntPtr counter, ref uint bytes, out uint count, IntPtr buffer);
+    [DllImport("pdh.dll")]
+    static extern uint PdhCloseQuery(IntPtr query);
+
+    static void Check(uint status, string operation)
+    {
+        if (status != 0) throw new InvalidOperationException(operation + " failed: 0x" + status.ToString("X8"));
+    }
+
+    public ReadOnlyPdhProcessArray()
+    {
+        Check(PdhOpenQueryW(null, UIntPtr.Zero, out query), "PdhOpenQuery");
+        uint status = PdhAddEnglishCounterW(query, @"\Process(*)\ID Process", UIntPtr.Zero, out counter);
+        if (status != 0)
+        {
+            uint closeStatus = PdhCloseQuery(query);
+            query = IntPtr.Zero;
+            Check(closeStatus, "PdhCloseQuery");
+            Check(status, "PdhAddEnglishCounter");
+        }
+    }
+
+    public int[] Collect(int ownedPid)
+    {
+        if (query == IntPtr.Zero) throw new ObjectDisposedException(nameof(ReadOnlyPdhProcessArray));
+        if (ownedPid < 0) throw new ArgumentOutOfRangeException(nameof(ownedPid));
+        Check(PdhCollectQueryData(query), "PdhCollectQueryData");
+        for (int attempt = 0; attempt < 4; attempt++)
+        {
+            uint bytes = 0;
+            uint count;
+            uint status = PdhGetRawCounterArrayW(counter, ref bytes, out count, IntPtr.Zero);
+            if (status != MoreData) throw new InvalidOperationException("PDH array size query failed: 0x" + status.ToString("X8"));
+            if (bytes == 0 || bytes > MaxBytes) throw new InvalidOperationException("Invalid PDH array size.");
+            int allocatedBytes = checked((int)bytes);
+            IntPtr buffer = Marshal.AllocHGlobal(allocatedBytes);
+            try
+            {
+                status = PdhGetRawCounterArrayW(counter, ref bytes, out count, buffer);
+                if (status == MoreData) continue;
+                Check(status, "PdhGetRawCounterArray");
+                int size = Marshal.SizeOf<RawItem>();
+                if (bytes > allocatedBytes || count > bytes / size) throw new InvalidOperationException("Invalid PDH array length.");
+                int matches = 0;
+                int invalid = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    RawCounter raw = Marshal.PtrToStructure<RawItem>(IntPtr.Add(buffer, checked(i * size))).RawValue;
+                    if (raw.Status != 0 && raw.Status != 1) { invalid++; continue; }
+                    if (ownedPid != 0 && raw.FirstValue == ownedPid) matches++;
+                }
+                if (matches > 1) throw new InvalidOperationException("Ambiguous owned process counter.");
+                return new[] { checked((int)count), invalid, matches };
+            }
+            finally { Marshal.FreeHGlobal(buffer); }
+        }
+        throw new InvalidOperationException("PDH array changed repeatedly during allocation.");
+    }
+
+    public void Dispose()
+    {
+        if (query != IntPtr.Zero)
+        {
+            IntPtr old = query;
+            query = IntPtr.Zero;
+            Check(PdhCloseQuery(old), "PdhCloseQuery");
+        }
+    }
+}

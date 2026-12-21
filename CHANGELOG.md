@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CPU-only PDH wildcard control**: a native raw-array query observed an owned process start and exit in three controls. GPU provider behavior, rate baselines and attribution remain unverified; see `NQueen.GpuSpike/README.md`.
+
 - **Telemetry wildcard discovery limitation**: a CPU-only process control and PowerShell 7.7.1 source show that an ongoing `Get-Counter` query can miss new instances. The diagnostic now flags unverified discovery; the GPU pilot remains locked. See `NQueen.GpuSpike/README.md`.
 
 - **GPU CPU-only telemetry diagnostic**: added a read-only owned-process collector prototype and synthetic controls. Returned-path churn and measurement intervals do not establish complete telemetry; the pilot stays locked. See `NQueen.GpuSpike/README.md`.
