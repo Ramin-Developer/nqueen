@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU work predictor feasibility**: a CPU-only N=19 row-domain predictor gave a modest improvement in a held-out task-order model, with measurable preprocessing cost. No GPU speedup was established; production remains unchanged. See `NQueen.GpuSpike/README.md`.
+
 - **Border and queue feasibility pilot**: an isolated All-only queue matched fixed per-task outputs through N=16; the N=18 fixed run exceeded the conservative batch-duration escalation gate, so larger-board queue testing stopped. No speedup was established; production remains unchanged. See `NQueen.GpuSpike/README.md`.
 
 - **GPU per-task work investigation**: N=19 All/Unique instrumented counts matched the baseline per task; loop work varied substantially. An idealized ordering model suggests a possible research direction, not a measured speedup. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
