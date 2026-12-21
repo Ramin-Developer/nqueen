@@ -37,6 +37,8 @@ in the same change that touches `CHANGELOG.md`.
 >
 > **48-thread GPU investigation.** A 48-thread RTX 4060 candidate matched N=18/19 All and Unique counts but averaged 10–12% slower than 32 threads in six matched repetitions. One production 32-thread Nsight capture showed low active lanes and occupancy; this does not establish a bottleneck or a gain. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
 >
+> **Production 32-thread profile.** Two new N=19 All captures showed 26–29% achieved occupancy, about 10.4 active lanes per warp and 38% scheduler cycles without an eligible warp. Shared memory limits theoretical residency to 16 blocks per SM, not registers. A tail-only DFS stack retaining full-width entries is a possible next experiment; reduced allocation or higher occupancy is not a proven speedup. The separate complete count matched; production is unchanged. See `NQueen.GpuSpike/README.md`.
+>
 > **Work partitioning.** A block-cooperative 64-task queue showed no speedup in small matched N=18/19 samples. Capping its grid at four blocks per SM was substantially slower; eight blocks per SM showed no convincing gain in six matched repetitions. Counts matched, and full batches necessarily reused blocks, but actual per-block distribution was not measured. Other queue designs remain open; production is unchanged. See `NQueen.GpuSpike/README.md`.
 >
 > **All traversal follow-up.** A limited adjacent-row swap preserving the side-pruning boundary matched small-board, N=18 and N=19 All counts but averaged 24.17% slower in three matched N=19 pairs. It was discarded; other row orders and genuinely different traversals remain open. Unique and N=20/21 were not tested; production is unchanged. See `NQueen.GpuSpike/README.md`.

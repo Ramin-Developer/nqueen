@@ -24,6 +24,31 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Production 32-thread detailed profile (2026-12-21)
+
+Nsight Compute 2026.4.1 captured two launches of unchanged `Kernel_CountSharedKernelRtx4060` on RTX 4060 / driver 610.88, Windows WDDM, ILGPU 1.5.3 and .NET 11. The session was already elevated; permissions and watchdog settings were not changed. N=19 All used depth 6, 100% GPU tasks, 32,768-task batches and 32-thread groups. The retained Release source matched production at `50ec3be`. A separate unprofiled process returned canonical 4,968,057,848 in 6,046.197 ms counter elapsed, with 36 batches and a 265.525 ms maximum host-observed batch. This single timing is not evidence of a gain.
+
+| Metric | First full batch | Full batch 17 |
+|---|---:|---:|
+| Replay passes | 22 | 24 |
+| Duration under replay, ms | 129.43 | 196.45 |
+| Achieved occupancy, % | 26.34 | 28.99 |
+| Theoretical occupancy, % | 33.33 | 33.33 |
+| Active threads per warp (of 32) | 10.53 | 10.36 |
+| Scheduler cycles with no eligible warp, % | 38.15 | 38.60 |
+| Eligible warps per scheduler | 1.11 | 1.09 |
+| Registers per thread | 35 | 35 |
+| Static / driver shared bytes per block | 5,376 / 1,024 | 5,376 / 1,024 |
+| Resident-block limit from shared memory | 16 | 16 |
+| DRAM throughput / peak, % | 0.56 | 0.55 |
+| L2 throughput / peak, % | 0.18 | 0.18 |
+
+Both launches used 1,024 blocks of 32 threads. Shared memory limited theoretical residency to 16 blocks, versus architectural and register limits of 24 and 48; this is not proof that occupancy alone limits performance. Nsight's inst-normalized Stall Wait values were 1.90 / 2.17, versus Short Scoreboard 0.28 / 0.34 and Long Scoreboard rounding to 0.00 in both samples. No local or shared spilling requests were reported. Low active lanes and scheduler gaps suggest divergent DFS work and limited latency hiding, but do not identify a source-level bottleneck. The older 64-thread local-memory hypothesis should not be assumed to apply to this path.
+
+A possible next experiment is a tail-only DFS stack: omit unused stack rows before the split depth and at the leaf, retaining full-width entries, board representation and task order. This differs from discarded byte-board and packed-stack designs. Compiler allocation, correctness and matched elapsed timings must be checked; reduced memory or higher occupancy alone does not demonstrate a gain. No candidate was implemented here; production remains unchanged.
+
+The same retained harness measured the unprofiled counter including generation, allocations, JIT, warm-up, launches, synchronization, transfers, aggregation and common instrumentation, excluding startup and CUDA initialization. Hardware captures used the sections documented in the earlier elevated profiling instructions, with kernel filter `regex:Kernel_CountSharedKernelRtx4060`, skips 1 / 17 and `--kill 1`. Profiled processes therefore did not complete or validate the full count. Capture wall times were 22.009 / 37.509 s; slow-workload warnings appeared but both completed. The first controller stopped after expecting `.ncu-rep` instead of the emitted `.ncu-repz`; recovery preserved that report and captured only the remaining batch. Raw reports, hashes, commands and logs are retained locally. Desktop load, clocks and thermals were uncontrolled; two replayed batches do not establish whole-workload bottlenecks, GUI responsiveness, watchdog safety, cancellation bounds, Unique behavior or other-size/device results.
+
 ## All-mode adjacent-row-swap pilot (2026-12-21)
 
 A limited traversal candidate swapped the first two unfinished rows after each prefix when neither was the last row and neither crossed the side-pruning boundary (`bound2`). Logical stack levels remained sequential; board slots and absolute diagonal shifts used physical row indices. All later rows, task generation and symmetry classification were unchanged. This tests one adjacent-row swap, not a fully alternating or adaptive traversal. The CPU completion path was unchanged and unused.
