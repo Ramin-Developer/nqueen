@@ -1,0 +1,75 @@
+diff --git a/controller.py b/controller.py
+--- a/controller.py
++++ b/controller.py
+@@ -111,7 +111,7 @@ class Protocol:
+         else:raise ValueError('unhandled phase')
+         return None
+
+-    def request(self,event,health):
++    def request(self,event,health,send=None):
+         validate_event(event)
+         if event.get('kind')!='REQUEST':raise ValueError('missing request')
+         d=event['data']
+@@ -120,8 +120,10 @@ class Protocol:
+         else:raise ValueError('unexpected request')
+         if (d.get('phase'),d.get('offset'),d.get('length'),d.get('window'))!=(phase,offset,length,window):raise ValueError('request mismatch')
+         if health() is not True:raise ValueError('health not established')
++        reply=f'GO {phase} {offset} {length} {window}\n'
++        if send is not None:send(reply)
+         self.authorizations+=1;self.phase=next_phase
+-        return f'GO {phase} {offset} {length} {window}\n'
++        return reply
+
+     def finish(self,exitcode):
+         if exitcode!=0 or self.phase!='DONE' or self.position!=len(self.expected):raise ValueError('partial stage or failed exit')
+@@ -190,6 +192,15 @@ def supervise(command,prefix,protocol,health,startup=60,silence=30,total=300,own
+             result=health(owner) if owner_factory is not None else health()
+             if p.poll() is not None:raise ValueError('owned child exited during health check')
+             return result
++        def check_deadlines():
++            now=time.monotonic()
++            if not received and now-begin>=startup:raise ValueError('startup timeout')
++            if now-begin>=total:raise ValueError('total timeout')
++            if now-last>=silence:raise ValueError('silence timeout')
++        def send_authorization(reply):
++            if p.poll() is not None:raise ValueError('owned child exited before authorization')
++            check_deadlines()
++            p.stdin.write(reply);p.stdin.flush()
+         def pump(stream,name):
+             for line in iter(stream.readline,''):q.put((name,line))
+             q.put((name,None))
+@@ -199,27 +210,26 @@ def supervise(command,prefix,protocol,health,startup=60,silence=30,total=300,own
+         while len(eof)<2 or p.poll() is None:
+             try:
+                 channel,line=q.get(timeout=.02)
++                check_deadlines()
+                 if line is None:eof.add(channel)
+                 else:
+                     (out if channel=='out' else err).write(line);(out if channel=='out' else err).flush();last=time.monotonic()
+                     if channel=='err':raise ValueError('stderr anomaly')
+                     event=json.loads(line);received=True
+                     if event.get('kind')=='REQUEST':
+-                        reply=protocol.request(event,health_check)
+-                        p.stdin.write(reply);p.stdin.flush();ctl.write(reply);ctl.flush()
++                        reply=protocol.request(event,health_check,send_authorization)
++                        ctl.write(reply);ctl.flush()
+                     else:protocol.accept(event)
+-            except queue.Empty:pass
++            except queue.Empty:
++                try:check_deadlines()
++                except ValueError as exc:reason=str(exc)
+             except Exception as exc:reason=str(exc)
+-            now=time.monotonic()
+-            if reason is None:
+-                if not received and now-begin>startup:reason='startup timeout'
+-                elif now-begin>total:reason='total timeout'
+-                elif now-last>silence:reason='silence timeout'
+             if reason:
+                 if p.poll() is None:p.kill()
+                 break
+         p.wait(timeout=10)
+         for t in threads:t.join(timeout=1)
++        p.stdin.close();p.stdout.close();p.stderr.close()
+         while not q.empty():
+             channel,line=q.get_nowait()
+             if line is not None:(out if channel=='out' else err).write(line)
