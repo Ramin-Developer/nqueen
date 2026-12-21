@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Integrated tail-stack GPU profile**: four N=19 All/Unique kernel-replay captures showed low active lanes and scheduler gaps; separate complete counts matched. These observations motivate further investigation, not a claimed speedup. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
+
 - **N=21 tail-stack comparison**: two matched pairs per mode at 8,192 tasks per batch returned canonical counts but showed no speedup over the existing static stack. Production remains unchanged; the default 32,768-task configuration was not compared. See `NQueen.GpuSpike/README.md`.
 
 - **RTX 4060 tail-only GPU stack**: use dynamic shared storage only for unfinished non-leaf rows in All/Unique at N=4–20; keep N=21, other-device paths and conservative fallback guards unchanged. Three matched pairs per mode repeated the N=19 gain and measured 4.40% / 4.88% lower N=20 All / Unique counter means, with canonical counts and cancellation/fallback controls. GUI responsiveness and watchdog safety are not established; see `NQueen.GpuSpike/README.md`.

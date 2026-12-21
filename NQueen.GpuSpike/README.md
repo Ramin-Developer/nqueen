@@ -24,6 +24,29 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Integrated tail-stack profile (2026-12-21)
+
+Nsight Compute 2026.4.1 profiled the integrated `Kernel_CountTailSharedKernelRtx4060` built from merged source at `20c1a3d`. Windows WDDM, RTX 4060 / driver 610.88, ILGPU 1.5.3, .NET 11 Release, N=19, depth 6, 100% GPU tasks, 32,768 tasks per batch and 32 threads per group. The already-elevated session did not change counter permissions, drivers or watchdog settings. Visual Studio's available profiler interface did not expose CUDA hardware counters, so Nsight was used locally. Recognizable competing GPU workloads were checked before each phase, but desktop activity, clocks and thermals were not controlled.
+
+Separate unprofiled complete runs returned canonical All 4,968,057,848 and Unique 621,012,754, each with 1,158,842 tasks and 36 batches. Four subsequent kernel-replay captures selected the first and 17th full batches separately for each mode, after skipping the warm-up. Each captured launch had 1,024 blocks of 32 threads. The profiled processes were intentionally stopped after capture (`--kill 1`); they did not validate full counts. The loaded GPU DLL SHA-256 was `40C0798C7380C16897F1EAB5282489F0A67648C363C7F861497F2ABC4C72471D`; binary and harness hashes were checked around captures.
+
+| Metric | All batch 1 | All batch 17 | Unique batch 1 | Unique batch 17 |
+|---|---:|---:|---:|---:|
+| Replay passes | 22 | 24 | 22 | 24 |
+| Replay duration, ms | 124.38 | 196.89 | 120.05 | 188.87 |
+| Achieved occupancy, % | 31.80 | 33.42 | 31.24 | 33.56 |
+| Active threads per warp (of 32) | 10.56 | 10.47 | 10.56 | 10.47 |
+| Scheduler cycles with no eligible warp, % | 29.69 | 31.65 | 29.75 | 31.58 |
+| Eligible warps per scheduler | 1.53 | 1.44 | 1.54 | 1.44 |
+| Stall Wait, instruction-normalized | 1.82 | 2.08 | 1.82 | 2.08 |
+| Stall Branch Resolving, instruction-normalized | 0.71 | 0.70 | 0.71 | 0.70 |
+| DRAM throughput / peak, % | 0.57 | 0.58 | 0.57 | 0.58 |
+| L2 throughput / peak, % | 0.18 | 0.19 | 0.19 | 0.19 |
+
+All four reported 34 registers per thread, 39.58% theoretical occupancy, and a shared-memory residency limit of 19 blocks/SM versus architectural and register limits of 24 and 48. Reported static / dynamic / driver shared memory per block was 2.69 / 1.54 / 1.02 kB, rounded by Nsight. Historical static-stack captures above/below used a different binary and were not interleaved; their lower occupancy does not by itself establish the cause of the earlier measured elapsed-time change. Replay durations are not normal application timings.
+
+The roughly 10.5 active lanes and scheduler gaps motivate measuring per-task work imbalance and divergence within warps before choosing a new task-order or traversal experiment. Low DRAM/L2 throughput in these samples does not suggest prioritizing bulk memory bandwidth. Neither observation proves a root cause or a speedup; earlier task-grouping experiments were unsuccessful and should not simply be repeated. Four selected replayed batches on one device do not establish whole-workload behavior, GUI responsiveness, cancellation bounds, or watchdog safety. The two-second host-observed batch stop check applies only after synchronization, excludes warm-up, and cannot interrupt a running batch. Seven synthetic monitor controls passed; raw binary reports, commands, logs and identities are retained in ignored local artifacts. Production remains unchanged.
+
 ## N=21 tail-stack comparison (2026-12-21)
 
 A local candidate extended the existing RTX 4060 tail-stack dispatch from N=20 to N=21; its source otherwise matched production at `145a947`. Production retained its static N=21 stack. Both builds used the same isolated project and harness. Release, RTX 4060 / driver 610.88, ILGPU 1.5.3, .NET 11, depth 6, 100% GPU tasks, 32-thread groups and **8,192 tasks per batch**, rather than the application's 32,768. Two fresh-process sequential pairs per mode ran in production/candidate then candidate/production order, All then Unique within each round. Each of the eight runs returned canonical All 314,666,222,712 or Unique 39,333,324,973, using 2,778,575 tasks and 340 batches.
