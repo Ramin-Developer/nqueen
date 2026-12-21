@@ -65,6 +65,10 @@ def validate(document, pid, before_ticks, after_ticks, received_utc):
         arrival = sample['arrivalTicks']
         if isinstance(arrival, bool) or not isinstance(arrival, int) or not last_arrival < arrival <= b:
             raise ValueError('invalid sample arrival')
+        elapsed_utc = (stamp - start).total_seconds()
+        elapsed_monotonic = (arrival - a) / frequency
+        if abs(elapsed_utc - elapsed_monotonic) > 1:
+            raise ValueError('sample timestamp disagrees with arrival clock')
         last_arrival = arrival
         count = sample['selectedCount']
         if isinstance(count, bool) or not isinstance(count, int) or count <= 0:

@@ -95,6 +95,18 @@ class CollectorTests(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises((ValueError, KeyError, TypeError)):
                 check(data)
 
+    def test_sample_and_arrival_clocks(self):
+        data = document()
+        data['samples'][1]['arrivalTicks'] = 3100
+        self.assertEqual(3100, check(data)['samples'][1]['arrivalTicks'])
+        data['samples'][1]['arrivalTicks'] = 3101
+        with self.assertRaisesRegex(ValueError, 'sample timestamp disagrees with arrival clock'):
+            check(data)
+        data = document()
+        data['samples'][1].update(utc='2026-01-01T00:00:02.200+00:00', arrivalTicks=1201)
+        with self.assertRaisesRegex(ValueError, 'sample timestamp disagrees with arrival clock'):
+            check(data)
+
     def test_rejects_incomplete_adapter_identity(self):
         for key in ('uuid', 'pci', 'luid', 'physical'):
             with self.subTest(key=key):
