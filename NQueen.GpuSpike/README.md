@@ -24,6 +24,20 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## N=19 GPU-counter cancellation observations (2026-12-21)
+
+Pristine production depth 6 and the complete eight-child selective prototype were tested on the RTX 4060 / driver 610.88 with the same instrumented harness, 100% GPU share and 32,768-task batches. A dedicated thread requested cancellation after a nominal delay from the first completed batch callback. Each table cell is one fresh process; times run from the registered token callback to the counter throwing `OperationCanceledException`, including counter-owned buffer unwinding but excluding explicit accelerator and context disposal.
+
+| Requested delay after first batch | Production All, ms | Selective All, ms | Production Unique, ms | Selective Unique, ms |
+|---:|---:|---:|---:|---:|
+| 30 ms | 107.4 | 342.6 | 110.7 | 341.4 |
+| 75 ms | 63.3 | 292.5 | 57.6 | 288.9 |
+| 120 ms | 20.1 | 243.8 | 33.1 | 236.0 |
+
+All 12 trials threw with the matching token and returned no partial result. Four pre-cancel controls threw with no measured batch callbacks; four post-completion controls returned canonical N=19 counts. CPU partition checks passed 19/19, and small CUDA checks passed 40/40 across both variants for N=4–12 and 14, including partial batches and actual candidate splits. These checks reuse existing symmetry logic. Both GPU DLL hashes matched the previous pristine comparison; the selective entry point already accepted a token but is internal and has no production progress callback.
+
+Signals fell within reconstructed host launch-and-synchronization envelopes, but actual GPU instruction overlap was not established: the batch callback runs after synchronization, and host preemption may precede it. The variants' second batches differ in work; scheduling and instrumentation affect timing. No later batch callback appeared after each exception, while absence of further launches is supported by source control flow rather than direct device tracing. Explicit accelerator disposal after the exception took 17.6–61.7 ms and context disposal 0.47–0.71 ms, separately from the table. These observations are not latency bounds or watchdog-safety guarantees. GUI cancellation, other devices and N=20/21 were not tested. Production remains unchanged; raw timing and control records are local artifacts.
+
 ## Selective depth-5 versus pristine production at N=19 (2026-12-21)
 
 The eight-child selective prototype was compared with pristine production depth 6 at `89cff6d` on RTX 4060 / driver 610.88, ILGPU 1.5.3 and .NET runtime 11.0.1. Six fresh GPU-only processes per variant and mode ran sequentially in interleaved rounds with 32,768-task batches. All 24 returned canonical counts: All 4,968,057,848 and Unique 621,012,754. Production GPU sources matched their Git blobs. Each process checked its loaded DLL path and SHA-256: production `484BAB0C6A91EBE5A4085DFD1E811312E41DF8E3D4B047C269635F2C52090ADF`; selective `3DA7EAEB1461D04395E13C51D8D1B39AA0EB348C1F7789F36EE06A2A469A613A`.
