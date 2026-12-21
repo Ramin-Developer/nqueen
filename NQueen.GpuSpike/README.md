@@ -24,6 +24,21 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## All-mode adjacent-row-swap pilot (2026-12-21)
+
+A limited traversal candidate swapped the first two unfinished rows after each prefix when neither was the last row and neither crossed the side-pruning boundary (`bound2`). Logical stack levels remained sequential; board slots and absolute diagonal shifts used physical row indices. All later rows, task generation and symmetry classification were unchanged. This tests one adjacent-row swap, not a fully alternating or adaptive traversal. The CPU completion path was unchanged and unused.
+
+The Release pilot used RTX 4060 / driver 610.88, ILGPU 1.5.3, .NET 11, 100% GPU tasks, depth 6, 32-thread groups and 32,768-task batches. Baseline sources matched production at `0e02a28`; both variants were rebuilt in isolated projects. Three fresh-process pairs ran sequentially in production/candidate, candidate/production, production/candidate order, with no adaptive continuation. All six returned the canonical N=19 All count 4,968,057,848, with 1,158,842 tasks and 36 batches each.
+
+| Configuration | Counter samples, ms | Counter mean ± sample SD, ms | Worst observed batch, ms |
+|---|---|---:|---:|
+| Production | 6,075.875; 6,081.840; 6,071.350 | 6,076.355 ± 5.262 | 267.882 |
+| Adjacent-row swap | 7,514.739; 7,542.972; 7,576.521 | 7,544.744 ± 30.929 | 336.345 |
+
+The candidate mean was 24.17% higher, so this candidate was discarded; production remains unchanged. This limited negative result does not rule out other row orders or different All traversals. Both variants passed 20 small-board All CUDA checks each (N=4–12 and 14, depths 2 and 6, 127-task batches including partial batches), plus one N=18 All gate each. These checks reuse existing symmetry logic rather than independently proving it. The monitor passed seven synthetic success/failure/timeout checks before GPU runs.
+
+The same harness measured both counter calls, including generation, allocations, JIT, warm-up, launches, synchronization, transfers, aggregation and common instrumentation; startup and CUDA initialization were excluded. Callback and heartbeat overhead were not calibrated; desktop load, clocks and thermals were uncontrolled. Batch maxima exclude warm-up and include host/driver scheduling, so they do not establish watchdog safety or cancellation latency. Unique, GUI behavior, cancellation, N=20/21 and other devices were not tested. Source, hashes, commands, raw logs and verified records are retained in local experiment artifacts. The resumed experiment used the responsive PowerShell tool instead of the previously nonresponsive VS terminal route.
+
 ## Selective depth-5 batch sizing at N=19 (2026-12-21)
 
 On RTX 4060 / driver 610.88, ILGPU 1.5.3 and .NET runtime 11.0.1, the eight-child selective prototype was compared with pristine production and a candidate capped at 16,384 tasks only for its depth-5 group. Both references and the candidate's depth-6 group used 32,768 tasks. Six fresh GPU-only processes per variant and mode ran sequentially in interleaved rounds. All 36 returned canonical All 4,968,057,848 or Unique 621,012,754.
