@@ -24,6 +24,19 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## N=19 row-domain work predictor (2026-12-21)
+
+A CPU-only feasibility study used the retained depth-6 N=19 per-task iteration data below; no GPU workload or production change was made. Before evaluating the data, a distinct score was chosen: for each remaining row, count squares not attacked by the prefix's existing queens, ignoring future queens and symmetry pruning, then sum `log(1 + count)` across rows. The score is a rough estimate, not a subtree count. Tasks were sorted by score within their existing 32,768-task batches. Odd-numbered batches were designated exploratory and even-numbered batches held out; this is a split within one recorded run, not an independent board size or workload.
+
+| N=19 batches | Change in 32-lane lifetime model | Exact-work oracle | Heaviest-tenth recall |
+|---|---:|---:|---:|
+| Odd, exploratory | -1.06% | -36.35% | 45.23% |
+| Even, held out | -2.31% | -36.33% | 44.47% |
+
+The model sums the maximum measured iteration count in each consecutive 32-task group; lower is better. The exact-work order requires already knowing the answer and is an unavailable oracle. Neither the model nor recall measures GPU runtime, divergence or watchdog safety. The original and oracle totals agree with the prior model. The first analysis used ascending oracle order, which mishandled the padded final group; the corrected descending oracle and initial output were both retained. Predictor ordering stayed ascending throughout.
+
+Three fresh CPU-only Release processes regenerated all 1,158,842 prefixes using the retained baseline assembly and produced byte-identical predictions and permutations. Generation took 96–101 ms, scoring 17.8–20.9 ms, and score copying, index creation and per-batch sorting 116.0–118.9 ms; these are indicative host timings, not matched end-to-end comparisons. Setup, validation, and diagnostic file I/O were outside those measured regions. The analysis verified every batch is a permutation sorted by score; an independent square-by-square calculation checked 135 scores including batch boundaries. The work data and generator still share production logic, and no new solver counts were run. The modest modeled gain and preprocessing cost do not yet justify a GPU candidate; stronger predictors or a different safe partition remain open. Local source, both analyses and binary outputs are retained under ignored experiment artifacts.
+
 ## Border and queue feasibility pilot (2026-12-21)
 
 Inspired by the documented combination of border decomposition, orientation and persistent scheduling in the external project referenced below, this pilot extended our own earlier All-only border prototype. It always reversed each canonical border, used depth-3 prefixes, and independently added a per-thread atomic work queue reset for each synchronized batch. The queue launched up to one 64-thread block per reported SM; fixed assignment used the same decomposition and kernel body. This is not a reproduction of the other project: notably, the decomposition, queue configuration, DFS state, reduction and GPU toolchain differ. No external source was copied. Neither variant is integrated into the application.
