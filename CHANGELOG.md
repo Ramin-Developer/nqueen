@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU selective-depth production comparison**: the experimental candidate averaged 2.45–2.64% faster at N=19 than pristine production in six repetitions per mode, but had over four times longer observed batches. Counts matched; production remains unchanged. See `NQueen.GpuSpike/README.md`.
+
 - **GPU selective-depth N=19 comparison**: six matched repetitions per mode returned canonical counts and averaged about 3% faster than an experimental depth-6 reference, with much longer observed batches. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
 
 - **GPU selective-depth N=18 repeat**: six matched repetitions per mode showed lower mean counter times versus an experimental depth-6 reference but did not meet the earlier batch-duration target. Counts matched; production remains unchanged. See `NQueen.GpuSpike/README.md`.
