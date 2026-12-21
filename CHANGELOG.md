@@ -6,7 +6,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-- **GPU pilot CPU preparation**: isolated controller and liveness simulations passed, but per-process compute telemetry was unavailable and the GPU pilot remains locked and untested. See `NQueen.GpuSpike/README.md`.
+- **GPU pilot CPU preparation**: isolated controller, liveness and synthetic N=10 input/output checks passed, but per-process compute telemetry was unavailable and the GPU pilot remains locked and untested. See `NQueen.GpuSpike/README.md`.
 
 - **GPU predictor identity checks**: CPU task regeneration and small-board mapping controls passed, but the old GPU trace lacks captured task states. The staged GPU pilot stopped at preflight because display idleness could not be established; no GPU workload ran. See `NQueen.GpuSpike/README.md`.
 
