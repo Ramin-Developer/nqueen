@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU tail-stack pilot**: an isolated full-width tail-only stack averaged 4.75% / 3.96% lower N=19 All / Unique counter time in three matched pairs per mode. Counts matched, and Nsight verified lower shared allocation and a higher residency limit. Production remains unchanged pending broader validation; see `NQueen.GpuSpike/README.md`.
+
 - **Production 32-thread GPU profile**: two N=19 All Nsight captures identify shared-memory-limited theoretical residency and low active lanes; a separate full run returned the canonical count. A tail-only stack is a follow-up hypothesis, not a demonstrated gain. Production remains unchanged; see `NQueen.GpuSpike/README.md`.
 
 - **GPU All traversal pilot**: an adjacent-row-swap candidate matched tested counts but averaged 24.17% slower than production in three N=19 All pairs. The candidate was discarded; production remains unchanged. See `NQueen.GpuSpike/README.md`.
