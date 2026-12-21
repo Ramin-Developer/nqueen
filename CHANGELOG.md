@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU All traversal pilot**: an adjacent-row-swap candidate matched tested counts but averaged 24.17% slower than production in three N=19 All pairs. The candidate was discarded; production remains unchanged. See `NQueen.GpuSpike/README.md`.
+
 - **GPU selective-depth batch sizing**: halving only the selective prototype's depth-5 batch size shortened observed N=19 batches but was slower than both production and the original selective configuration in six repetitions per mode. Counts matched; production remains unchanged. See `NQueen.GpuSpike/README.md`.
 
 - **GPU cancellation observations**: bounded N=19 counter trials returned matching cancellation exceptions with no partial result; the selective candidate responded more slowly under the tested schedule. These observations do not establish GUI latency or watchdog safety. See `NQueen.GpuSpike/README.md`.
