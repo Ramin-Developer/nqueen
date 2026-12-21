@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **RTX 4060 tail-only GPU stack**: use dynamic shared storage only for unfinished non-leaf rows in All/Unique at N=4–20; keep N=21, other-device paths and conservative fallback guards unchanged. Three matched pairs per mode repeated the N=19 gain and measured 4.40% / 4.88% lower N=20 All / Unique counter means, with canonical counts and cancellation/fallback controls. GUI responsiveness and watchdog safety are not established; see `NQueen.GpuSpike/README.md`.
+
 - **GPU tail-stack pilot**: an isolated full-width tail-only stack averaged 4.75% / 3.96% lower N=19 All / Unique counter time in three matched pairs per mode. Counts matched, and Nsight verified lower shared allocation and a higher residency limit. Production remains unchanged pending broader validation; see `NQueen.GpuSpike/README.md`.
 
 - **Production 32-thread GPU profile**: two N=19 All Nsight captures identify shared-memory-limited theoretical residency and low active lanes; a separate full run returned the canonical count. A tail-only stack is a follow-up hypothesis, not a demonstrated gain. Production remains unchanged; see `NQueen.GpuSpike/README.md`.

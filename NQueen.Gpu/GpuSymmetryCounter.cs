@@ -11,6 +11,7 @@ internal static class GpuSymmetryCounter
     internal const int DefaultBatchSize = 32768;
     private const int SharedGroupSize = 128;
     private const int Rtx4060SharedGroupSize = 32;
+    private const int MaxTailStackN = 20;
 
     internal static int GetSharedGroupSize(string acceleratorName, AcceleratorType acceleratorType) =>
         acceleratorType == AcceleratorType.Cuda &&
@@ -117,10 +118,16 @@ internal static class GpuSymmetryCounter
             {
                 if (sharedGroupSize == Rtx4060SharedGroupSize)
                 {
+                    // N=21 retains the measured static-stack path pending separate validation.
+                    bool useTailStack = n <= MaxTailStackN;
                     var kernel = accelerator.LoadStreamKernel<
-                        ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int, int>(CountSharedKernelRtx4060);
+                        ArrayView<uint>, ArrayView<ulong>, ArrayView<uint>, ArrayView<int>, ArrayView<ulong>, int, uint, int, int, int, int, int>(
+                            useTailStack ? CountTailSharedKernelRtx4060 : CountSharedKernelRtx4060);
+                    var stackMemory = useTailStack
+                        ? SharedMemoryConfig.RequestDynamic<uint>(Math.Max(1, n - 1 - depth) * sharedGroupSize)
+                        : default;
                     launch = (length, offset) => kernel(
-                        new KernelConfig((length - 1) / sharedGroupSize + 1, sharedGroupSize),
+                        new KernelConfig((length - 1) / sharedGroupSize + 1, sharedGroupSize, stackMemory),
                         metadata.View, states.View, boards.View, taskMap.View, output.View, n, (1u << n) - 1u, depth, offset, taskCount, unique ? 1 : 0, length);
                 }
                 else
@@ -287,12 +294,26 @@ internal static class GpuSymmetryCounter
         CountKernelCore(index, metadata, states, prefixes, taskIndices, output, n, mask, depth, offset, taskCount, unique, stack, Rtx4060SharedGroupSize, lane, board, Rtx4060SharedGroupSize, lane);
     }
 
+    private static void CountTailSharedKernelRtx4060(
+        ArrayView<uint> metadata, ArrayView<ulong> states, ArrayView<uint> prefixes,
+        ArrayView<int> taskIndices, ArrayView<ulong> output, int n, uint mask,
+        int depth, int offset, int taskCount, int unique, int batchLength)
+    {
+        var stack = SharedMemory.GetDynamic<uint>();
+        var board = SharedMemory.Allocate1D<uint>(MaxN * Rtx4060SharedGroupSize);
+        int lane = Group.IdxX;
+        int index = Grid.IdxX * Rtx4060SharedGroupSize + lane;
+        if (index >= batchLength)
+            return;
+        CountKernelCore(index, metadata, states, prefixes, taskIndices, output, n, mask, depth, offset, taskCount, unique, stack, Rtx4060SharedGroupSize, lane, board, Rtx4060SharedGroupSize, lane, depth);
+    }
+
     private static void CountKernelCore(
         Index1D index, ArrayView<uint> metadata, ArrayView<ulong> states,
         ArrayView<uint> prefixes, ArrayView<int> taskIndices, ArrayView<ulong> output,
         int n, uint mask, int depth, int offset, int taskCount, int unique,
         ArrayView<uint> stack, int stackStride, int stackLane,
-        ArrayView<uint> board, int boardStride, int boardLane)
+        ArrayView<uint> board, int boardStride, int boardLane, int stackFirstRow = 0)
     {
         int localIndex = (int)index;
         int mappedIndex = localIndex + offset;
@@ -349,7 +370,7 @@ internal static class GpuSymmetryCounter
                 columns ^= placed;
                 diagonalDown ^= (ulong)placed << y;
                 diagonalUp ^= (ulong)placed << (sizeE - y);
-                available = stack[y * stackStride + stackLane];
+                available = stack[(y - stackFirstRow) * stackStride + stackLane];
                 continue;
             }
 
@@ -362,13 +383,13 @@ internal static class GpuSymmetryCounter
                 columns ^= placed;
                 diagonalDown ^= (ulong)placed << y;
                 diagonalUp ^= (ulong)placed << (sizeE - y);
-                available = stack[y * stackStride + stackLane];
+                available = stack[(y - stackFirstRow) * stackStride + stackLane];
                 continue;
             }
 
             uint bit = available & (0u - available);
             available &= available - 1;
-            stack[y * stackStride + stackLane] = available;
+            stack[(y - stackFirstRow) * stackStride + stackLane] = available;
             board[y * boardStride + boardLane] = bit;
             columns |= bit;
             diagonalDown |= (ulong)bit << y;
