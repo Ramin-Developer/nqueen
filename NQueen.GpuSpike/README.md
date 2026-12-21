@@ -24,6 +24,20 @@ The host enumerates symmetry-reduced corner and side-boundary prefixes. GPU work
 
 The counter measurement includes host prefix generation, ILGPU kernel setup, device allocations, transfers, all batched kernels, and result transfer. CUDA context and accelerator initialization happen before the measured loop and are reported separately; the first counter call includes kernel compilation. The CPU baseline uses the production `BitmaskSolver` in the selected CountOnly mode with events disabled and adaptive parallel splitting. At N=21 it is a known-count lookup, not an enumeration benchmark, and no speedup is reported. The hybrid option divides prefix tasks by count, not estimated work; it is an exploratory static split, not a tuned dynamic scheduler.
 
+## Selective depth-5 threshold pilot (2026-12-21)
+
+The prior selective prototype was changed to split a depth-5 parent into all its depth-6 children only when it had at least eight symmetry-filtered legal children. This threshold was chosen before GPU timing from the N=18 fanout distribution: 39,404 of 105,541 parents (37.34%) met it, versus 101,880 (96.53%) at the prior threshold of five. Separate homogeneous-depth batches used unchanged kernels. CPU partition, metadata, state and canonical-count checks passed 34/34 tests, including N=14 subtree equality for All/Unique. The CUDA gate passed 60 canonical checks across all three variants for N=4–12 with 13-task batches and N=14 with 127-task batches, including partial batches and actual candidate splits. These tests reuse the production symmetry classifier.
+
+The Release harness used RTX 4060 / driver 610.88, ILGPU 1.5.3, .NET runtime 11.0.1, GPU-only task share and 32,768-task batches. Two fresh N=18 All processes per configuration ran sequentially in balanced order: candidate, depth 5, depth 6, depth 6, depth 5, candidate. All returned 666,090,624 and verified loaded assembly SHA-256 `CF41F13671D609CAC95E8C85EC4A03030CCD962E1D316494265FEB576F5D5F35`. References used the same experimental assembly and refactored host, not pristine production binaries. Desktop load and clocks were uncontrolled; pre-pilot GPU utilization samples were 3–8% and do not establish load during kernels.
+
+| Configuration | Tasks | Counter times, ms | Per-run maximum launch, ms |
+|---|---:|---|---|
+| Depth 5 reference | 105,541 | 902.118, 908.047 | 312.762, 317.093 |
+| Depth 6 reference | 739,154 | 1,034.411, 1,038.297 | 56.267, 56.319 |
+| Selective ≥8 candidate | 396,434 | 985.323, 974.015 | 251.892, 240.533 |
+
+Candidate mean counter time was 979.669 ms: 5.47% lower than depth 6 and 8.24% higher than depth 5. Before timing, further trials were gated on both a lower mean than depth 6 and at least 25% reduction in the worst observed batch versus depth 5. The candidate reduced the worst batch by 20.56%, so the pilot stopped; two samples are exploratory, not proof of a performance effect. Counter time includes generation, allocation, JIT, warm-up, launches and aggregation but excludes CUDA initialization; shared callback and heartbeat overhead was not separately measured. Host-observed launch times do not establish watchdog safety or cancellation latency. N=18 Unique performance, N=19–21, other devices and candidate cancellation/progress were not tested. Production is unchanged; raw logs and prototype are local artifacts.
+
 ## Selective depth-5 splitting pilot (2026-12-20)
 
 A disposable candidate retained a depth-5 prefix unless it had at least five symmetry-filtered legal children, in which case it emitted all depth-6 children instead. Separate homogeneous-depth batch sequences used the existing kernels and combined counts; small-board depth stayed capped at N−1. CPU tests checked exact partitions, metadata, board bits and state masks against existing generators for N=4–12 and 14; N=14 selected-parent counts matched their child sums in both modes. A 34-test CPU suite passed before an instrumentation-only change, and the CUDA gate passed 54 canonical N=4–12 All/Unique checks across all three variants with 13-task batches. These checks reuse the production symmetry classifier; they are not an independent proof.
