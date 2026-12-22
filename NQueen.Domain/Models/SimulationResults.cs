@@ -5,15 +5,12 @@ public class SimulationResults
     // Preferred constructor: pass the real totalSolutions even if 'solutions' is truncated.
     public SimulationResults(IEnumerable<Solution> solutions,
         ulong totalSolutions, double ElapsedTimeInSec)
-        : this(solutions, totalSolutions, ElapsedTimeInSec, inferred: false)
+        : this(solutions, (ulong?)totalSolutions, ElapsedTimeInSec)
     { }
 
     // Legacy constructor (kept): total inferred from the (possibly truncated) solutions list.
     public SimulationResults(IEnumerable<Solution> solutions, double ElapsedTimeInSec)
-        : this(solutions,
-               solutions is ICollection<Solution> collection ? (ulong)collection.Count : (ulong)solutions.Count(),
-               ElapsedTimeInSec,
-               inferred: true)
+        : this(solutions, null, ElapsedTimeInSec)
     { }
 
     public IReadOnlyList<Solution> Solutions { get; }
@@ -28,12 +25,12 @@ public class SimulationResults
     public bool IsTruncated => SolutionsCount > (ulong)Solutions.Count;
 
     private SimulationResults(IEnumerable<Solution> solutions,
-        ulong totalSolutions, double ElapsedTimeInSec, bool inferred)
+        ulong? totalSolutions, double ElapsedTimeInSec)
     {
         var list = solutions.ToList();
         Solutions = list;
-        SolutionsCount = totalSolutions;
+        SolutionsCount = totalSolutions ?? (ulong)list.Count;
         this.ElapsedTimeInSec = ElapsedTimeInSec;
-        IsTotalInferred = inferred;
+        IsTotalInferred = !totalSolutions.HasValue;
     }
 }

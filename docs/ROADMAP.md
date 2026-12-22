@@ -67,6 +67,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Result snapshot consistency**: infer solution totals from the retained snapshot without re-enumerating lazy sequences.
 - **CPU in-flight cancellation**: canceled sample and visualization phases skip final counting, preserve retained samples with an inferred count when needed, and do not report completion afterward.
 - **CPU pre-cancellation**: canceled calls return empty without notifications at dispatch, including fast and lookup paths; validation and GPU routing remain unchanged.
 - **CPU cancellation controls**: pre-canceled N=18 All/Unique and solver reuse are tested; six dedicated-thread observations returned partial counts but do not explain the prior failure or establish a cancellation bound.
