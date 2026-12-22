@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **One-launch diagnostic kernel**: add an unconnected 32-lane ILGPU write kernel and verify it on the CPU backend; the live control and its safety prerequisites remain unimplemented.
+
 - **CUDA identity validation**: reject malformed or nil UUIDs, malformed or zero LUIDs and invalid node-mask or filter metadata in the metadata-only probe; validation was CPU-only.
 
 - **ILGPU identity investigation**: document a source-based device-handle binding lead and enumeration limitations; no live identity binding or GPU control was performed.
