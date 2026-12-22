@@ -30,6 +30,31 @@ public class SimulationResultsTests
         results.IsTotalInferred.ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Constructor_EnumeratesLazySolutionsOnce(bool inferTotal)
+    {
+        int enumerations = 0;
+        var solution = MakeSolution(1);
+        IEnumerable<Solution> LazySolutions()
+        {
+            enumerations++;
+            if (enumerations == 1)
+                yield return solution;
+        }
+
+        var results = inferTotal
+            ? new SimulationResults(LazySolutions(), ElapsedTimeInSec: 0.25)
+            : new SimulationResults(LazySolutions(), totalSolutions: 5UL, ElapsedTimeInSec: 0.25);
+
+        enumerations.ShouldBe(1);
+        results.Solutions.ShouldHaveSingleItem().ShouldBeSameAs(solution);
+        results.SolutionsCount.ShouldBe(inferTotal ? 1UL : 5UL);
+        results.IsTotalInferred.ShouldBe(inferTotal);
+        results.IsTruncated.ShouldBe(!inferTotal);
+    }
+
     [Fact]
     public void IsTruncated_True_WhenTotalExceedsMaterializedList()
     {
