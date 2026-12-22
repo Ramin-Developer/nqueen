@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CPU PDH query timing**: capture the first-counter query timestamp and document a post-reboot CPU-only comparison; GPU measurement intervals and attribution remain unverified.
+
 - **CPU-only telemetry consistency**: reject synthetic or collected owner churn exceeding selected-adapter churn; GPU discovery and attribution remain unverified.
 
 - **All-mode sample cap**: honor the configured positive display cap for CPU materialization and solution notifications below the lookup threshold.

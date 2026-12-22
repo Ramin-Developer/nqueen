@@ -31,6 +31,7 @@ public sealed class ReadOnlyPdhCpuRate : IDisposable
         public long AfterTicks { get; set; }
         public string BeforeUtc { get; set; }
         public string AfterUtc { get; set; }
+        public long QueryFileTime { get; set; }
         public uint RawStatus { get; set; }
         public long RawFileTime { get; set; }
         public long RawFirst { get; set; }
@@ -45,7 +46,7 @@ public sealed class ReadOnlyPdhCpuRate : IDisposable
     [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
     static extern uint PdhAddEnglishCounterW(IntPtr query, string path, UIntPtr userData, out IntPtr counter);
     [DllImport("pdh.dll")]
-    static extern uint PdhCollectQueryData(IntPtr query);
+    static extern uint PdhCollectQueryDataWithTime(IntPtr query, out long timestamp);
     [DllImport("pdh.dll")]
     static extern uint PdhGetRawCounterValue(IntPtr counter, out uint type, out RawCounter raw);
     [DllImport("pdh.dll")]
@@ -77,9 +78,10 @@ public sealed class ReadOnlyPdhCpuRate : IDisposable
         var result = new Observation();
         result.BeforeUtc = DateTimeOffset.UtcNow.ToString("o");
         result.BeforeTicks = Stopwatch.GetTimestamp();
-        Check(PdhCollectQueryData(query), "PdhCollectQueryData");
+        Check(PdhCollectQueryDataWithTime(query, out long queryFileTime), "PdhCollectQueryDataWithTime");
         result.AfterTicks = Stopwatch.GetTimestamp();
         result.AfterUtc = DateTimeOffset.UtcNow.ToString("o");
+        result.QueryFileTime = queryFileTime;
         uint type;
         RawCounter raw;
         Check(PdhGetRawCounterValue(counter, out type, out raw), "PdhGetRawCounterValue");

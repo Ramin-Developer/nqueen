@@ -8,7 +8,7 @@ try {
         counter = '\Processor(_Total)\% Processor Time'
         frequency = [System.Diagnostics.Stopwatch]::Frequency
         samples = $samples
-        note = 'CPU rate control only; host call brackets and raw timestamps do not establish GPU measurement intervals or authorize GPU work.'
+        note = 'CPU rate control only; host call brackets and raw timestamps do not establish GPU measurement intervals or authorize GPU work. Query time describes the first counter, not each instance.'
     } | ConvertTo-Json -Depth 4
 }
 finally { $query.Dispose() }
