@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CPU pre-cancellation**: return an empty result without notifications when a CPU solver call is already canceled at dispatch, including fast and lookup paths; preserve input validation and GPU behavior.
+
 - **CPU count cancellation controls**: test pre-canceled N=18 All/Unique calls and subsequent solver reuse; document six dedicated-thread observations and their limits. See `NQueen.Benchmarking/README.md`.
 
 - **CPU depth-specialization experiment**: recorded matched N=18 results; no speedup was established, so the candidate was not merged. A separate baseline cancellation check was inconclusive. See `NQueen.Benchmarking/README.md`.
