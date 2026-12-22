@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CUDA device identity control**: compare a single CUDA device's UUID and LUID with NVIDIA/DXGI metadata; GPU activity and attribution remain unverified.
+
 - **CPU and GPU investigation**: document an inconclusive small-board scheduling control and CUDA driver compatibility guidance; no optimization or GPU attribution was established.
 
 - **CUPTI local inventory**: found bundled DLLs in Nsight Compute without loading them; compatibility and GPU attribution remain unverified.
