@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **All-mode sample cap**: honor the configured positive display cap for CPU materialization and solution notifications below the lookup threshold.
+
 - **Result snapshot protection**: expose retained solution references through a read-only collection so callers cannot change the snapshot independently of its count.
 
 - **Result snapshot consistency**: infer solution counts from the retained snapshot, enumerating lazy solution sequences only once.

@@ -39,7 +39,7 @@ public partial class BitmaskSolver
         int N = BoardSize;
         // Always collect at least one sample regardless of
         // _capEnabled (uncapped test solvers still need solutions in the result).
-        int cap = Math.Max(1, SimulationSettings.MaxDisplayedCount);
+        int cap = Math.Max(1, _maxDisplayedCount);
         CollectAllSampleSolutionsDFS(N, cap);
 
         if (IsCancellationRequested) return;
