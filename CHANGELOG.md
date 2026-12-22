@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CUPTI local inventory**: found bundled DLLs in Nsight Compute without loading them; compatibility and GPU attribution remain unverified.
+
 - **CUDA timing source assessment**: document CUPTI activity records as an untested option for owned-kernel timing; GPU counter coverage and competing-work attribution remain unverified.
 
 - **CPU PDH query timing**: capture the first-counter query timestamp and document a post-reboot CPU-only comparison; GPU measurement intervals and attribution remain unverified.

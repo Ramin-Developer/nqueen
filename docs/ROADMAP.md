@@ -67,6 +67,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **CUPTI local inventory**: Nsight Compute contains CUPTI DLLs; standalone compatibility, device attribution and GPU telemetry remain unverified.
 - **CUDA timing source assessment**: CUPTI activity records may provide owned-kernel timing, but require validation and do not resolve competing-work attribution; no trace ran.
 - **CPU PDH query timing**: a fixed-counter query timestamp differed from host UTC by approximately the local offset; per-instance GPU intervals remain unverified.
 - **CPU-only telemetry consistency**: reject owner churn exceeding returned selected-adapter churn; GPU discovery and attribution remain unverified.
