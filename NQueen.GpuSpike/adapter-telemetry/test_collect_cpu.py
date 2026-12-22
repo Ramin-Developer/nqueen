@@ -43,7 +43,8 @@ class CollectorTests(unittest.TestCase):
 
     def test_synthetic_instance_start_and_exit_are_reported(self):
         data = document()
-        data['samples'][1]['owned'] = [record()]
+        data['samples'][1].update(selectedCount=4, added=1, owned=[record()])
+        data['samples'][2].update(selectedCount=3, removed=1)
         result = check(data)
         self.assertEqual([{'added': 1, 'removed': 0}, {'added': 0, 'removed': 1}], result['ownedInstanceChanges'])
         self.assertIn('lack a verified baseline', result['interpretation'])
@@ -56,6 +57,47 @@ class CollectorTests(unittest.TestCase):
         data['samples'][2]['removed'] = 0
         with self.assertRaisesRegex(ValueError, 'inconsistent instance churn'):
             check(data)
+
+    def test_rejects_owner_churn_exceeding_adapter_churn(self):
+        for transition, change in ((1, 'added'), (2, 'removed')):
+            with self.subTest(transition=transition, change=change):
+                data = document()
+                data['samples'][1]['owned'] = [record()]
+                other = 2 if transition == 1 else 1
+                data['samples'][other].update(added=1, removed=1)
+                with self.assertRaisesRegex(ValueError, 'owner churn exceeds adapter churn'):
+                    check(data)
+
+    def test_owner_replacement_with_matching_adapter_churn(self):
+        data = document()
+        data['samples'][0]['owned'] = [record(0)]
+        data['samples'][1].update(added=1, removed=1, owned=[record(1)])
+        data['samples'][2]['owned'] = [record(1)]
+        result = check(data)
+        self.assertEqual([{'added': 1, 'removed': 1}, {'added': 0, 'removed': 0}], result['ownedInstanceChanges'])
+
+    def test_owner_churn_can_be_less_than_adapter_churn(self):
+        data = document()
+        first = record()
+        differently_cased = record()
+        differently_cased['instance'] = differently_cased['instance'].upper()
+        data['samples'][0]['owned'] = [first]
+        data['samples'][1].update(added=1, removed=1, owned=[differently_cased])
+        data['samples'][2]['owned'] = [first]
+        result = check(data)
+        self.assertEqual([{'added': 0, 'removed': 0}, {'added': 0, 'removed': 0}], result['ownedInstanceChanges'])
+
+    def test_owner_churn_cannot_exceed_nonzero_adapter_churn(self):
+        for transition in (1, 2):
+            with self.subTest(transition=transition):
+                data = document()
+                data['samples'][1].update(added=1, removed=1, owned=[record(0), record(1)])
+                data['samples'][2].update(added=2, removed=2)
+                if transition == 2:
+                    data['samples'][1].update(added=2, removed=2)
+                    data['samples'][2].update(added=1, removed=1)
+                with self.assertRaisesRegex(ValueError, 'owner churn exceeds adapter churn'):
+                    check(data)
 
     def test_rejects_reused_or_missing_owner_identity(self):
         for before, after in ((1, 2), (0, 0)):
