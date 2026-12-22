@@ -67,6 +67,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **CUDA identity recheck**: metadata-only CUDA and NVIDIA/DXGI UUID and LUID matched; no kernel ran and ILGPU selection and attribution remain unverified.
 - **Read-only telemetry control**: three CPU-child samples returned 403 selected-adapter instances with no returned-path churn; CUDA visibility and dynamic discovery remain unverified.
 - **Diagnostic outcome evidence**: an unconnected fake-backend runner reserves a new file before execution and records outcomes and bounded readback, including mismatches; incomplete or missing evidence remains inconclusive and cannot authorize GPU work.
 - **Diagnostic validation evidence**: fake-backend host snapshots distinguish readback and final identity verification boundaries; incomplete phases and completed checks do not authorize a live run or establish overall success.

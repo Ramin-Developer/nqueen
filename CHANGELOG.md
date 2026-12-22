@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CUDA identity recheck**: a metadata-only CUDA and NVIDIA/DXGI comparison matched; ILGPU selection and GPU telemetry attribution remain unverified.
+
 - **Read-only telemetry control**: three CPU-child samples returned 403 selected-adapter instances without observed path churn; CUDA visibility and dynamic discovery remain unverified.
 
 - **Diagnostic outcome evidence**: exercise an unconnected single-use runner with fake backends that reserves a new evidence file before running and records the outcome and bounded readback, including mismatches; it remains inconclusive and cannot authorize GPU work.
