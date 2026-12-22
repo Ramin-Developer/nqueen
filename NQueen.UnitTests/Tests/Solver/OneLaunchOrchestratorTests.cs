@@ -1,3 +1,4 @@
+using System.Text.Json;
 using NQueen.GpuSpike.OneLaunchControl;
 
 namespace NQueen.UnitTests.Tests.Solver;
@@ -62,6 +63,54 @@ public class OneLaunchOrchestratorTests
         events.Length.ShouldBe((index - 3) * 2 + 1);
         events[^1].Phase.ShouldBe((DiagnosticPhase)phase);
         events[^1].Boundary.ShouldBe(PhaseBoundary.Started);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EvidenceWriter_PersistsFakeHostSnapshotWithoutOverwriting(bool failDuringLaunch)
+    {
+        var host = new OneLaunchOrchestrator(new FakeBackend { FailAt = failDuringLaunch ? 4 : -1 }, new FakeClock());
+        if (failDuringLaunch)
+            Assert.Throws<InvalidOperationException>(() => host.Run());
+        else
+            host.Run().ShouldBe(Values());
+
+        string path = Path.Combine(Path.GetTempPath(), $"nqueen-phase-{Guid.NewGuid():N}.json");
+        bool created = false;
+        try
+        {
+            PhaseEvidenceWriter.WriteNew(path, host);
+            created = true;
+            byte[] written = File.ReadAllBytes(path);
+            using var document = JsonDocument.Parse(written);
+            JsonElement root = document.RootElement;
+            root.GetProperty("kind").GetString().ShouldBe("HOST_PHASE_SNAPSHOT");
+            root.GetProperty("assessment").GetString().ShouldBe("INCONCLUSIVE");
+            root.GetProperty("authorization").GetString().ShouldBe("NOT_AUTHORIZED");
+            root.GetProperty("timestampFrequency").GetInt64().ShouldBe(1_000);
+            JsonElement events = root.GetProperty("events");
+            events.GetArrayLength().ShouldBe(failDuringLaunch ? 3 : 8);
+            events[0].GetProperty("phase").GetString().ShouldBe("Preparation");
+            events[0].GetProperty("utc").GetDateTimeOffset().ShouldBe(FakeClock.Utc);
+            events[0].GetProperty("timestamp").GetInt64().ShouldBe(1);
+            events[events.GetArrayLength() - 1].GetProperty("boundary").GetString()
+                .ShouldBe(failDuringLaunch ? "Started" : "Completed");
+            Assert.Throws<IOException>(() => PhaseEvidenceWriter.WriteNew(path, host));
+            File.ReadAllBytes(path).ShouldBe(written);
+        }
+        finally
+        {
+            if (created) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void EvidenceWriter_ReportsMissingDirectory()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"nqueen-missing-{Guid.NewGuid():N}", "evidence.json");
+        Assert.Throws<DirectoryNotFoundException>(() => PhaseEvidenceWriter.WriteNew(path,
+            new OneLaunchOrchestrator(new FakeBackend(), new FakeClock())));
     }
 
     [Fact]
