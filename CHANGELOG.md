@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Result snapshot protection**: expose retained solution references through a read-only collection so callers cannot change the snapshot independently of its count.
+
 - **Result snapshot consistency**: infer solution counts from the retained snapshot, enumerating lazy solution sequences only once.
 
 - **CPU in-flight cancellation**: skip final counting after canceled sample or visualization phases, preserve samples with an inferred count when needed, and suppress post-cancellation completion progress.

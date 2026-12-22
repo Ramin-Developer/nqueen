@@ -55,6 +55,31 @@ public class SimulationResultsTests
         results.IsTruncated.ShouldBe(!inferTotal);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Constructor_RetainsReadOnlySnapshot(bool inferTotal)
+    {
+        var first = MakeSolution(1);
+        var second = MakeSolution(2);
+        List<Solution> source = [first];
+        var results = inferTotal
+            ? new SimulationResults(source, ElapsedTimeInSec: 0.25)
+            : new SimulationResults(source, totalSolutions: 3UL, ElapsedTimeInSec: 0.25);
+
+        source.Add(second);
+        var exposed = results.Solutions.ShouldBeAssignableTo<IList<Solution>>();
+        exposed.IsReadOnly.ShouldBeTrue();
+        Should.Throw<NotSupportedException>(() => exposed.Add(second));
+        Should.Throw<NotSupportedException>(() => exposed.Clear());
+        Should.Throw<NotSupportedException>(() => exposed[0] = second);
+
+        results.Solutions.ShouldHaveSingleItem().ShouldBeSameAs(first);
+        results.SolutionsCount.ShouldBe(inferTotal ? 1UL : 3UL);
+        results.IsTotalInferred.ShouldBe(inferTotal);
+        results.IsTruncated.ShouldBe(!inferTotal);
+    }
+
     [Fact]
     public void IsTruncated_True_WhenTotalExceedsMaterializedList()
     {
