@@ -66,6 +66,23 @@ On Windows 11 / i7-14700K / .NET 11.0.1, the N=18 All CountOnly parallel benchma
 
 An instrumented N=15 Unique materialize/count-only test passed and showed time in the symmetry-class backtracking path. Its instrumentation elapsed-time percentages include nested recursive calls and do not establish a specific optimization or uninstrumented speedup. The instrumented test compared two solver counts rather than checking a canonical value. No GPU workload was run. Obtain matched before/after measurements and canonical counts for the exact configurations before adopting a candidate.
 
+## CPU symmetry-boundary experiment (2026-12-22)
+
+A candidate switched non-corner symmetry-class recursion to a separate path after the `bound2` pruning row, avoiding repeated boundary checks while retaining the cancellation poll and leaf checks. The N=18 instrumented call tree identified recursion as hot but did not attribute time to those checks; recursive, parallel totals are not wall-clock shares. The candidate was not merged.
+
+On Windows 11 / i7-14700K / .NET 11.0.1, six alternating-order process pairs used Release builds of commit `04b8f49` and the candidate. Each process validated once, warmed up once, then timed three calls to the exact N=18 All CountOnly benchmark method with `Stopwatch`; every timed result was 666,090,624. These are direct timings, **not BenchmarkDotNet jobs**. The high-performance power plan and inherited environment were the same; affinity, background load and thermals were uncontrolled. N=19 was not measured.
+
+| Pair | Order | Baseline mean (ms) | Candidate mean (ms) |
+|---|---|---:|---:|
+| 1 | baseline, candidate | 3053.071 | 3036.256 |
+| 2 | candidate, baseline | 3061.610 | 3100.545 |
+| 3 | baseline, candidate | 3015.599 | 3045.169 |
+| 4 | candidate, baseline | 3028.642 | 3035.729 |
+| 5 | baseline, candidate | 3013.357 | 3030.156 |
+| 6 | candidate, baseline | 3059.041 | 3033.903 |
+
+Across process means the candidate averaged 3046.960 ms versus 3038.553 ms for baseline (+0.277%); the paired-difference sample standard deviation was 25.351 ms. This small, noisy sample establishes no speedup. Both variants matched published All and Unique counts for N=1–14 and N=18, including the exact All benchmark configuration; each passed the same 37 focused tests. N<8 does not exercise the modified recursion. A later timer-based cancellation test failed on baseline: it returned the full All count after cancellation was requested. The test did not establish when the request reached the solver; the candidate cancellation test was not run, so cancellation behavior remains unverified. No GPU workload was run.
+
 ## .NET 11 upgrade measurements
 
 The post-upgrade [.NET 10 / C# 14 vs .NET 11 / C# 15 comparison](../docs/BASELINE-RESULTS.md#net-10-vs-net-11-countonly-comparison-2026-11-22) measured Unique and All CountOnly at N=16–18 on 2026-11-22. Results showed small, workload-dependent differences; a repeated N=17 All comparison averaged about 1.3% faster on .NET 11. The comparison used a temporary harness, not the named profiles above; see the report for the configuration, validation and limitations. It does not isolate a C# language-version effect.
