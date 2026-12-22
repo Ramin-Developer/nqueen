@@ -119,8 +119,9 @@ public partial class BitmaskSolver(ISolutionFormatter solutionFormatter,
 
     /// <summary>Serializes calls on this solver instance, including installation of each call's context.</summary>
     /// <remarks>Per-call sinks, cancellation, and pause gate are cleared after the run. A CPU call already
-    /// canceled at dispatch returns an empty result without notifications. Do not change solver configuration
-    /// or dispose the instance while calls are in flight.</remarks>
+    /// canceled at dispatch returns an empty result without notifications. If cancellation interrupts a sample
+    /// phase before counting, retained samples are returned with an inferred count, not an exact total. Do not
+    /// change solver configuration or dispose the instance while calls are in flight.</remarks>
     public Task<SimulationResults> GetSimResultsAsync(SimulationContext simContext) =>
         Task.Run(() =>
         {
@@ -326,6 +327,8 @@ public partial class BitmaskSolver(ISolutionFormatter solutionFormatter,
             }
         ));
 
+        if (IsCancellationRequested) return;
+
         // Phase 2: exact total via the fast mode-specific counter (no animation). Unique uses the
         // half-board CountUniqueAdaptive (~2x fewer nodes); All uses the symmetry-reduced bitboard.
         _solutionCount = isUnique
@@ -387,7 +390,10 @@ public partial class BitmaskSolver(ISolutionFormatter solutionFormatter,
         }
 
         _largeBoardRawSolutions.Clear();
-        return new SimulationResults(resultSolutions, _solutionCount, Math.Round(elapsed.TotalSeconds, 1));
+        var elapsedSeconds = Math.Round(elapsed.TotalSeconds, 1);
+        if (IsCancellationRequested && _solutionCount < (ulong)resultSolutions.Count)
+            return new SimulationResults(resultSolutions, elapsedSeconds);
+        return new SimulationResults(resultSolutions, _solutionCount, elapsedSeconds);
     }
 
     private bool ValidateRows(int[] rows)
@@ -405,7 +411,7 @@ public partial class BitmaskSolver(ISolutionFormatter solutionFormatter,
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void RaiseProgress(double percent)
     {
-        if (EnableEvents)
+        if (EnableEvents && (UseGpuCountOnly || percent < 100.0 || !IsCancellationRequested))
             _onProgress?.Report(new ProgressInfo(percent));
     }
 

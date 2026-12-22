@@ -20,7 +20,8 @@ public partial class BitmaskSolver
             //   Phase 2 - count using CountUniqueSymmetryClass, the same algorithm
             //             used by the CountOnly path.
             CollectUniqueSamplesDFS(boardSize, Math.Max(1, cap), packedSample, ref materialized);
-            _solutionCount = CountUniqueSymmetryClass(boardSize);
+            if (!IsCancellationRequested)
+                _solutionCount = CountUniqueSymmetryClass(boardSize);
         }
         else if (_capEnabled)
         {
