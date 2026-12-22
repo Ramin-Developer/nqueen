@@ -35,4 +35,15 @@ public class CudaOneLaunchHostTests
         error.InnerException.ShouldBeOfType<InvalidOperationException>().Message.ShouldContain("locked");
         observed.ShouldBeFalse();
     }
+
+    [Fact]
+    public void RealBackend_ConstructorIsLocked()
+    {
+        Type backend = typeof(CudaOneLaunchHost).GetNestedType("CudaBackend", BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("CUDA backend was not found.");
+        ConstructorInfo constructor = backend.GetConstructors(BindingFlags.Instance | BindingFlags.NonPublic).Single();
+        Func<AdapterIdentityObservation> observe = () => throw new InvalidOperationException("Must not observe.");
+        var error = Assert.Throws<TargetInvocationException>(() => constructor.Invoke([observe]));
+        error.InnerException.ShouldBeOfType<InvalidOperationException>().Message.ShouldContain("locked");
+    }
 }

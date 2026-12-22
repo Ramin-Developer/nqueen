@@ -14,38 +14,71 @@ internal sealed class CudaOneLaunchHost
         if (IsLocked())
             throw new InvalidOperationException("CUDA diagnostic prototype is locked.");
 
-        cancellation.ThrowIfCancellationRequested();
-        AdapterIdentityObservation before = observeAdapter();
-        cancellation.ThrowIfCancellationRequested();
-
-        using var context = Context.Create(builder => builder.Cuda());
-        if (context.GetPreferredDevice(preferCPU: false) is not CudaDevice device ||
-            !string.Equals(device.Name, "NVIDIA GeForce RTX 4060", StringComparison.Ordinal))
-            throw new InvalidOperationException("The selected CUDA device is not the expected RTX 4060.");
-
-        SelectedCudaIdentity selectedBefore = SelectedCudaIdentityReader.Read(device);
-        AdapterIdentityComparison.Verify(before, selectedBefore, selectedBefore, before);
-        cancellation.ThrowIfCancellationRequested();
-
-        using var accelerator = device.CreateAccelerator(context);
-        uint[] initial = [.. Enumerable.Repeat(OneLaunchKernel.Sentinel, OneLaunchKernel.GroupSize)];
-        using var output = accelerator.Allocate1D(initial);
-        var kernel = accelerator.LoadStreamKernel<ArrayView<uint>>(OneLaunchKernel.Write);
-        cancellation.ThrowIfCancellationRequested();
-
-        kernel(new KernelConfig(1, OneLaunchKernel.GroupSize), output.View);
-        accelerator.Synchronize();
-        cancellation.ThrowIfCancellationRequested();
-        uint[] values = output.GetAsArray1D();
-        cancellation.ThrowIfCancellationRequested();
-        CpuOneLaunchHost.VerifyReadback(values);
-
-        SelectedCudaIdentity selectedAfter = SelectedCudaIdentityReader.Read(device);
-        AdapterIdentityObservation after = observeAdapter();
-        AdapterIdentityComparison.Verify(before, selectedBefore, selectedAfter, after);
-        cancellation.ThrowIfCancellationRequested();
-        return values;
+        return new OneLaunchOrchestrator(new CudaBackend(observeAdapter)).Run(cancellation);
     }
 
     private static bool IsLocked() => true;
+
+    private sealed class CudaBackend : IOneLaunchBackend
+    {
+        private readonly Func<AdapterIdentityObservation> _observeAdapter;
+        private Context? _context;
+        private CudaDevice? _device;
+        private Accelerator? _accelerator;
+        private IDisposable? _output;
+        private Action? _launch;
+        private Func<uint[]>? _readback;
+
+        internal CudaBackend(Func<AdapterIdentityObservation> observeAdapter)
+        {
+            if (IsLocked())
+                throw new InvalidOperationException("CUDA diagnostic backend is locked.");
+            _observeAdapter = observeAdapter;
+        }
+
+        public AdapterIdentityObservation ObserveAdapter() => _observeAdapter();
+
+        public void SelectDevice()
+        {
+            _context = Context.Create(builder => builder.Cuda());
+            if (_context.GetPreferredDevice(preferCPU: false) is not CudaDevice device ||
+                !string.Equals(device.Name, "NVIDIA GeForce RTX 4060", StringComparison.Ordinal))
+                throw new InvalidOperationException("The selected CUDA device is not the expected RTX 4060.");
+            _device = device;
+        }
+
+        public SelectedCudaIdentity ReadSelectedIdentity() => SelectedCudaIdentityReader.Read(_device!);
+
+        public void Prepare()
+        {
+            _accelerator = _device!.CreateAccelerator(_context!);
+            uint[] initial = [.. Enumerable.Repeat(OneLaunchKernel.Sentinel, OneLaunchKernel.GroupSize)];
+            var output = _accelerator.Allocate1D(initial);
+            _output = output;
+            var kernel = _accelerator.LoadStreamKernel<ArrayView<uint>>(OneLaunchKernel.Write);
+            _launch = () => kernel(new KernelConfig(1, OneLaunchKernel.GroupSize), output.View);
+            _readback = () => output.GetAsArray1D();
+        }
+
+        public void LaunchAndSynchronize()
+        {
+            _launch!();
+            _accelerator!.Synchronize();
+        }
+
+        public uint[] Readback() => _readback!();
+
+        public void Dispose()
+        {
+            try
+            {
+                _output?.Dispose();
+            }
+            finally
+            {
+                try { _accelerator?.Dispose(); }
+                finally { _context?.Dispose(); }
+            }
+        }
+    }
 }

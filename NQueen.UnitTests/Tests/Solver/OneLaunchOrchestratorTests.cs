@@ -1,0 +1,152 @@
+using NQueen.GpuSpike.OneLaunchControl;
+
+namespace NQueen.UnitTests.Tests.Solver;
+
+[Trait("Category", "Solver")]
+public class OneLaunchOrchestratorTests
+{
+    private static readonly string[] s_steps =
+        ["observe", "select", "identity", "prepare", "launch+sync", "readback", "identity", "observe"];
+    private static readonly Guid s_uuid = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
+    private static readonly AdapterIdentityObservation s_adapter = new(s_uuid, 123, "pci", 0);
+    private static readonly SelectedCudaIdentity s_identity = new(s_uuid, 123, 1);
+
+    [Fact]
+    public void Run_OrdersOperationsVerifiesOutputAndRejectsReuse()
+    {
+        var fake = new FakeBackend();
+        var host = new OneLaunchOrchestrator(fake);
+
+        host.Run().ShouldBe(Values());
+        fake.Calls.ShouldBe([.. s_steps, "dispose"]);
+        Assert.Throws<InvalidOperationException>(() => host.Run());
+        fake.Calls.ShouldBe([.. s_steps, "dispose"]);
+    }
+
+    [Fact]
+    public async Task Run_ConcurrentAttemptCannotLaunch()
+    {
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var fake = new FakeBackend { OnLaunch = () => { entered.Set(); release.Wait(TimeSpan.FromSeconds(10)).ShouldBeTrue(); } };
+        var host = new OneLaunchOrchestrator(fake);
+        Task<uint[]> first = Task.Run(() => host.Run());
+        try
+        {
+            entered.Wait(TimeSpan.FromSeconds(10)).ShouldBeTrue();
+            Assert.Throws<InvalidOperationException>(() => host.Run());
+        }
+        finally { release.Set(); }
+        (await first).ShouldBe(Values());
+        fake.Calls.ShouldBe([.. s_steps, "dispose"]);
+    }
+
+    [Theory]
+    [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)]
+    [InlineData(4)] [InlineData(5)] [InlineData(6)] [InlineData(7)]
+    public void Run_FailureStopsSubsequentOperationsAndPreventsRetry(int index)
+    {
+        var fake = new FakeBackend { FailAt = index };
+        var host = new OneLaunchOrchestrator(fake);
+
+        Assert.Throws<InvalidOperationException>(() => host.Run()).Message.ShouldBe("injected failure");
+        fake.Calls.ShouldBe([.. s_steps.Take(index + 1), "dispose"]);
+        Assert.Throws<InvalidOperationException>(() => host.Run());
+        fake.Calls.ShouldBe([.. s_steps.Take(index + 1), "dispose"]);
+    }
+
+    [Theory]
+    [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)]
+    [InlineData(4)] [InlineData(5)] [InlineData(6)] [InlineData(7)]
+    public void Run_CancellationStopsAtEveryOperationBoundary(int index)
+    {
+        using var cancellation = new CancellationTokenSource();
+        var fake = new FakeBackend { CancelAt = index, Cancellation = cancellation };
+        var host = new OneLaunchOrchestrator(fake);
+
+        Assert.Throws<OperationCanceledException>(() => host.Run(cancellation.Token));
+        fake.Calls.ShouldBe([.. s_steps.Take(index + 1), "dispose"]);
+        Assert.Throws<InvalidOperationException>(() => host.Run());
+        fake.Calls.ShouldBe([.. s_steps.Take(index + 1), "dispose"]);
+    }
+
+    [Fact]
+    public void Run_PreCancelledStillDisposesAndCannotRetry()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var fake = new FakeBackend();
+        var host = new OneLaunchOrchestrator(fake);
+
+        Assert.Throws<OperationCanceledException>(() => host.Run(cancellation.Token));
+        fake.Calls.ShouldBe(["dispose"]);
+        Assert.Throws<InvalidOperationException>(() => host.Run());
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void Run_InitialIdentityMismatchStopsBeforePreparationOrLaunch(bool uuid)
+    {
+        var fake = new FakeBackend { BeforeIdentity = uuid ? s_identity with { Uuid = Guid.NewGuid() } : s_identity with { Luid = 999 } };
+        Assert.Throws<InvalidOperationException>(() => new OneLaunchOrchestrator(fake).Run());
+        fake.Calls.ShouldBe(["observe", "select", "identity", "dispose"]);
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void Run_ReadbackMismatchStopsBeforeFinalIdentityChecks(bool wrongLength)
+    {
+        uint[] values = wrongLength ? new uint[31] : Values();
+        if (!wrongLength) values[7] = OneLaunchKernel.Sentinel;
+        var fake = new FakeBackend { Result = values };
+        Assert.Throws<InvalidOperationException>(() => new OneLaunchOrchestrator(fake).Run());
+        fake.Calls.ShouldBe([.. s_steps.Take(6), "dispose"]);
+    }
+
+    [Theory]
+    [InlineData(false)] [InlineData(true)]
+    public void Run_ChangedFinalIdentityIsRejected(bool selected)
+    {
+        var fake = new FakeBackend
+        {
+            AfterIdentity = selected ? s_identity with { NodeMask = 2 } : s_identity,
+            AfterAdapter = selected ? s_adapter : s_adapter with { Pci = "changed" }
+        };
+        Assert.Throws<InvalidOperationException>(() => new OneLaunchOrchestrator(fake).Run());
+        fake.Calls.ShouldBe([.. s_steps, "dispose"]);
+    }
+
+    private static uint[] Values() => [.. Enumerable.Range(0, 32).Select(lane => (uint)(3 * lane + 7))];
+
+    private sealed class FakeBackend : IOneLaunchBackend
+    {
+        private int _step;
+        private int _observations;
+        private int _identities;
+        public List<string> Calls { get; } = [];
+        public int FailAt { get; init; } = -1;
+        public int CancelAt { get; init; } = -1;
+        public CancellationTokenSource? Cancellation { get; init; }
+        public AdapterIdentityObservation AfterAdapter { get; init; } = s_adapter;
+        public SelectedCudaIdentity BeforeIdentity { get; init; } = s_identity;
+        public SelectedCudaIdentity AfterIdentity { get; init; } = s_identity;
+        public uint[] Result { get; init; } = Values();
+        public Action? OnLaunch { get; init; }
+
+        private void Step(string name)
+        {
+            Calls.Add(name);
+            int current = _step++;
+            if (current == FailAt) throw new InvalidOperationException("injected failure");
+            if (current == CancelAt) Cancellation!.Cancel();
+        }
+
+        public AdapterIdentityObservation ObserveAdapter() { Step("observe"); return _observations++ == 0 ? s_adapter : AfterAdapter; }
+        public void SelectDevice() => Step("select");
+        public SelectedCudaIdentity ReadSelectedIdentity() { Step("identity"); return _identities++ == 0 ? BeforeIdentity : AfterIdentity; }
+        public void Prepare() => Step("prepare");
+        public void LaunchAndSynchronize() { Step("launch+sync"); OnLaunch?.Invoke(); }
+        public uint[] Readback() { Step("readback"); return Result; }
+        public void Dispose() => Calls.Add("dispose");
+    }
+}

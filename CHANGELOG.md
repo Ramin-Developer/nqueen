@@ -6,7 +6,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-- **Locked CUDA host sketch**: compile an unconnected, unconditionally locked one-launch prototype into unit tests; its CUDA path is untested and unsuitable for live execution.
+- **Locked CUDA host sketch**: factor single-use orchestration and test ordering, fail-stop boundaries, readback and reuse with a CPU-only fake backend. The real backend remains unconditionally locked and untested; no live execution is authorized.
 
 - **CPU timeout control**: exercise the supervisor's timeout against a substituted, inert child and verify direct-child termination without retry; actual worker timeout, descendants and GPU cleanup remain unverified.
 
