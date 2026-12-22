@@ -26,6 +26,7 @@ internal static class PhaseEvidenceWriter
 
     internal static void WriteOutcome(FileStream file, OneLaunchOrchestrator? host, uint[]? values, Exception? error)
     {
+        var readback = host?.ReadbackSnapshot;
         var document = new
         {
             kind = "HOST_OUTCOME_SNAPSHOT",
@@ -34,6 +35,8 @@ internal static class PhaseEvidenceWriter
             outcome = error is null ? "RETURNED" : "THREW",
             errorType = error?.GetType().FullName,
             values,
+            readbackLength = readback?.Length,
+            readbackValues = readback?.Values,
             timestampFrequency = host?.TimestampFrequency,
             events = FormatEvents(host?.Events ?? [])
         };

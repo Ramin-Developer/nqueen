@@ -19,11 +19,18 @@ internal sealed class OneLaunchOrchestrator(IOneLaunchBackend backend, TimeProvi
 {
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly List<PhaseEvent> _events = [];
+    private uint[]? _readback;
+    private int? _readbackLength;
     private int _started;
 
     internal PhaseEvent[] Events
     {
         get { lock (_events) return [.. _events]; }
+    }
+
+    internal (int? Length, uint[]? Values) ReadbackSnapshot
+    {
+        get { lock (_events) return (_readbackLength, _readback is null ? null : [.. _readback]); }
     }
 
     internal long TimestampFrequency => _clock.TimestampFrequency;
@@ -63,6 +70,11 @@ internal sealed class OneLaunchOrchestrator(IOneLaunchBackend backend, TimeProvi
             cancellation.ThrowIfCancellationRequested();
             Record(DiagnosticPhase.Readback, PhaseBoundary.Started);
             uint[] values = backend.Readback();
+            lock (_events)
+            {
+                _readbackLength = values.Length;
+                _readback = values.AsSpan(0, Math.Min(values.Length, OneLaunchKernel.GroupSize)).ToArray();
+            }
             Record(DiagnosticPhase.Readback, PhaseBoundary.Completed);
             cancellation.ThrowIfCancellationRequested();
             Record(DiagnosticPhase.ReadbackValidation, PhaseBoundary.Started);

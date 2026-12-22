@@ -131,9 +131,12 @@ public class OneLaunchOrchestratorTests
     [InlineData(1, "THREW", "System.InvalidOperationException", 3)]
     [InlineData(2, "THREW", "System.OperationCanceledException", 0)]
     [InlineData(3, "THREW", "System.InvalidOperationException", 0)]
+    [InlineData(4, "THREW", "System.InvalidOperationException", 9)]
+    [InlineData(5, "THREW", "System.InvalidOperationException", 9)]
     public void EvidenceRunner_RecordsOutcomeWithoutAuthorizing(int scenario, string outcome, string? errorType, int eventCount)
     {
-        var fake = new FakeBackend { FailAt = scenario == 1 ? 4 : -1 };
+        uint[] readback = scenario switch { 4 => new uint[31], 5 => new uint[33], _ => Values() };
+        var fake = new FakeBackend { FailAt = scenario == 1 ? 4 : -1, Result = readback };
         var runner = new DiagnosticEvidenceRunner(() => scenario == 3
             ? throw new InvalidOperationException("private failure detail") : fake, new FakeClock());
         using var cancellation = new CancellationTokenSource();
@@ -159,6 +162,17 @@ public class OneLaunchOrchestratorTests
             root.GetProperty("values").ValueKind.ShouldBe(scenario == 0 ? JsonValueKind.Array : JsonValueKind.Null);
             if (scenario == 0)
                 root.GetProperty("values").EnumerateArray().Select(v => v.GetUInt32()).ShouldBe(Values());
+            if (scenario is 0 or 4 or 5)
+            {
+                root.GetProperty("readbackLength").GetInt32().ShouldBe(readback.Length);
+                root.GetProperty("readbackValues").EnumerateArray().Select(v => v.GetUInt32())
+                    .ShouldBe(readback.Take(32));
+            }
+            else
+            {
+                root.GetProperty("readbackLength").ValueKind.ShouldBe(JsonValueKind.Null);
+                root.GetProperty("readbackValues").ValueKind.ShouldBe(JsonValueKind.Null);
+            }
             root.TryGetProperty("errorMessage", out _).ShouldBeFalse();
             Assert.Throws<InvalidOperationException>(() => runner.Run(path));
             if (scenario is 2 or 3) fake.Calls.ShouldBeEmpty();

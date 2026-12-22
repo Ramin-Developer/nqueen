@@ -6,7 +6,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-- **Diagnostic outcome evidence**: exercise an unconnected single-use runner with fake backends that reserves a new evidence file before running and records returned values or failure type; it remains inconclusive and cannot authorize GPU work.
+- **Diagnostic outcome evidence**: exercise an unconnected single-use runner with fake backends that reserves a new evidence file before running and records the outcome and bounded readback, including mismatches; it remains inconclusive and cannot authorize GPU work.
 
 - **Diagnostic validation evidence**: distinguish readback and final identity verification boundaries in fake-backend host snapshots; incomplete verification remains inconclusive and cannot authorize GPU work.
 
