@@ -11,7 +11,7 @@ internal interface IOneLaunchBackend : IDisposable
     uint[] Readback();
 }
 
-internal enum DiagnosticPhase { Preparation, Launch, Synchronization, Readback }
+internal enum DiagnosticPhase { Preparation, Launch, Synchronization, Readback, ReadbackValidation, FinalIdentityValidation }
 internal enum PhaseBoundary { Started, Completed }
 internal readonly record struct PhaseEvent(DiagnosticPhase Phase, PhaseBoundary Boundary, DateTimeOffset Utc, long Timestamp);
 
@@ -65,13 +65,17 @@ internal sealed class OneLaunchOrchestrator(IOneLaunchBackend backend, TimeProvi
             uint[] values = backend.Readback();
             Record(DiagnosticPhase.Readback, PhaseBoundary.Completed);
             cancellation.ThrowIfCancellationRequested();
+            Record(DiagnosticPhase.ReadbackValidation, PhaseBoundary.Started);
             CpuOneLaunchHost.VerifyReadback(values);
+            Record(DiagnosticPhase.ReadbackValidation, PhaseBoundary.Completed);
             cancellation.ThrowIfCancellationRequested();
+            Record(DiagnosticPhase.FinalIdentityValidation, PhaseBoundary.Started);
             SelectedCudaIdentity selectedAfter = backend.ReadSelectedIdentity();
             cancellation.ThrowIfCancellationRequested();
             AdapterIdentityObservation after = backend.ObserveAdapter();
             cancellation.ThrowIfCancellationRequested();
             AdapterIdentityComparison.Verify(before, selectedBefore, selectedAfter, after);
+            Record(DiagnosticPhase.FinalIdentityValidation, PhaseBoundary.Completed);
             cancellation.ThrowIfCancellationRequested();
             return values;
         }
