@@ -67,6 +67,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **CUDA identity validation**: the metadata probe rejects malformed or nil UUIDs, malformed or zero LUIDs and invalid node-mask or filter metadata; tested with synthetic inputs only, without rerunning the driver.
 - **ILGPU identity investigation**: source review identified a possible same-process CUDA device-handle binding and enumeration pitfalls; actual binding, device continuity and GPU coverage remain unverified.
 - **Synthetic CUDA control protocol**: CPU-only model checks supplied identities, single-launch ordering, output and fail-stop behavior; no live control or authorization is implemented.
 - **GPU diagnostic proposal**: review a one-launch CUDA control as a possible departure from the natural-churn stop condition; implementation, review of actual code and explicit risk acceptance remain prerequisites. Neither pilot lock changed.
