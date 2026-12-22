@@ -16,17 +16,36 @@ internal static class PhaseEvidenceWriter
             assessment = "INCONCLUSIVE",
             authorization = "NOT_AUTHORIZED",
             timestampFrequency = host.TimestampFrequency,
-            events = events.Select(entry => new
-            {
-                phase = entry.Phase.ToString(),
-                boundary = entry.Boundary.ToString(),
-                utc = entry.Utc,
-                timestamp = entry.Timestamp
-            }).ToArray()
+            events = FormatEvents(events)
         };
 
         using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         JsonSerializer.Serialize(file, document);
         file.Flush(flushToDisk: true);
     }
+
+    internal static void WriteOutcome(FileStream file, OneLaunchOrchestrator? host, uint[]? values, Exception? error)
+    {
+        var document = new
+        {
+            kind = "HOST_OUTCOME_SNAPSHOT",
+            assessment = "INCONCLUSIVE",
+            authorization = "NOT_AUTHORIZED",
+            outcome = error is null ? "RETURNED" : "THREW",
+            errorType = error?.GetType().FullName,
+            values,
+            timestampFrequency = host?.TimestampFrequency,
+            events = FormatEvents(host?.Events ?? [])
+        };
+        JsonSerializer.Serialize(file, document);
+        file.Flush(flushToDisk: true);
+    }
+
+    private static object[] FormatEvents(PhaseEvent[] events) => events.Select(entry => (object)new
+    {
+        phase = entry.Phase.ToString(),
+        boundary = entry.Boundary.ToString(),
+        utc = entry.Utc,
+        timestamp = entry.Timestamp
+    }).ToArray();
 }
