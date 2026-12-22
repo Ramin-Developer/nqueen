@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CPU in-flight cancellation**: skip final counting after canceled sample or visualization phases, preserve samples with an inferred count when needed, and suppress post-cancellation completion progress.
+
 - **CPU pre-cancellation**: return an empty result without notifications when a CPU solver call is already canceled at dispatch, including fast and lookup paths; preserve input validation and GPU behavior.
 
 - **CPU count cancellation controls**: test pre-canceled N=18 All/Unique calls and subsequent solver reuse; document six dedicated-thread observations and their limits. See `NQueen.Benchmarking/README.md`.

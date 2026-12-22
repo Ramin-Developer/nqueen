@@ -1,4 +1,4 @@
-﻿namespace NQueen.Domain.Models;
+namespace NQueen.Domain.Models;
 
 public class SimulationResults
 {
@@ -20,6 +20,7 @@ public class SimulationResults
 
     public ulong SolutionsCount { get; }
 
+    /// <summary>Whether the count was inferred from retained solutions rather than supplied as a total.</summary>
     public bool IsTotalInferred { get; }
 
     public double ElapsedTimeInSec { get; }

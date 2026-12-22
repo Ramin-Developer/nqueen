@@ -42,6 +42,8 @@ public partial class BitmaskSolver
         int cap = Math.Max(1, SimulationSettings.MaxDisplayedCount);
         CollectAllSampleSolutionsDFS(N, cap);
 
+        if (IsCancellationRequested) return;
+
         _solutionCount = CountAllFast(N);
         RaiseProgress(100.0);
     }
