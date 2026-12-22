@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Adapter identity comparison**: parse adapter-probe-shaped observations and compare them with selected CUDA identity values in CPU-only tests; collection, freshness and live matching remain unverified.
+
 - **Selected CUDA identity reader**: add an unconnected ILGPU device-handle metadata reader with fake-API tests; native interop, independent identity matching and live use remain unverified.
 
 - **CPU diagnostic host**: execute and verify the fixed one-group kernel on ILGPU's CPU backend with a single-use host; no live GPU control is implemented.
