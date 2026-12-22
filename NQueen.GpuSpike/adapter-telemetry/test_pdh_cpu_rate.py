@@ -27,11 +27,13 @@ class CpuRateTests(unittest.TestCase):
             with self.subTest(sample=index):
                 self.assertIn(sample['RawStatus'], (0, 1))
                 self.assertGreater(sample['RawFileTime'], 0)
+                self.assertGreater(sample['QueryFileTime'], 0)
                 self.assertLessEqual(sample['BeforeTicks'], sample['AfterTicks'])
                 self.assertLessEqual(datetime.fromisoformat(sample['BeforeUtc']), datetime.fromisoformat(sample['AfterUtc']))
                 if index:
                     previous = samples[index - 1]
                     self.assertGreater(sample['RawFileTime'], previous['RawFileTime'])
+                    self.assertGreater(sample['QueryFileTime'], previous['QueryFileTime'])
                     self.assertGreater(sample['BeforeTicks'], previous['AfterTicks'])
                     self.assertEqual(0, sample['FormatCallStatus'])
                     self.assertIn(sample['FormatStatus'], (0, 1))
