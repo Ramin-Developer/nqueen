@@ -29,6 +29,11 @@ jobs:
         with:
           dotnet-version: '11.0.x'
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Cache NuGet packages
         uses: actions/cache@v5
         with:
@@ -49,6 +54,9 @@ jobs:
           --configuration Release
           --filter "Speed!=Slow&Speed!=Heavy&SkipInCI!=true"
           --verbosity minimal
+
+      - name: Test CPU diagnostic supervision
+        run: python -B NQueen.GpuSpike\one-launch-control\test_supervise_cpu.py
 
   # Non-blocking coverage report. Runs only on pushes to main (e.g. after a PR merge)
   # or when triggered manually, so it never gates a pull request. continue-on-error
