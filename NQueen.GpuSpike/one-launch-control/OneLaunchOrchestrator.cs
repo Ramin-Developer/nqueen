@@ -6,13 +6,33 @@ internal interface IOneLaunchBackend : IDisposable
     void SelectDevice();
     SelectedCudaIdentity ReadSelectedIdentity();
     void Prepare();
-    void LaunchAndSynchronize();
+    void Launch();
+    void Synchronize();
     uint[] Readback();
 }
 
-internal sealed class OneLaunchOrchestrator(IOneLaunchBackend backend)
+internal enum DiagnosticPhase { Preparation, Launch, Synchronization, Readback }
+internal enum PhaseBoundary { Started, Completed }
+internal readonly record struct PhaseEvent(DiagnosticPhase Phase, PhaseBoundary Boundary, DateTimeOffset Utc, long Timestamp);
+
+internal sealed class OneLaunchOrchestrator(IOneLaunchBackend backend, TimeProvider? clock = null)
 {
+    private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+    private readonly List<PhaseEvent> _events = [];
     private int _started;
+
+    internal PhaseEvent[] Events
+    {
+        get { lock (_events) return [.. _events]; }
+    }
+
+    internal long TimestampFrequency => _clock.TimestampFrequency;
+
+    private void Record(DiagnosticPhase phase, PhaseBoundary boundary)
+    {
+        var entry = new PhaseEvent(phase, boundary, _clock.GetUtcNow(), _clock.GetTimestamp());
+        lock (_events) _events.Add(entry);
+    }
 
     internal uint[] Run(CancellationToken cancellation = default)
     {
@@ -30,11 +50,20 @@ internal sealed class OneLaunchOrchestrator(IOneLaunchBackend backend)
             cancellation.ThrowIfCancellationRequested();
             AdapterIdentityComparison.Verify(before, selectedBefore, selectedBefore, before);
             cancellation.ThrowIfCancellationRequested();
+            Record(DiagnosticPhase.Preparation, PhaseBoundary.Started);
             backend.Prepare();
+            Record(DiagnosticPhase.Preparation, PhaseBoundary.Completed);
             cancellation.ThrowIfCancellationRequested();
-            backend.LaunchAndSynchronize();
+            Record(DiagnosticPhase.Launch, PhaseBoundary.Started);
+            backend.Launch();
+            Record(DiagnosticPhase.Launch, PhaseBoundary.Completed);
+            Record(DiagnosticPhase.Synchronization, PhaseBoundary.Started);
+            backend.Synchronize();
+            Record(DiagnosticPhase.Synchronization, PhaseBoundary.Completed);
             cancellation.ThrowIfCancellationRequested();
+            Record(DiagnosticPhase.Readback, PhaseBoundary.Started);
             uint[] values = backend.Readback();
+            Record(DiagnosticPhase.Readback, PhaseBoundary.Completed);
             cancellation.ThrowIfCancellationRequested();
             CpuOneLaunchHost.VerifyReadback(values);
             cancellation.ThrowIfCancellationRequested();

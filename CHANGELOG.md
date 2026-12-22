@@ -6,7 +6,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-- **Locked CUDA host sketch**: factor single-use orchestration and test ordering, fail-stop boundaries, readback and reuse with a CPU-only fake backend. The real backend remains unconditionally locked and untested; no live execution is authorized.
+- **Locked CUDA host sketch**: test single-use orchestration, failure boundaries and in-memory host phase timestamps with a CPU-only fake backend. The real backend remains unconditionally locked and untested; no live execution is authorized.
 
 - **CPU timeout control**: exercise the supervisor's timeout against a substituted, inert child and verify direct-child termination without retry; actual worker timeout, descendants and GPU cleanup remain unverified.
 

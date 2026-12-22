@@ -67,7 +67,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
-- **Locked CUDA host sketch**: CPU-only fake-backend tests cover shared single-use orchestration ordering and fail-stop boundaries; real backend and entry-point locks remain unconditional. Identity collection, supervision, real CUDA behavior and live authorization remain incomplete or unverified.
+- **Locked CUDA host sketch**: CPU-only fake-backend tests cover single-use ordering, fail-stop boundaries and in-memory host phase timestamps; real backend and entry-point locks remain unconditional. Identity collection, durable evidence, supervision, real CUDA behavior and live authorization remain incomplete or unverified.
 - **CPU timeout control**: a substituted inert child was observed started and terminated on timeout without retry; actual worker timeout, descendants and GPU cleanup remain unverified.
 - **CPU diagnostic supervision**: a separate CPU-only worker and fixed-command supervisor validate the real output; worker failures are simulated. The actual CUDA supervisor, binding, attribution and live authorization remain unimplemented or unverified.
 - **Adapter identity comparison**: synthetic tests compare supplied adapter-probe-shaped observations with selected CUDA identity values; collection, freshness, actual device matching and GPU coverage remain unverified.

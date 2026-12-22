@@ -6,7 +6,7 @@ namespace NQueen.UnitTests.Tests.Solver;
 public class OneLaunchOrchestratorTests
 {
     private static readonly string[] s_steps =
-        ["observe", "select", "identity", "prepare", "launch+sync", "readback", "identity", "observe"];
+        ["observe", "select", "identity", "prepare", "launch", "sync", "readback", "identity", "observe"];
     private static readonly Guid s_uuid = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
     private static readonly AdapterIdentityObservation s_adapter = new(s_uuid, 123, "pci", 0);
     private static readonly SelectedCudaIdentity s_identity = new(s_uuid, 123, 1);
@@ -21,6 +21,47 @@ public class OneLaunchOrchestratorTests
         fake.Calls.ShouldBe([.. s_steps, "dispose"]);
         Assert.Throws<InvalidOperationException>(() => host.Run());
         fake.Calls.ShouldBe([.. s_steps, "dispose"]);
+    }
+
+    [Fact]
+    public void Run_RecordsDistinctHostPhaseBoundaries()
+    {
+        var clock = new FakeClock();
+        var host = new OneLaunchOrchestrator(new FakeBackend(), clock);
+
+        host.Run().ShouldBe(Values());
+        PhaseEvent[] events = host.Events;
+        events.Select(e => (e.Phase, e.Boundary)).ShouldBe(new[]
+        {
+            (DiagnosticPhase.Preparation, PhaseBoundary.Started),
+            (DiagnosticPhase.Preparation, PhaseBoundary.Completed),
+            (DiagnosticPhase.Launch, PhaseBoundary.Started),
+            (DiagnosticPhase.Launch, PhaseBoundary.Completed),
+            (DiagnosticPhase.Synchronization, PhaseBoundary.Started),
+            (DiagnosticPhase.Synchronization, PhaseBoundary.Completed),
+            (DiagnosticPhase.Readback, PhaseBoundary.Started),
+            (DiagnosticPhase.Readback, PhaseBoundary.Completed)
+        });
+        events.Select(e => e.Timestamp).ShouldBe(Enumerable.Range(1, 8).Select(i => (long)i));
+        events.ShouldAllBe(e => e.Utc == FakeClock.Utc);
+        host.TimestampFrequency.ShouldBe(1_000);
+        events[0] = default;
+        host.Events[0].Phase.ShouldBe(DiagnosticPhase.Preparation);
+    }
+
+    [Theory]
+    [InlineData(3, (int)DiagnosticPhase.Preparation)]
+    [InlineData(4, (int)DiagnosticPhase.Launch)]
+    [InlineData(5, (int)DiagnosticPhase.Synchronization)]
+    [InlineData(6, (int)DiagnosticPhase.Readback)]
+    public void Run_FailedPhaseRetainsStartWithoutCompletion(int index, int phase)
+    {
+        var host = new OneLaunchOrchestrator(new FakeBackend { FailAt = index }, new FakeClock());
+        Assert.Throws<InvalidOperationException>(() => host.Run()).Message.ShouldBe("injected failure");
+        PhaseEvent[] events = host.Events;
+        events.Length.ShouldBe((index - 3) * 2 + 1);
+        events[^1].Phase.ShouldBe((DiagnosticPhase)phase);
+        events[^1].Boundary.ShouldBe(PhaseBoundary.Started);
     }
 
     [Fact]
@@ -43,7 +84,7 @@ public class OneLaunchOrchestratorTests
 
     [Theory]
     [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)]
-    [InlineData(4)] [InlineData(5)] [InlineData(6)] [InlineData(7)]
+    [InlineData(4)] [InlineData(5)] [InlineData(6)] [InlineData(7)] [InlineData(8)]
     public void Run_FailureStopsSubsequentOperationsAndPreventsRetry(int index)
     {
         var fake = new FakeBackend { FailAt = index };
@@ -57,7 +98,7 @@ public class OneLaunchOrchestratorTests
 
     [Theory]
     [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)]
-    [InlineData(4)] [InlineData(5)] [InlineData(6)] [InlineData(7)]
+    [InlineData(4)] [InlineData(5)] [InlineData(6)] [InlineData(7)] [InlineData(8)]
     public void Run_CancellationStopsAtEveryOperationBoundary(int index)
     {
         using var cancellation = new CancellationTokenSource();
@@ -65,9 +106,10 @@ public class OneLaunchOrchestratorTests
         var host = new OneLaunchOrchestrator(fake);
 
         Assert.Throws<OperationCanceledException>(() => host.Run(cancellation.Token));
-        fake.Calls.ShouldBe([.. s_steps.Take(index + 1), "dispose"]);
+        int completedSteps = index == 4 ? 6 : index + 1;
+        fake.Calls.ShouldBe([.. s_steps.Take(completedSteps), "dispose"]);
         Assert.Throws<InvalidOperationException>(() => host.Run());
-        fake.Calls.ShouldBe([.. s_steps.Take(index + 1), "dispose"]);
+        fake.Calls.ShouldBe([.. s_steps.Take(completedSteps), "dispose"]);
     }
 
     [Fact]
@@ -100,7 +142,7 @@ public class OneLaunchOrchestratorTests
         if (!wrongLength) values[7] = OneLaunchKernel.Sentinel;
         var fake = new FakeBackend { Result = values };
         Assert.Throws<InvalidOperationException>(() => new OneLaunchOrchestrator(fake).Run());
-        fake.Calls.ShouldBe([.. s_steps.Take(6), "dispose"]);
+        fake.Calls.ShouldBe([.. s_steps.Take(7), "dispose"]);
     }
 
     [Theory]
@@ -117,6 +159,15 @@ public class OneLaunchOrchestratorTests
     }
 
     private static uint[] Values() => [.. Enumerable.Range(0, 32).Select(lane => (uint)(3 * lane + 7))];
+
+    private sealed class FakeClock : TimeProvider
+    {
+        internal static readonly DateTimeOffset Utc = new(2026, 12, 22, 16, 0, 0, TimeSpan.Zero);
+        private long _timestamp;
+        public override long TimestampFrequency => 1_000;
+        public override DateTimeOffset GetUtcNow() => Utc;
+        public override long GetTimestamp() => ++_timestamp;
+    }
 
     private sealed class FakeBackend : IOneLaunchBackend
     {
@@ -145,7 +196,8 @@ public class OneLaunchOrchestratorTests
         public void SelectDevice() => Step("select");
         public SelectedCudaIdentity ReadSelectedIdentity() { Step("identity"); return _identities++ == 0 ? BeforeIdentity : AfterIdentity; }
         public void Prepare() => Step("prepare");
-        public void LaunchAndSynchronize() { Step("launch+sync"); OnLaunch?.Invoke(); }
+        public void Launch() { Step("launch"); OnLaunch?.Invoke(); }
+        public void Synchronize() => Step("sync");
         public uint[] Readback() { Step("readback"); return Result; }
         public void Dispose() => Calls.Add("dispose");
     }

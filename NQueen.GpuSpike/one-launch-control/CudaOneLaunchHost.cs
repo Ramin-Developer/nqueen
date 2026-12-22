@@ -60,11 +60,9 @@ internal sealed class CudaOneLaunchHost
             _readback = () => output.GetAsArray1D();
         }
 
-        public void LaunchAndSynchronize()
-        {
-            _launch!();
-            _accelerator!.Synchronize();
-        }
+        public void Launch() => _launch!();
+
+        public void Synchronize() => _accelerator!.Synchronize();
 
         public uint[] Readback() => _readback!();
 
