@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CPU depth-specialization experiment**: recorded matched N=18 results; no speedup was established, so the candidate was not merged. A separate baseline cancellation check was inconclusive. See `NQueen.Benchmarking/README.md`.
+
 - **Benchmark discovery**: add a benchmark-local solution and document launching from its directory to avoid duplicate projects in preserved repository-level artifacts.
 
 - **CPU benchmark count validation**: the focused All CountOnly benchmark checks its exact configuration against the canonical count before timing.

@@ -67,6 +67,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **CPU depth-specialization experiment**: six matched N=18 pairs established no speedup; the candidate was not merged. A timer-based baseline cancellation check was inconclusive; see `NQueen.Benchmarking/README.md`.
 - **Benchmark discovery**: a local solution and benchmark-directory launch avoid duplicate projects in preserved repository-level artifacts; root-directory launches can still fail.
 - **CPU benchmark count validation**: check the focused All CountOnly configuration against its canonical count before timing.
 - **CPU benchmark investigation**: recorded a short in-process N=18 baseline and duplicate-project workaround; no solver speedup was established.
