@@ -67,7 +67,8 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
-- **CPU diagnostic supervision**: a separate CPU-only worker and fixed-command supervisor validate the real output; timeout and worker failures are simulated. The actual CUDA supervisor, binding, attribution and live authorization remain unimplemented or unverified.
+- **CPU timeout control**: a substituted inert child was observed started and terminated on timeout without retry; actual worker timeout, descendants and GPU cleanup remain unverified.
+- **CPU diagnostic supervision**: a separate CPU-only worker and fixed-command supervisor validate the real output; worker failures are simulated. The actual CUDA supervisor, binding, attribution and live authorization remain unimplemented or unverified.
 - **Adapter identity comparison**: synthetic tests compare supplied adapter-probe-shaped observations with selected CUDA identity values; collection, freshness, actual device matching and GPU coverage remain unverified.
 - **Selected CUDA identity reader**: unconnected device-handle reader has fake-API tests; native interop, independent identity matching and live use remain unverified.
 - **CPU diagnostic host**: a single-use CPU-only host executes the fixed kernel and verifies readback; CUDA control, identity, supervision and live authorization remain unimplemented or unverified.
