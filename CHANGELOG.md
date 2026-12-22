@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **ILGPU identity investigation**: document a source-based device-handle binding lead and enumeration limitations; no live identity binding or GPU control was performed.
+
 - **Synthetic CUDA control protocol**: exercise ordering, supplied identity, output and fail-stop behavior in a CPU-only model; no GPU control or authorization is implemented.
 
 - **GPU diagnostic proposal**: document an independently reviewed, unimplemented one-launch CUDA control and its safety and attribution limitations; neither execution nor a pilot unlock is authorized.
