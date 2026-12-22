@@ -108,6 +108,7 @@ public class BitmaskSolverModeTests(SolverBackEndFixture fixture)
         var ctx = new SimulationContext(8, SolutionMode.All, DisplayMode.Hide, Cancellation: cts.Token);
 
         var result = await _solver.GetSimResultsAsync(ctx);
-        result.ShouldNotBeNull();
+        result.SolutionsCount.ShouldBe(0UL);
+        result.Solutions.ShouldBeEmpty();
     }
 }
