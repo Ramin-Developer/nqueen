@@ -3,6 +3,7 @@
 import ctypes
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import uuid
@@ -55,21 +56,45 @@ def cuda_identity(driver):
     checked(driver.cuDeviceGetLuid, raw_luid, ctypes.byref(node_mask), device.value)
     if node_mask.value == 0:
         raise ValueError('CUDA device returned an empty node mask')
+    if not any(raw_uuid) or not any(raw_luid):
+        raise ValueError('CUDA device returned a nil UUID or zero LUID')
     low = int.from_bytes(bytes(raw_luid[:4]), 'little')
     high = int.from_bytes(bytes(raw_luid[4:]), 'little')
     return {'uuid': 'GPU-' + str(uuid.UUID(bytes=bytes(raw_uuid))),
             'luid': f'0x{high:08x}_0x{low:08x}', 'nodeMask': node_mask.value}
 
 
+def normalized_uuid(value):
+    if not isinstance(value, str):
+        raise ValueError('invalid UUID')
+    value = value.lower().removeprefix('gpu-')
+    parsed = uuid.UUID(value)
+    if str(parsed) != value or parsed.int == 0:
+        raise ValueError('invalid or nil UUID')
+    return value
+
+
+def normalized_luid(value):
+    if not isinstance(value, str) or re.fullmatch(r'0x[0-9a-f]{8}_0x[0-9a-f]{8}', value, re.IGNORECASE | re.ASCII) is None:
+        raise ValueError('invalid LUID')
+    value = value.lower()
+    if value == '0x00000000_0x00000000':
+        raise ValueError('zero LUID')
+    return value
+
+
 def compare(before, cuda, after):
     for key in ('uuid', 'pci', 'luid', 'physical'):
         if key not in before or key not in after or before[key] != after[key]:
             raise ValueError('adapter identity missing or changed: ' + key)
-    if any(not isinstance(before[key], str) or not before[key] for key in ('uuid', 'pci', 'luid')):
-        raise ValueError('invalid adapter identity')
-    if isinstance(before['physical'], bool) or before['physical'] != 0:
+    if not isinstance(before['pci'], str) or not before['pci'].strip():
+        raise ValueError('invalid adapter PCI identity')
+    if any(type(identity['physical']) is not int or identity['physical'] != 0 for identity in (before, after)):
         raise ValueError('unexpected physical-index filter')
-    if before['uuid'].lower() != cuda['uuid'].lower() or before['luid'].lower() != cuda['luid'].lower():
+    if type(cuda['nodeMask']) is not int or not 0 < cuda['nodeMask'] < 2 ** 32:
+        raise ValueError('invalid CUDA node mask')
+    if (normalized_uuid(before['uuid']) != normalized_uuid(cuda['uuid']) or
+            normalized_luid(before['luid']) != normalized_luid(cuda['luid'])):
         raise ValueError('CUDA and DXGI/NVIDIA identities do not match')
     return {'outcome': 'CUDA_DXGI_IDENTITY_MATCH', 'cudaUuid': cuda['uuid'],
             'cudaLuid': cuda['luid'], 'cudaNodeMask': cuda['nodeMask'],
