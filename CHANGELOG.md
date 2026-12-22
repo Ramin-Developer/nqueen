@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Locked CUDA host sketch**: compile an unconnected, unconditionally locked one-launch prototype into unit tests; its CUDA path is untested and unsuitable for live execution.
+
 - **CPU timeout control**: exercise the supervisor's timeout against a substituted, inert child and verify direct-child termination without retry; actual worker timeout, descendants and GPU cleanup remain unverified.
 
 - **CPU diagnostic supervision**: add a separate CPU-only worker and fixed-command supervisor, with end-to-end and simulated failure tests in CI; the CUDA control remains unimplemented.

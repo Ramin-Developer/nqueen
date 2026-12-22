@@ -15,6 +15,7 @@
 		<None Remove="Tests\Negative\**" />
 		<Compile Include="..\NQueen.GpuSpike\one-launch-control\OneLaunchKernel.cs" Link="GpuSpike\OneLaunchKernel.cs" />
 		<Compile Include="..\NQueen.GpuSpike\one-launch-control\CpuOneLaunchHost.cs" Link="GpuSpike\CpuOneLaunchHost.cs" />
+		<Compile Include="..\NQueen.GpuSpike\one-launch-control\CudaOneLaunchHost.cs" Link="GpuSpike\CudaOneLaunchHost.cs" />
 		<Compile Include="..\NQueen.GpuSpike\one-launch-control\SelectedCudaIdentity.cs" Link="GpuSpike\SelectedCudaIdentity.cs" />
 		<Compile Include="..\NQueen.GpuSpike\one-launch-control\AdapterIdentityComparison.cs" Link="GpuSpike\AdapterIdentityComparison.cs" />
 	</ItemGroup>
