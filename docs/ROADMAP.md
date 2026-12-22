@@ -67,6 +67,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **CPU-only telemetry consistency**: reject owner churn exceeding returned selected-adapter churn; GPU discovery and attribution remain unverified.
 - **All-mode sample cap**: CPU materialization below the lookup threshold honors the configured positive cap for samples and notifications.
 - **Result snapshot protection**: expose retained solution references through a read-only collection.
 - **Result snapshot consistency**: infer solution totals from the retained snapshot without re-enumerating lazy sequences.

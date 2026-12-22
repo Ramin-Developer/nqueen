@@ -100,6 +100,9 @@ def validate(document, pid, before_ticks, after_ticks, received_utc):
             seen.add(normalized)
             if isinstance(record['status'], bool) or record['status'] != 0 or isinstance(record['value'], bool) or not isinstance(record['value'], (int, float)) or not math.isfinite(record['value']) or not 0 <= record['value'] <= 100:
                 raise ValueError('invalid owner sample')
+        if index and (len(seen - sets[-1]) > sample['added'] or
+                      len(sets[-1] - seen) > sample['removed']):
+            raise ValueError('owner churn exceeds adapter churn')
         sets.append(seen)
     return {'status': 'CPU_ONLY_NO_GPU_AUTHORIZATION', 'ownerPid': pid, 'ownerCreationTicks': before_ticks,
             'adapter': identity, 'queryStartUtc': document['queryStartUtc'], 'queryEndUtc': document['queryEndUtc'],
