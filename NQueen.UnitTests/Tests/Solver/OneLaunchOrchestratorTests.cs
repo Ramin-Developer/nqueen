@@ -41,9 +41,13 @@ public class OneLaunchOrchestratorTests
             (DiagnosticPhase.Synchronization, PhaseBoundary.Started),
             (DiagnosticPhase.Synchronization, PhaseBoundary.Completed),
             (DiagnosticPhase.Readback, PhaseBoundary.Started),
-            (DiagnosticPhase.Readback, PhaseBoundary.Completed)
+            (DiagnosticPhase.Readback, PhaseBoundary.Completed),
+            (DiagnosticPhase.ReadbackValidation, PhaseBoundary.Started),
+            (DiagnosticPhase.ReadbackValidation, PhaseBoundary.Completed),
+            (DiagnosticPhase.FinalIdentityValidation, PhaseBoundary.Started),
+            (DiagnosticPhase.FinalIdentityValidation, PhaseBoundary.Completed)
         });
-        events.Select(e => e.Timestamp).ShouldBe(Enumerable.Range(1, 8).Select(i => (long)i));
+        events.Select(e => e.Timestamp).ShouldBe(Enumerable.Range(1, 12).Select(i => (long)i));
         events.ShouldAllBe(e => e.Utc == FakeClock.Utc);
         host.TimestampFrequency.ShouldBe(1_000);
         events[0] = default;
@@ -66,15 +70,24 @@ public class OneLaunchOrchestratorTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void EvidenceWriter_PersistsFakeHostSnapshotWithoutOverwriting(bool failDuringLaunch)
+    [InlineData(0, 12, "FinalIdentityValidation", "Completed")]
+    [InlineData(1, 3, "Launch", "Started")]
+    [InlineData(2, 9, "ReadbackValidation", "Started")]
+    [InlineData(3, 11, "FinalIdentityValidation", "Started")]
+    public void EvidenceWriter_PersistsFakeHostSnapshotWithoutOverwriting(
+        int scenario, int expectedCount, string expectedPhase, string expectedBoundary)
     {
-        var host = new OneLaunchOrchestrator(new FakeBackend { FailAt = failDuringLaunch ? 4 : -1 }, new FakeClock());
-        if (failDuringLaunch)
-            Assert.Throws<InvalidOperationException>(() => host.Run());
-        else
+        var fake = new FakeBackend
+        {
+            FailAt = scenario == 1 ? 4 : -1,
+            Result = scenario == 2 ? new uint[31] : Values(),
+            AfterIdentity = scenario == 3 ? s_identity with { NodeMask = 2 } : s_identity
+        };
+        var host = new OneLaunchOrchestrator(fake, new FakeClock());
+        if (scenario == 0)
             host.Run().ShouldBe(Values());
+        else
+            Assert.Throws<InvalidOperationException>(() => host.Run());
 
         string path = Path.Combine(Path.GetTempPath(), $"nqueen-phase-{Guid.NewGuid():N}.json");
         bool created = false;
@@ -90,12 +103,12 @@ public class OneLaunchOrchestratorTests
             root.GetProperty("authorization").GetString().ShouldBe("NOT_AUTHORIZED");
             root.GetProperty("timestampFrequency").GetInt64().ShouldBe(1_000);
             JsonElement events = root.GetProperty("events");
-            events.GetArrayLength().ShouldBe(failDuringLaunch ? 3 : 8);
+            events.GetArrayLength().ShouldBe(expectedCount);
             events[0].GetProperty("phase").GetString().ShouldBe("Preparation");
             events[0].GetProperty("utc").GetDateTimeOffset().ShouldBe(FakeClock.Utc);
             events[0].GetProperty("timestamp").GetInt64().ShouldBe(1);
-            events[events.GetArrayLength() - 1].GetProperty("boundary").GetString()
-                .ShouldBe(failDuringLaunch ? "Started" : "Completed");
+            events[events.GetArrayLength() - 1].GetProperty("phase").GetString().ShouldBe(expectedPhase);
+            events[events.GetArrayLength() - 1].GetProperty("boundary").GetString().ShouldBe(expectedBoundary);
             Assert.Throws<IOException>(() => PhaseEvidenceWriter.WriteNew(path, host));
             File.ReadAllBytes(path).ShouldBe(written);
         }
@@ -190,8 +203,12 @@ public class OneLaunchOrchestratorTests
         uint[] values = wrongLength ? new uint[31] : Values();
         if (!wrongLength) values[7] = OneLaunchKernel.Sentinel;
         var fake = new FakeBackend { Result = values };
-        Assert.Throws<InvalidOperationException>(() => new OneLaunchOrchestrator(fake).Run());
+        var host = new OneLaunchOrchestrator(fake);
+        Assert.Throws<InvalidOperationException>(() => host.Run());
         fake.Calls.ShouldBe([.. s_steps.Take(7), "dispose"]);
+        host.Events[^1].Phase.ShouldBe(DiagnosticPhase.ReadbackValidation);
+        host.Events[^1].Boundary.ShouldBe(PhaseBoundary.Started);
+        host.Events.ShouldNotContain(e => e.Phase == DiagnosticPhase.FinalIdentityValidation);
     }
 
     [Theory]
@@ -203,8 +220,12 @@ public class OneLaunchOrchestratorTests
             AfterIdentity = selected ? s_identity with { NodeMask = 2 } : s_identity,
             AfterAdapter = selected ? s_adapter : s_adapter with { Pci = "changed" }
         };
-        Assert.Throws<InvalidOperationException>(() => new OneLaunchOrchestrator(fake).Run());
+        var host = new OneLaunchOrchestrator(fake);
+        Assert.Throws<InvalidOperationException>(() => host.Run());
         fake.Calls.ShouldBe([.. s_steps, "dispose"]);
+        host.Events[^1].Phase.ShouldBe(DiagnosticPhase.FinalIdentityValidation);
+        host.Events[^1].Boundary.ShouldBe(PhaseBoundary.Started);
+        host.Events.ShouldContain(e => e.Phase == DiagnosticPhase.ReadbackValidation && e.Boundary == PhaseBoundary.Completed);
     }
 
     private static uint[] Values() => [.. Enumerable.Range(0, 32).Select(lane => (uint)(3 * lane + 7))];
