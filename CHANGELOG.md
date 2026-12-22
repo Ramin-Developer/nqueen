@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CUDA timing source assessment**: document CUPTI activity records as an untested option for owned-kernel timing; GPU counter coverage and competing-work attribution remain unverified.
+
 - **CPU PDH query timing**: capture the first-counter query timestamp and document a post-reboot CPU-only comparison; GPU measurement intervals and attribution remain unverified.
 
 - **CPU-only telemetry consistency**: reject synthetic or collected owner churn exceeding selected-adapter churn; GPU discovery and attribution remain unverified.
