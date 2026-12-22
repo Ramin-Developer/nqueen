@@ -81,7 +81,22 @@ On Windows 11 / i7-14700K / .NET 11.0.1, six alternating-order process pairs use
 | 5 | baseline, candidate | 3013.357 | 3030.156 |
 | 6 | candidate, baseline | 3059.041 | 3033.903 |
 
-Across process means the candidate averaged 3046.960 ms versus 3038.553 ms for baseline (+0.277%); the paired-difference sample standard deviation was 25.351 ms. This small, noisy sample establishes no speedup. Both variants matched published All and Unique counts for N=1–14 and N=18, including the exact All benchmark configuration; each passed the same 37 focused tests. N<8 does not exercise the modified recursion. A later timer-based cancellation test failed on baseline: it returned the full All count after cancellation was requested. The test did not establish when the request reached the solver; the candidate cancellation test was not run, so cancellation behavior remains unverified. No GPU workload was run.
+Across process means the candidate averaged 3046.960 ms versus 3038.553 ms for baseline (+0.277%); the paired-difference sample standard deviation was 25.351 ms. This small, noisy sample establishes no speedup. Both variants matched published All and Unique counts for N=1–14 and N=18, including the exact All benchmark configuration; each passed the same 37 focused tests. N<8 does not exercise the modified recursion. A later timer-based cancellation test failed on baseline: it returned the full All count after cancellation was requested. The test did not establish when the request reached the solver; the candidate cancellation test was not run. No GPU workload was run.
+
+### CPU cancellation follow-up
+
+On the unchanged production solver at commit `5652afd`, six CPU-only controls ran N=18 All or Unique CountOnly with parallelism enabled and events disabled. A dedicated thread observed `BoardSize == 18`, slept 200 ms, checked that the returned task was pending, and requested cancellation; a stopwatch recorded the request and the awaiting continuation. The table gives partial counts and elapsed milliseconds from invoking the solver:
+
+| Mode | Trial | Cancel (ms) | Await completed (ms) | Count |
+|---|---:|---:|---:|---:|
+| All | 1 | 216 | 222 | 10,130,560 |
+| All | 2 | 213 | 214 | 23,141,448 |
+| All | 3 | 224 | 225 | 59,229,784 |
+| Unique | 1 | 225 | 226 | 7,350,984 |
+| Unique | 2 | 205 | 206 | 6,475,718 |
+| Unique | 3 | 213 | 214 | 7,205,190 |
+
+Each count was below the canonical full count, 666,090,624 All or 83,263,591 Unique. The control used a dedicated cancellation thread rather than a thread-pool delay; however, observing `BoardSize` and a pending task does not synchronize with entry into the search, and completion timestamps include continuation scheduling. These observations do not explain the earlier failure, prove in-search cancellation in every run, or establish a latency bound. Deterministic unit tests also verify that pre-canceled N=18 All and Unique calls return no solutions and do not cancel a subsequent N=8 call on the same solver. The candidate's cancellation remains unverified. No GPU workload was run.
 
 ## .NET 11 upgrade measurements
 
