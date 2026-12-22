@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **GPU diagnostic proposal**: document an independently reviewed, unimplemented one-launch CUDA control and its safety and attribution limitations; neither execution nor a pilot unlock is authorized.
+
 - **CUDA device identity control**: compare a single CUDA device's UUID and LUID with NVIDIA/DXGI metadata; GPU activity and attribution remain unverified.
 
 - **CPU and GPU investigation**: document an inconclusive small-board scheduling control and CUDA driver compatibility guidance; no optimization or GPU attribution was established.

@@ -67,6 +67,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **GPU diagnostic proposal**: review a one-launch CUDA control as a possible departure from the natural-churn stop condition; implementation, review of actual code and explicit risk acceptance remain prerequisites. Neither pilot lock changed.
 - **CUDA device identity control**: one CUDA device's UUID and LUID matched NVIDIA/DXGI metadata; ILGPU selection, GPU activity and attribution remain unverified.
 - **CPU and GPU investigation**: a small-board one-worker control was inconclusive; CUDA release guidance does not establish compatibility of the bundled CUPTI DLLs with driver 610.88. No optimization or GPU attribution was established.
 - **CUPTI local inventory**: Nsight Compute contains CUPTI DLLs; standalone compatibility, device attribution and GPU telemetry remain unverified.
