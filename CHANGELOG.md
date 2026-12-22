@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Benchmark discovery**: add a benchmark-local solution and document launching from its directory to avoid duplicate projects in preserved repository-level artifacts.
+
 - **CPU benchmark count validation**: the focused All CountOnly benchmark checks its exact configuration against the canonical count before timing.
 
 - **CPU benchmark investigation**: recorded a short in-process N=18 baseline and a non-destructive workaround for duplicate benchmark projects in local evidence; no solver improvement was established. See `NQueen.Benchmarking/README.md`.

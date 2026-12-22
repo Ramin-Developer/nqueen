@@ -1,6 +1,6 @@
 # NQueen.Benchmarking
 
-BenchmarkDotNet harness for solver performance investigations. Run benchmarks from the repository root in Release configuration.
+BenchmarkDotNet harness for solver performance investigations. Run benchmarks from this directory in Release configuration so the local solution bounds project discovery.
 
 ## Profiles
 
@@ -22,29 +22,40 @@ The single-size `AllCountOnlyN18Benchmark`, `UniqueCountPackedBenchmark`, and `N
 ## Commands
 
 ```powershell
+# From the repository root
+Set-Location .\NQueen.Benchmarking
+
 # Default canonical profile
-dotnet run -c Release --project NQueen.Benchmarking
+dotnet run -c Release --project .\NQueen.Benchmarking.csproj
 
 # A focused profile
-dotnet run -c Release --project NQueen.Benchmarking -- unique
-dotnet run -c Release --project NQueen.Benchmarking -- all
-dotnet run -c Release --project NQueen.Benchmarking -- frontend
+dotnet run -c Release --project .\NQueen.Benchmarking.csproj -- unique
+dotnet run -c Release --project .\NQueen.Benchmarking.csproj -- all
+dotnet run -c Release --project .\NQueen.Benchmarking.csproj -- frontend
 
 # Equivalent environment-variable form
 $env:BENCHMARK_PROFILE = "canonical"
-dotnet run -c Release --project NQueen.Benchmarking
+dotnet run -c Release --project .\NQueen.Benchmarking.csproj
 Remove-Item Env:BENCHMARK_PROFILE
 
 # BenchmarkDotNet filter/list/export arguments still go through BenchmarkSwitcher
-dotnet run -c Release --project NQueen.Benchmarking -- --list flat
-dotnet run -c Release --project NQueen.Benchmarking -- --filter *UniqueFastHalfBoardEvenOddBenchmark*
+dotnet run -c Release --project .\NQueen.Benchmarking.csproj -- --list flat
+dotnet run -c Release --project .\NQueen.Benchmarking.csproj -- --filter *UniqueFastHalfBoardEvenOddBenchmark*
 ```
 
 Set `BENCHMARK_MODE=1` to force BenchmarkDotNet assembly-switcher behavior even without `--` arguments.
 
-## CPU baseline and duplicate-project workaround (2026-12-22)
+## CPU baseline and duplicate-project discovery (2026-12-22)
 
-A preserved local experiment worktree inside `BenchmarkDotNet.Artifacts` caused the normal generated-project toolchain to find two `NQueen.Benchmarking.csproj` files and execute zero benchmarks. Changing the working directory did not avoid the search. Do not remove preserved evidence to work around it. A bounded CPU-only in-process run succeeded from the benchmark project directory:
+A preserved local experiment worktree inside `BenchmarkDotNet.Artifacts` caused the normal generated-project toolchain to find two `NQueen.Benchmarking.csproj` files and execute zero benchmarks. Before the local solution was added, changing the working directory did not avoid the search. With `NQueen.Benchmarking.sln` present, launching from the benchmark directory narrows discovery and allows the isolated-process toolchain to run without moving or deleting preserved evidence. Launching from the repository root can still fail, as can another matching project within the benchmark directory. Check for a successful child process and a nonzero executed-benchmark count; the runner may return exit code zero even when no benchmark runs.
+
+A CPU-only isolated-process dry run from the benchmark directory executed one benchmark and validated the N=18 All count of 666,090,624 in setup. This single cold-start observation is a discovery check, not performance evidence:
+
+```powershell
+dotnet run -c Release --project .\NQueen.Benchmarking.csproj -- --filter '*AllCountOnlyN18Benchmark*' --job dry --launchCount 1 --warmupCount 0 --iterationCount 1 --runOncePerIteration
+```
+
+Before that fix, a bounded CPU-only in-process run succeeded from the benchmark project directory:
 
 ```powershell
 Set-Location 'D:\Repos\Code\NQueen\NQueen.Benchmarking'
