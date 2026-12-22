@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Selected CUDA identity reader**: add an unconnected ILGPU device-handle metadata reader with fake-API tests; native interop, independent identity matching and live use remain unverified.
+
 - **CPU diagnostic host**: execute and verify the fixed one-group kernel on ILGPU's CPU backend with a single-use host; no live GPU control is implemented.
 
 - **One-launch diagnostic kernel**: add an unconnected 32-lane ILGPU write kernel and verify it on the CPU backend; the live control and its safety prerequisites remain unimplemented.
