@@ -9,6 +9,7 @@
   <Project Path="NQueen.Console/NQueen.ConsoleApp.csproj">
     <Platform Solution="*|x64" Project="x64" />
   </Project>
+  <Project Path="NQueen.CpuDiagnostic/NQueen.CpuDiagnostic.csproj" />
   <Project Path="NQueen.Domain/NQueen.Domain.csproj">
     <Platform Solution="*|x64" Project="x64" />
   </Project>

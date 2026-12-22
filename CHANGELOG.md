@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CPU diagnostic supervision**: add a separate CPU-only worker and fixed-command supervisor, with end-to-end and simulated failure tests in CI; the CUDA control remains unimplemented.
+
 - **Adapter identity comparison**: parse adapter-probe-shaped observations and compare them with selected CUDA identity values in CPU-only tests; collection, freshness and live matching remain unverified.
 
 - **Selected CUDA identity reader**: add an unconnected ILGPU device-handle metadata reader with fake-API tests; native interop, independent identity matching and live use remain unverified.
