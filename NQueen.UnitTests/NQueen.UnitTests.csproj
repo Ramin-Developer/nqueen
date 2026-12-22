@@ -29,6 +29,7 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<ProjectReference Include="..\NQueen.Benchmarking\NQueen.Benchmarking.csproj" />
 		<ProjectReference Include="..\NQueen.Console\NQueen.ConsoleApp.csproj" />
 		<ProjectReference Include="..\NQueen.Domain\NQueen.Domain.csproj" />
 		<ProjectReference Include="..\NQueen.Gpu\NQueen.Gpu.csproj" />

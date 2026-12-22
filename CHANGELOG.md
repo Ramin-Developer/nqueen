@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CPU benchmark count validation**: the focused All CountOnly benchmark checks its exact configuration against the canonical count before timing.
+
 - **CPU benchmark investigation**: recorded a short in-process N=18 baseline and a non-destructive workaround for duplicate benchmark projects in local evidence; no solver improvement was established. See `NQueen.Benchmarking/README.md`.
 
 - **CPU late-instance rate control**: observed an invalid first formatted rate for a newly started CPU process and a valid later sample; GPU rate behavior remains unverified. See `NQueen.GpuSpike/README.md`.
