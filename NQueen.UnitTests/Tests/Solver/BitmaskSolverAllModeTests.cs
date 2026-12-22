@@ -187,6 +187,35 @@ public class BitmaskSolverAllModeTests
 
     // -- Notification emission and post-cap suppression on the materialize path ------
 
+    [Theory]
+    [InlineData(5, 1, 10UL)]
+    [InlineData(5, 3, 10UL)]
+    [InlineData(5, 7, 10UL)]
+    [InlineData(5, 12, 10UL)]
+    [InlineData(8, 3, 92UL)]
+    [InlineData(8, 7, 92UL)]
+    public async Task AllMode_Materialize_UsesExplicitCapForSamplesAndNotifications(int n, int cap, ulong total)
+    {
+        using var solver = new BitmaskSolver(new SolutionFormatter(), maxDisplayedCount: cap);
+        List<int[]> notifications = [];
+        var context = new SimulationContext(n, SolutionMode.All, DisplayMode.Hide,
+            OnSolutionFound: new SynchronousProgress<SolutionFoundInfo>(info =>
+                notifications.Add(info.Solution.ToArray())));
+
+        var result = await solver.GetSimResultsAsync(context);
+
+        int expectedSamples = (int)Math.Min((ulong)cap, total);
+        result.SolutionsCount.ShouldBe(total);
+        result.Solutions.Count.ShouldBe(expectedSamples);
+        notifications.Count.ShouldBe(expectedSamples);
+        for (int i = 0; i < expectedSamples; i++)
+        {
+            AssertValidPlacement(result.Solutions[i].QueenPositions);
+            notifications[i].ShouldBe(result.Solutions[i].QueenPositions);
+        }
+        result.Solutions.Select(s => string.Join(',', s.QueenPositions)).Distinct().Count().ShouldBe(expectedSamples);
+    }
+
     [Fact]
     public async Task AllMode_Materialize_PushesSolutionFoundUpToCap()
     {
