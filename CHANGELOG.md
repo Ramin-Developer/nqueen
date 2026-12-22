@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Process-supervision prototype**: CPU-only tests exercise suspended startup, Windows job cleanup, capped output and deadlines with inert and CPU diagnostic workers; arbitrary commands are not restricted and no GPU use is authorized.
+
 - **CUDA identity recheck**: a metadata-only CUDA and NVIDIA/DXGI comparison matched; ILGPU selection and GPU telemetry attribution remain unverified.
 
 - **Read-only telemetry control**: three CPU-child samples returned 403 selected-adapter instances without observed path churn; CUDA visibility and dynamic discovery remain unverified.

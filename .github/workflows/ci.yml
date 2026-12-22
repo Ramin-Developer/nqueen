@@ -58,6 +58,9 @@ jobs:
       - name: Test CPU diagnostic supervision
         run: python -B NQueen.GpuSpike\one-launch-control\test_supervise_cpu.py
 
+      - name: Test Windows CPU process supervision prototype
+        run: python -B NQueen.GpuSpike\one-launch-control\test_cpu_process_supervisor.py
+
   # Non-blocking coverage report. Runs only on pushes to main (e.g. after a PR merge)
   # or when triggered manually, so it never gates a pull request. continue-on-error
   # ensures a slow/failed coverage run cannot fail the workflow.
