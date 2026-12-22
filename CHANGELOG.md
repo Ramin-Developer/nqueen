@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CPU and GPU investigation**: document an inconclusive small-board scheduling control and CUDA driver compatibility guidance; no optimization or GPU attribution was established.
+
 - **CUPTI local inventory**: found bundled DLLs in Nsight Compute without loading them; compatibility and GPU attribution remain unverified.
 
 - **CUDA timing source assessment**: document CUPTI activity records as an untested option for owned-kernel timing; GPU counter coverage and competing-work attribution remain unverified.

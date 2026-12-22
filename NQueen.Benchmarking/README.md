@@ -66,6 +66,10 @@ On Windows 11 / i7-14700K / .NET 11.0.1, the N=18 All CountOnly parallel benchma
 
 An instrumented N=15 Unique materialize/count-only test passed and showed time in the symmetry-class backtracking path. Its instrumentation elapsed-time percentages include nested recursive calls and do not establish a specific optimization or uninstrumented speedup. The instrumented test compared two solver counts rather than checking a canonical value. No GPU workload was run. Obtain matched before/after measurements and canonical counts for the exact configurations before adopting a candidate.
 
+## Small-board Unique scheduling investigation (2026-12-22)
+
+Release CPU instrumentation of the canonical-count test for N=1–9 showed seven calls to `RunUnique` for N=1–7, including time in `Parallel.ForEach`; the test passed. The trace did not attribute each call to a board size and instrumentation timings are not uninstrumented benchmarks. A subsequent console comparison used default processor count versus `DOTNET_PROCESSOR_COUNT=2`, which makes the existing parallel loop use one worker; it is **not** a serial-loop implementation. One warm-up process per condition and five alternating-order process pairs for each of N=4–7 all returned canonical counts. External process elapsed times were dominated by startup (roughly 80–100 ms for most runs); N=6 included a particularly large outlier. N=1–3 were not compared because the console rejects them. This noisy control cannot establish a scheduling speedup; no production change was made. A valid follow-up needs a warmed same-process comparison of actual serial and parallel paths, canonical checks and allocation measurements.
+
 ## CPU symmetry-boundary experiment (2026-12-22)
 
 A candidate switched non-corner symmetry-class recursion to a separate path after the `bound2` pruning row, avoiding repeated boundary checks while retaining the cancellation poll and leaf checks. The N=18 instrumented call tree identified recursion as hot but did not attribute time to those checks; recursive, parallel totals are not wall-clock shares. The candidate was not merged.
