@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CPU timeout control**: exercise the supervisor's timeout against a substituted, inert child and verify direct-child termination without retry; actual worker timeout, descendants and GPU cleanup remain unverified.
+
 - **CPU diagnostic supervision**: add a separate CPU-only worker and fixed-command supervisor, with end-to-end and simulated failure tests in CI; the CUDA control remains unimplemented.
 
 - **Adapter identity comparison**: parse adapter-probe-shaped observations and compare them with selected CUDA identity values in CPU-only tests; collection, freshness and live matching remain unverified.

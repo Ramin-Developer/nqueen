@@ -54,6 +54,37 @@ class CpuSupervisorTests(unittest.TestCase):
             with self.subTest(failure=failure), self.assertRaises(type(failure)):
                 supervisor.run()
 
+    def test_timeout_terminates_started_inert_child_without_retry(self):
+        real_run = subprocess.run
+        real_popen = subprocess.Popen
+        children = []
+
+        def start_child(*args, **kwargs):
+            child = real_popen(*args, **kwargs)
+            children.append(child)
+            return child
+
+        def run_inert_child(command, **kwargs):
+            self.assertEqual(['dotnet', str(supervisor.CPU_DLL)], command)
+            return real_run([sys.executable, '-u', '-c',
+                             "import threading; print('started', flush=True); threading.Event().wait(30)"],
+                            **kwargs)
+
+        with (mock.patch.object(Path, 'is_file', return_value=True),
+              mock.patch.object(supervisor, 'TIMEOUT_SECONDS', 5),
+              mock.patch.object(subprocess, 'Popen', side_effect=start_child),
+              mock.patch.object(subprocess, 'run', side_effect=run_inert_child) as run,
+              self.assertRaises(subprocess.TimeoutExpired) as timeout):
+            supervisor.run()
+        output = timeout.exception.output
+        self.assertIsNotNone(output, 'child did not report that it started before timeout')
+        if isinstance(output, bytes):
+            output = output.decode('utf-8')
+        self.assertIn('started', output)
+        self.assertEqual(1, run.call_count)
+        self.assertEqual(1, len(children))
+        self.assertIsNotNone(children[0].poll())
+
     def test_cli_reports_worker_failure_details(self):
         error = subprocess.CalledProcessError(3, 'dotnet', stderr='worker failure')
         stderr = StringIO()
