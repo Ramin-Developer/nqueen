@@ -67,6 +67,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **CPU benchmark investigation**: recorded a short in-process N=18 baseline and duplicate-project workaround; no solver speedup was established.
 - **CPU late-instance rate control**: observed an invalid first rate and a valid second rate for a new process; GPU rate baselines remain unverified.
 - **CPU-only telemetry timing**: added a conservative UTC-to-arrival consistency check; this does not establish GPU measurement intervals.
 - **CPU-only PDH rate control**: verified a baseline-dependent fixed CPU counter and documented local raw timestamps; GPU timing remains unverified.
