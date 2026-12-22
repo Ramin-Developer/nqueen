@@ -42,6 +42,19 @@ dotnet run -c Release --project NQueen.Benchmarking -- --filter *UniqueFastHalfB
 
 Set `BENCHMARK_MODE=1` to force BenchmarkDotNet assembly-switcher behavior even without `--` arguments.
 
+## CPU baseline and duplicate-project workaround (2026-12-22)
+
+A preserved local experiment worktree inside `BenchmarkDotNet.Artifacts` caused the normal generated-project toolchain to find two `NQueen.Benchmarking.csproj` files and execute zero benchmarks. Changing the working directory did not avoid the search. Do not remove preserved evidence to work around it. A bounded CPU-only in-process run succeeded from the benchmark project directory:
+
+```powershell
+Set-Location 'D:\Repos\Code\NQueen\NQueen.Benchmarking'
+dotnet run -c Release --project .\NQueen.Benchmarking.csproj -- --filter '*AllCountOnlyN18Benchmark*' --inProcess --job short --launchCount 1 --warmupCount 1 --iterationCount 3 --runOncePerIteration
+```
+
+On Windows 11 / i7-14700K / .NET 11.0.1, the N=18 All CountOnly parallel benchmark averaged **3.014 s**, standard deviation **0.0028 s**, with one launch, one warmup, and three measured iterations. This is a short baseline, not a measured improvement; in-process results are not directly comparable to isolated-process results. The benchmark returns but does not assert its result. A separate CPU console run with different configuration returned the canonical All N=18 count, **666,090,624**; that does not independently validate the benchmark's configuration.
+
+An instrumented N=15 Unique materialize/count-only test passed and showed time in the symmetry-class backtracking path. Its instrumentation elapsed-time percentages include nested recursive calls and do not establish a specific optimization or uninstrumented speedup. The instrumented test compared two solver counts rather than checking a canonical value. No GPU workload was run. Obtain matched before/after measurements and canonical counts for the exact configurations before adopting a candidate.
+
 ## .NET 11 upgrade measurements
 
 The post-upgrade [.NET 10 / C# 14 vs .NET 11 / C# 15 comparison](../docs/BASELINE-RESULTS.md#net-10-vs-net-11-countonly-comparison-2026-11-22) measured Unique and All CountOnly at N=16–18 on 2026-11-22. Results showed small, workload-dependent differences; a repeated N=17 All comparison averaged about 1.3% faster on .NET 11. The comparison used a temporary harness, not the named profiles above; see the report for the configuration, validation and limitations. It does not isolate a C# language-version effect.

@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **CPU benchmark investigation**: recorded a short in-process N=18 baseline and a non-destructive workaround for duplicate benchmark projects in local evidence; no solver improvement was established. See `NQueen.Benchmarking/README.md`.
+
 - **CPU late-instance rate control**: observed an invalid first formatted rate for a newly started CPU process and a valid later sample; GPU rate behavior remains unverified. See `NQueen.GpuSpike/README.md`.
 
 - **CPU-only telemetry timing**: reject sample timestamps that differ by more than one second from their monotonic arrival offsets; this diagnostic remains unsuitable for GPU authorization. See `NQueen.GpuSpike/README.md`.
