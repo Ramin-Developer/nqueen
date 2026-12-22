@@ -9,6 +9,19 @@ public class AllCountOnlyN18Benchmark
 
     private readonly ISolutionFormatter _formatter = new NoopFormatter();
 
+    [GlobalSetup]
+    public void ValidateCount()
+    {
+        if (!ExpectedSolutionCounts.TryGetAll(BoardSize, out var expected))
+            throw new InvalidOperationException($"No canonical All count is available for N={BoardSize}.");
+
+        var actual = All_Parallel_CountOnly_N18();
+        if (actual != expected)
+            throw new InvalidOperationException($"All count mismatch for N={BoardSize}: expected {expected}, got {actual}.");
+
+        Console.WriteLine($"Validated All count for N={BoardSize}: {actual}.");
+    }
+
     [Benchmark(Baseline = true, Description = "All Parallel Count-Only (N=18)")]
     public ulong All_Parallel_CountOnly_N18()
     {
