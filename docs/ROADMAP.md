@@ -67,6 +67,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Selected CUDA identity reader**: unconnected device-handle reader has fake-API tests; native interop, independent identity matching and live use remain unverified.
 - **CPU diagnostic host**: a single-use CPU-only host executes the fixed kernel and verifies readback; CUDA control, identity, supervision and live authorization remain unimplemented or unverified.
 - **One-launch diagnostic kernel**: the 32-lane ILGPU write kernel passed a CPU-backend test; CUDA dispatch remains unverified.
 - **CUDA identity validation**: the metadata probe rejects malformed or nil UUIDs, malformed or zero LUIDs and invalid node-mask or filter metadata; tested with synthetic inputs only, without rerunning the driver.
