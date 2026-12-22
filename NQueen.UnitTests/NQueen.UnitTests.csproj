@@ -14,6 +14,7 @@
 		<EmbeddedResource Remove="Tests\Negative\**" />
 		<None Remove="Tests\Negative\**" />
 		<Compile Include="..\NQueen.GpuSpike\one-launch-control\OneLaunchKernel.cs" Link="GpuSpike\OneLaunchKernel.cs" />
+		<Compile Include="..\NQueen.GpuSpike\one-launch-control\CpuOneLaunchHost.cs" Link="GpuSpike\CpuOneLaunchHost.cs" />
 	</ItemGroup>
 
 	<ItemGroup>

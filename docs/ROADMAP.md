@@ -67,7 +67,8 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
-- **One-launch diagnostic kernel**: an unconnected 32-lane ILGPU write kernel passed a CPU-backend test; CUDA dispatch, identity, supervision and live authorization remain unimplemented or unverified.
+- **CPU diagnostic host**: a single-use CPU-only host executes the fixed kernel and verifies readback; CUDA control, identity, supervision and live authorization remain unimplemented or unverified.
+- **One-launch diagnostic kernel**: the 32-lane ILGPU write kernel passed a CPU-backend test; CUDA dispatch remains unverified.
 - **CUDA identity validation**: the metadata probe rejects malformed or nil UUIDs, malformed or zero LUIDs and invalid node-mask or filter metadata; tested with synthetic inputs only, without rerunning the driver.
 - **ILGPU identity investigation**: source review identified a possible same-process CUDA device-handle binding and enumeration pitfalls; actual binding, device continuity and GPU coverage remain unverified.
 - **Synthetic CUDA control protocol**: CPU-only model checks supplied identities, single-launch ordering, output and fail-stop behavior; no live control or authorization is implemented.
