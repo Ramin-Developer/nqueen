@@ -13,6 +13,7 @@ public class SimulationResults
         : this(solutions, null, ElapsedTimeInSec)
     { }
 
+    /// <summary>A read-only snapshot of the retained solution references.</summary>
     public IReadOnlyList<Solution> Solutions { get; }
 
     public ulong SolutionsCount { get; }
@@ -28,7 +29,7 @@ public class SimulationResults
         ulong? totalSolutions, double ElapsedTimeInSec)
     {
         var list = solutions.ToList();
-        Solutions = list;
+        Solutions = list.AsReadOnly();
         SolutionsCount = totalSolutions ?? (ulong)list.Count;
         this.ElapsedTimeInSec = ElapsedTimeInSec;
         IsTotalInferred = !totalSolutions.HasValue;
