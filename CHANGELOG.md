@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Locked CUDA host sketch**: test single-use orchestration, failure boundaries, host phase timestamps and an unconnected create-new snapshot writer with a CPU-only fake backend. The real backend remains unconditionally locked and untested; no live execution is authorized.
+
 - **CPU timeout control**: exercise the supervisor's timeout against a substituted, inert child and verify direct-child termination without retry; actual worker timeout, descendants and GPU cleanup remain unverified.
 
 - **CPU diagnostic supervision**: add a separate CPU-only worker and fixed-command supervisor, with end-to-end and simulated failure tests in CI; the CUDA control remains unimplemented.
