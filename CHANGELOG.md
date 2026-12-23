@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 
 ### In-flight diagnostic preparation (2026-12-23)
 
+- Preserve CUDA supervisor failures alongside pipe-close, journal-close and failure-evidence errors, attempting both cleanup operations even if one fails. Locked-worker and synthetic coordination tests cover the paths without GPU work; cleanup remains best effort.
 - Pass CUDA protocol configuration in an explicit child-only Windows Unicode environment instead of mutating the supervisor's process-wide environment. The remaining inherited environment is copied, not sanitized or sealed; CUDA and streaming locks remain unchanged. The diagnostic build and 41 focused Python tests passed without GPU queries or workloads.
 - Report an unconfirmed adapter-observer process exit after termination, preserving the original observation failure alongside cleanup failure. Focused harmless-script tests exercise confirmed exit and simulated cleanup failures. This does not guarantee descendant or GPU cleanup; all live diagnostic locks remain unchanged.
 - Add an offline, non-authorizing SHA-256 inventory and comparison for selected CUDA diagnostic scripts and top-level Release binaries. Evidence uses create-new output and explicitly remains inconclusive; it does not seal a launch, verify trusted origins, control evidence access, cover external runtimes/environment or eliminate file races. Focused inventory, locked bootstrap and synthetic end-to-end tests passed; the spike build succeeded. No GPU work or metadata query is performed.
