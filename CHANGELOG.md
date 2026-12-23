@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 
 ### In-flight diagnostic preparation (2026-12-23)
 
+- Exclude `NQueen.Gpu` from coverage instrumentation to prevent ILGPU kernel compilation failures; tests still run, and the published report already excludes that assembly. Keep per-project coverage files separate so they cannot overwrite each other. The fast test gate is unchanged.
 - Exercise the native streaming PDH reader against a real Windows CPU wildcard rate counter, including two formatted arrays and query closure. This CPU-only control does not validate GPU counter discovery, timing or CUDA coverage.
 - Include the protected-directory helper in the offline diagnostic inventory. Older inventories no longer compare equal; this does not authenticate the helper or seal its execution.
 - Add an opt-in protected locked-run entry point that runs the existing directory preflight before starting the locked worker; helper failures prevent worker startup. Existing supervisor entry points remain unchanged, and directory access, provenance, path races and live authorization remain unresolved.
