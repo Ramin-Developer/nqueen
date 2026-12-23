@@ -190,8 +190,7 @@ def run(evidence_directory):
     return _run(evidence_directory, observe_locked, _validate_locked_outcome)
 
 
-def run_protected(evidence_directory):
-    """Create protected evidence, then run only the unconditionally locked diagnostic."""
+def _create_protected_directory(evidence_directory):
     directory = Path(evidence_directory)
     if not directory.is_absolute():
         raise ValueError('an absolute new evidence directory is required')
@@ -211,7 +210,18 @@ def run_protected(evidence_directory):
     created = result.stdout.decode('utf-8', errors='strict').rstrip('\r\n')
     if not created or not os.path.samefile(directory, created):
         raise ValueError('evidence directory preflight returned an unexpected path')
-    return run(directory)
+    return directory
+
+
+def run_protected(evidence_directory):
+    """Create protected evidence, then run only the unconditionally locked diagnostic."""
+    return run(_create_protected_directory(evidence_directory))
+
+
+def run_protected_streaming(evidence_directory):
+    """Locked streaming entry point with protected-directory preflight."""
+    _streaming_lock()
+    return run_streaming(_create_protected_directory(evidence_directory))
 
 
 def run_streaming(evidence_directory):

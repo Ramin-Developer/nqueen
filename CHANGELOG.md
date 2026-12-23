@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 
 ### In-flight diagnostic preparation (2026-12-23)
 
+- Add an independently locked protected streaming entry point reusing the existing evidence-directory preflight. Existing unprotected entry points remain available; evidence sealing, live streaming and GPU cleanup remain unverified. No CUDA locks were changed.
 - Exclude `NQueen.Gpu` from coverage instrumentation to prevent ILGPU kernel compilation failures; tests still run, and the published report already excludes that assembly. Keep per-project coverage files separate so they cannot overwrite each other. The fast test gate is unchanged.
 - Exercise the native streaming PDH reader against a real Windows CPU wildcard rate counter, including two formatted arrays and query closure. This CPU-only control does not validate GPU counter discovery, timing or CUDA coverage.
 - Include the protected-directory helper in the offline diagnostic inventory. Older inventories no longer compare equal; this does not authenticate the helper or seal its execution.
