@@ -70,10 +70,9 @@ def _validate_baseline(snapshot, expected):
 
 
 def coordinate_streaming_locked(pipe, handle, deadline, run_id, journal, observe_adapter, source_factory):
-    """Unwired, independently locked protocol; supplied sources are for synthetic tests only.
+    """Independently locked protocol; tests use synthetic sources only.
 
-    This is not a launch authorization or a claim that the current executable can
-    complete the protocol. Its rejection bootstrap has no completion hold.
+    This is not a launch authorization or a claim of native GPU coverage.
     """
     _streaming_lock()
     collector = None
@@ -95,9 +94,16 @@ def coordinate_streaming_locked(pipe, handle, deadline, run_id, journal, observe
             bind(boundary)
             return _adapter_identity(observation)
 
-        pipe.check = lambda: bind('pipe')
+        def check_before_connect():
+            if owned._identity(handle) != owner:
+                raise ValueError('CUDA diagnostic owner identity changed')
+            if time.monotonic() >= deadline:
+                raise supervisor.WorkerTimeout('CUDA coordination deadline expired')
+
+        pipe.check = check_before_connect
         pipe.connect(deadline)
         bind('connect', True)
+        pipe.check = lambda: bind('pipe')
         wire = bootstrap.Wire(pipe, run_id, journal)
         identity = wire.receive('identity-ready', deadline)
         independent = observe('identity-ready')
@@ -139,6 +145,10 @@ def coordinate_streaming_locked(pipe, handle, deadline, run_id, journal, observe
         bind('ack', True)
         pipe.check = lambda: bind('ack')
         wire.send('collection-complete', final, deadline)
+        ready = wire.receive('completion-hold-ready', deadline)
+        if not bootstrap._same_identity(ready, {'Pid': owner[0], 'CreationTicks': owner[1]}):
+            raise ValueError('CUDA completion hold owner differs from retained process')
+        bind('hold', True)
         journal.write('streaming-protocol-complete-inconclusive-no-cleanup-proof')
     except BaseException as error:
         errors = [error]
@@ -175,6 +185,33 @@ def observe_locked(pipe, handle, deadline, run_id, journal):
 
 
 def run(evidence_directory):
+    return _run(evidence_directory, observe_locked, _validate_locked_outcome)
+
+
+def run_streaming(evidence_directory):
+    _streaming_lock()
+    return _run(evidence_directory,
+        lambda pipe, handle, deadline, run_id, journal: coordinate_streaming_locked(
+            pipe, handle, deadline, run_id, journal, adapter.observe, lambda _: streaming.NativePdhSource()),
+        _validate_streaming_outcome)
+
+
+def _validate_locked_outcome(outcome, run_id):
+    if outcome != {'reservationRunId': run_id, 'kind': 'outcome'}:
+        raise ValueError('locked diagnostic unexpectedly changed its outcome reservation')
+
+
+def _validate_streaming_outcome(outcome, run_id):
+    values = outcome.get('values') if isinstance(outcome, dict) else None
+    if (not isinstance(outcome, dict) or outcome.get('kind') != 'HOST_OUTCOME_SNAPSHOT'
+            or outcome.get('runId') != run_id or outcome.get('authorization') != 'NOT_AUTHORIZED'
+            or outcome.get('assessment') != 'INCONCLUSIVE' or outcome.get('outcome') != 'RETURNED'
+            or outcome.get('errorType') is not None or not isinstance(values, list) or len(values) != 32
+            or any(type(value) is not int or value != 3 * index + 7 for index, value in enumerate(values))):
+        raise ValueError('CUDA diagnostic outcome does not match completed inconclusive run')
+
+
+def _run(evidence_directory, coordinate, validate_outcome):
     directory = Path(evidence_directory).resolve()
     if not directory.is_dir() or not EXECUTABLE.is_file():
         raise FileNotFoundError('CUDA diagnostic executable and existing evidence directory are required')
@@ -184,20 +221,19 @@ def run(evidence_directory):
     previous = os.environ.get(ENVIRONMENT)
     try:
         journal.write('reserved', {'gpuWorkAuthorized': False,
-            'limitations': 'Locked rejection only; CUDA, live counter coverage, provenance and hard deadlines remain unverified.'})
+            'limitations': 'CUDA, live counter coverage, provenance and hard deadlines remain unverified.'})
         bootstrap.reserve_child_evidence(directory, run_id)
         journal.write('child-evidence-reserved')
         pipe = bootstrap.OwnedPipe('NQueen.CudaProtocol.' + run_id.replace('-', ''))
         os.environ[ENVIRONMENT] = json.dumps({'RunId': run_id, 'Pipe': 'NQueen.CudaProtocol.' + run_id.replace('-', ''),
                                              'Directory': str(directory), 'SupervisorPid': os.getpid()})
         result = supervisor.run_cpu_worker([str(EXECUTABLE)], TIMEOUT, 16 * 1024,
-            observe_and_stop=lambda handle, deadline: observe_locked(pipe, handle, deadline, run_id, journal))
+            observe_and_stop=lambda handle, deadline: coordinate(pipe, handle, deadline, run_id, journal))
         if result.returncode != 1 or result.stdout or result.stderr:
-            raise ValueError('locked diagnostic returned unexpected output or status')
+            raise ValueError('diagnostic returned unexpected output or status')
         with (directory / 'outcome.json').open(encoding='utf-8') as stream:
-            marker = json.load(stream, object_pairs_hook=supervise_cpu._unique_object)
-        if marker != {'reservationRunId': run_id, 'kind': 'outcome'}:
-            raise ValueError('locked diagnostic unexpectedly changed its outcome reservation')
+            outcome = json.load(stream, object_pairs_hook=supervise_cpu._unique_object)
+        validate_outcome(outcome, run_id)
         journal.write('job-cleanup-observed', {'exitCode': result.returncode})
         return run_id
     except BaseException as error:

@@ -31,6 +31,19 @@ public sealed class CudaProtocolBootstrapTests : IDisposable
 
     private string Marker(string kind) => JsonSerializer.Serialize(new { reservationRunId = _runId, kind });
 
+    private sealed class FakeBackend : IOneLaunchBackend
+    {
+        private static readonly Guid s_uuid = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
+        public AdapterIdentityObservation ObserveAdapter() => new(s_uuid, 123, "00000000:01:00.0", 0);
+        public void SelectDevice() { }
+        public SelectedCudaIdentity ReadSelectedIdentity() => new(s_uuid, 123, 1);
+        public void Prepare() { }
+        public void Launch() { }
+        public void Synchronize() { }
+        public uint[] Readback() => Enumerable.Range(0, 32).Select(lane => (uint)(3 * lane + 7)).ToArray();
+        public void Dispose() { }
+    }
+
     private string Configuration(int? supervisorPid = null) => JsonSerializer.Serialize(new
     {
         RunId = _runId,
@@ -52,6 +65,51 @@ public sealed class CudaProtocolBootstrapTests : IDisposable
         await pipe.ReadExactlyAsync(data, cancellation);
         using var document = JsonDocument.Parse(data);
         return document.RootElement.Clone();
+    }
+
+    private async Task SendFrameAsync(Stream pipe, int sequence, string kind, object payload,
+        CancellationToken cancellation)
+    {
+        byte[] data = JsonSerializer.SerializeToUtf8Bytes(new { RunId = _runId, Sequence = sequence, Kind = kind, Payload = payload });
+        byte[] prefix = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(prefix, data.Length);
+        await pipe.WriteAsync(prefix, cancellation);
+        await pipe.WriteAsync(data, cancellation);
+        await pipe.FlushAsync(cancellation);
+    }
+
+    private void WriteSuccessfulOutcome()
+    {
+        uint[] values = Enumerable.Range(0, 32).Select(lane => (uint)(3 * lane + 7)).ToArray();
+        string[] phases = ["Preparation:Started", "Preparation:Completed", "Launch:Started", "Launch:Completed",
+            "Synchronization:Started", "Synchronization:Completed", "Readback:Started", "Readback:Completed",
+            "ReadbackValidation:Started", "ReadbackValidation:Completed", "FinalIdentityValidation:Started",
+            "FinalIdentityValidation:Completed"];
+        object[] events = phases.Select((phase, index) =>
+        {
+            string[] parts = phase.Split(':');
+            return (object)new { phase = parts[0], boundary = parts[1], utc = DateTimeOffset.UtcNow, timestamp = index + 1 };
+        }).ToArray();
+        File.WriteAllText(OutcomePath, JsonSerializer.Serialize(new
+        {
+            kind = "HOST_OUTCOME_SNAPSHOT",
+            runId = _runId,
+            assessment = "INCONCLUSIVE",
+            authorization = "NOT_AUTHORIZED",
+            outcome = "RETURNED",
+            errorType = (string?)null,
+            values,
+            readbackLength = values.Length,
+            readbackValues = values,
+            adapterBefore = new { },
+            selectedBefore = new { },
+            selectedPrepared = new { },
+            adapterPrepared = new { },
+            selectedAfter = new { },
+            adapterAfter = new { },
+            timestampFrequency = Stopwatch.Frequency,
+            events
+        }));
     }
 
     private void AssertRejection(JsonElement frame, Process owner)
@@ -165,6 +223,75 @@ public sealed class CudaProtocolBootstrapTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => run);
         held.ShouldBeFalse();
         Kinds().ShouldBe(["cuda-bootstrap", "failed"]);
+    }
+
+    [Fact]
+    public async Task SuccessfulHypotheticalRun_SendsCorrelatedCompletionHoldAndStaysHeld()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        using var releaseHold = new ManualResetEventSlim();
+        using var holdEntered = new ManualResetEventSlim();
+        await using var server = Server();
+        Task run = Task.Run(() => CudaProtocolBootstrap.Run(Configuration(),
+            (path, cancellation, coordination, runId) =>
+                new DiagnosticEvidenceRunner(() => new FakeBackend(), coordination: coordination, reservedRunId: runId)
+                    .Run(path, cancellation),
+            () => throw new InvalidOperationException("Locked rejection hold must not run."), () =>
+            {
+                holdEntered.Set();
+                releaseHold.Wait(timeout.Token);
+            }));
+
+        await server.WaitForConnectionAsync(timeout.Token);
+        JsonElement ready = await ReadFrameAsync(server, timeout.Token);
+        ready.GetProperty("Kind").GetString().ShouldBe("identity-ready");
+        WorkerIdentity identity = JsonSerializer.Deserialize<WorkerIdentity>(ready.GetProperty("Payload").GetRawText())!;
+        long first = Stopwatch.GetTimestamp();
+        var baseline = new CollectorBaseline(identity, first, first + Stopwatch.Frequency,
+            Stopwatch.Frequency, DateTimeOffset.UtcNow, 2);
+        await SendFrameAsync(server, 1, "baseline-ready", baseline, timeout.Token);
+
+        JsonElement prepared = await ReadFrameAsync(server, timeout.Token);
+        prepared.GetProperty("Sequence").GetInt32().ShouldBe(2);
+        await SendFrameAsync(server, 2, "release-once", identity, timeout.Token);
+
+        JsonElement completed = await ReadFrameAsync(server, timeout.Token);
+        completed.GetProperty("Sequence").GetInt32().ShouldBe(3);
+        var final = baseline with { LastTimestamp = baseline.LastTimestamp + Stopwatch.Frequency, ValidSamples = 3 };
+        await SendFrameAsync(server, 3, "collection-complete", final, timeout.Token);
+
+        JsonElement hold = await ReadFrameAsync(server, timeout.Token);
+        hold.GetProperty("RunId").GetGuid().ShouldBe(_runId);
+        hold.GetProperty("Sequence").GetInt32().ShouldBe(4);
+        hold.GetProperty("Kind").GetString().ShouldBe("completion-hold-ready");
+        hold.GetProperty("Payload").GetProperty("Pid").GetInt32().ShouldBe(identity.Owner.Pid);
+        hold.GetProperty("Payload").GetProperty("CreationTicks").GetInt64().ShouldBe(identity.Owner.CreationTicks);
+        await Task.Run(() => holdEntered.Wait(timeout.Token), timeout.Token);
+        run.IsCompleted.ShouldBeFalse();
+
+        releaseHold.Set();
+        await Assert.ThrowsAsync<TimeoutException>(() => run);
+        Kinds().ShouldContain("completion-hold-intent");
+        Kinds().ShouldContain("send:completion-hold-ready");
+        Kinds().ShouldNotContain("completion-hold-entered");
+        Kinds().ShouldContain("completion-hold-failed");
+    }
+
+    [Fact]
+    public async Task InjectedReturnWithForgedOutcome_CannotFakeCoordinationCompletion()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        await using var server = Server();
+        bool held = false;
+        Task run = Task.Run(() => CudaProtocolBootstrap.Run(Configuration(), (_, _, _, _) => WriteSuccessfulOutcome(),
+            () => held = true, () => held = true));
+        await server.WaitForConnectionAsync(timeout.Token);
+        (await server.ReadAsync(new byte[1], timeout.Token)).ShouldBe(0);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => run);
+        held.ShouldBeFalse();
+        Kinds().ShouldContain("completion-hold-intent");
+        Kinds().ShouldContain("completion-hold-failed");
+        Kinds().ShouldNotContain("send:completion-hold-ready");
     }
 
     [Fact]

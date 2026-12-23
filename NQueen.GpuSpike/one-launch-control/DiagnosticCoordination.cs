@@ -265,6 +265,14 @@ internal sealed class DiagnosticWorkerCoordination : ILaunchCoordination, IDispo
         _state = 6;
     }
 
+    internal void SendCompletionHold(CancellationToken cancellation)
+    {
+        if (Interlocked.CompareExchange(ref _state, 7, 6) != 6)
+            throw new InvalidOperationException("Completion hold requires confirmed protocol completion.");
+        using var operation = Operation(cancellation);
+        _wire.SendAsync("completion-hold-ready", _owner, operation.Token).GetAwaiter().GetResult();
+    }
+
     public void Abort(Exception error)
     {
         _state = -1;
