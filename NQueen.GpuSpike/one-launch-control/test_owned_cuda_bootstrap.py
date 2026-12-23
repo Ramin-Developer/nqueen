@@ -88,6 +88,59 @@ class ContractTests(unittest.TestCase):
                 self.assertEqual('failed', events[-1]['kind'])
                 self.assertNotIn('job-cleanup-observed', [event['kind'] for event in events])
 
+    def test_cleanup_failures_preserve_supervision_and_all_cleanup_errors(self):
+        for worker_fails, pipe_fails, journal_fails in ((True, True, True), (True, True, False),
+                                                        (True, False, True), (False, True, True),
+                                                        (False, True, False), (False, False, True)):
+            with self.subTest(worker_fails=worker_fails, pipe_fails=pipe_fails, journal_fails=journal_fails), \
+                    tempfile.TemporaryDirectory(dir=bootstrap.ROOT / 'Results') as temp:
+                pipe, journal = mock.Mock(), mock.Mock()
+                worker_error = RuntimeError('worker failed')
+                pipe_error = OSError('pipe close failed')
+                journal_error = OSError('journal close failed')
+                pipe.close.side_effect = pipe_error if pipe_fails else None
+                journal.close.side_effect = journal_error if journal_fails else None
+                result = SimpleNamespace(returncode=1, stdout=b'', stderr=b'')
+                with (mock.patch.object(cuda.EXECUTABLE.__class__, 'is_file', return_value=True),
+                      mock.patch.object(bootstrap, 'Journal', return_value=journal),
+                      mock.patch.object(bootstrap, 'OwnedPipe', return_value=pipe),
+                      mock.patch.object(supervisor, 'run_cpu_worker') as worker):
+                    worker.side_effect = worker_error if worker_fails else None
+                    worker.return_value = result
+                    with self.assertRaises(BaseException) as raised:
+                        cuda.run(temp)
+                expected = ([worker_error] if worker_fails else []) + ([pipe_error] if pipe_fails else []) + \
+                           ([journal_error] if journal_fails else [])
+                actual = list(raised.exception.exceptions) if isinstance(raised.exception, BaseExceptionGroup) else [raised.exception]
+                self.assertEqual(expected, actual)
+                pipe.close.assert_called_once()
+                journal.close.assert_called_once()
+                if worker_fails:
+                    journal.write.assert_any_call('failed', {'type': 'RuntimeError', 'message': 'worker failed'})
+
+    def test_failure_evidence_and_cleanup_errors_are_all_preserved(self):
+        with tempfile.TemporaryDirectory(dir=bootstrap.ROOT / 'Results') as temp:
+            pipe, journal = mock.Mock(), mock.Mock()
+            worker_error, evidence_error = RuntimeError('worker failed'), ValueError('evidence failed')
+            pipe_error, journal_error = OSError('pipe failed'), OSError('journal failed')
+            def write(kind, *args):
+                if kind == 'failed':
+                    raise evidence_error
+            journal.write.side_effect = write
+            pipe.close.side_effect, journal.close.side_effect = pipe_error, journal_error
+            with (mock.patch.object(cuda.EXECUTABLE.__class__, 'is_file', return_value=True),
+                  mock.patch.object(bootstrap, 'Journal', return_value=journal),
+                  mock.patch.object(bootstrap, 'OwnedPipe', return_value=pipe),
+                  mock.patch.object(supervisor, 'run_cpu_worker', side_effect=worker_error),
+                  self.assertRaises(BaseExceptionGroup) as raised):
+                cuda.run(temp)
+            group, actual_pipe, actual_journal = raised.exception.exceptions
+            self.assertEqual((worker_error, evidence_error), group.exceptions)
+            self.assertIs(pipe_error, actual_pipe)
+            self.assertIs(journal_error, actual_journal)
+            pipe.close.assert_called_once()
+            journal.close.assert_called_once()
+
     def test_parent_environment_changes_are_not_overwritten_on_failure(self):
         with tempfile.TemporaryDirectory(dir=bootstrap.ROOT / 'Results') as temp:
             def run_worker(*args, environment, **kwargs):

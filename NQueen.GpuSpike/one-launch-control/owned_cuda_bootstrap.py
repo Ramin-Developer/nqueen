@@ -218,6 +218,7 @@ def _run(evidence_directory, coordinate, validate_outcome):
     run_id = str(uuid.uuid4())
     journal = bootstrap.Journal(directory / 'supervisor.jsonl', run_id, 'LOCKED_INCONCLUSIVE')
     pipe = None
+    primary_error = None
     try:
         journal.write('reserved', {'gpuWorkAuthorized': False,
             'limitations': 'CUDA, live counter coverage, provenance and hard deadlines remain unverified.'})
@@ -237,14 +238,24 @@ def _run(evidence_directory, coordinate, validate_outcome):
         journal.write('job-cleanup-observed', {'exitCode': result.returncode})
         return run_id
     except BaseException as error:
+        primary_error = error
         try:
             journal.write('failed', {'type': type(error).__name__, 'message': str(error)})
-        except OSError as evidence_error:
-            raise BaseExceptionGroup('Locked diagnostic and failure evidence failed', [error, evidence_error]) from None
+        except BaseException as evidence_error:
+            primary_error = BaseExceptionGroup('Locked diagnostic and failure evidence failed', [error, evidence_error])
+            raise primary_error from None
         raise
     finally:
-        try:
-            if pipe is not None:
-                pipe.close()
-        finally:
-            journal.close()
+        cleanup_errors = []
+        for cleanup in (None if pipe is None else pipe.close, journal.close):
+            if cleanup is not None:
+                try:
+                    cleanup()
+                except BaseException as cleanup_error:
+                    cleanup_errors.append(cleanup_error)
+        if cleanup_errors:
+            if primary_error is not None:
+                cleanup_errors.insert(0, primary_error)
+            if len(cleanup_errors) == 1:
+                raise cleanup_errors[0]
+            raise BaseExceptionGroup('CUDA supervision and cleanup failed', cleanup_errors) from None
