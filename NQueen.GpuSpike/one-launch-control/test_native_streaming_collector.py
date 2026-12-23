@@ -1,7 +1,10 @@
 import ctypes
 from ctypes import wintypes
 import json
+import math
 import struct
+import sys
+import time
 import unittest
 from unittest import mock
 
@@ -100,6 +103,31 @@ class NativeInteropTests(unittest.TestCase):
                 source.close()
             source.close()
         api.PdhCloseQuery.assert_called_once()
+
+
+@unittest.skipUnless(sys.platform == 'win32', 'Windows PDH is required')
+class RealCpuCounterTests(unittest.TestCase):
+    def test_native_reader_collects_two_cpu_rate_arrays(self):
+        class CpuCounterSource(streaming.NativePdhSource):
+            PATH = r'\Processor(*)\% Processor Time'
+
+        self.assertEqual(r'\GPU Engine(*)\Utilization Percentage', streaming.NativePdhSource.PATH)
+        source = CpuCounterSource()
+        self.addCleanup(source.close)
+        for sample in range(2):
+            time.sleep(1)
+            records = source.read()
+            with self.subTest(sample=sample):
+                totals = [(status, value) for name, status, value in records if name == '_Total']
+                self.assertEqual(1, len(totals))
+                status, value = totals[0]
+                self.assertIn(status, (0, 1))
+                self.assertTrue(math.isfinite(value))
+                self.assertGreaterEqual(value, 0)
+                self.assertLessEqual(value, 100)
+        source.close()
+        with self.assertRaisesRegex(ValueError, 'closed'):
+            source.read()
 
 
 class WireTests(unittest.TestCase):

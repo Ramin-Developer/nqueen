@@ -79,7 +79,7 @@ jobs:
       - name: Test integrated locked observational control (no live GPU queries)
         run: python -B NQueen.GpuSpike\one-launch-control\test_integrated_locked_control.py
 
-      - name: Test native streaming interop with fake PDH API
+      - name: Test native streaming interop with fake PDH and real CPU counter
         run: python -B NQueen.GpuSpike\one-launch-control\test_native_streaming_collector.py
 
       - name: Test owned CPU pipe bootstrap with synthetic streaming counters

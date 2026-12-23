@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 
 ### In-flight diagnostic preparation (2026-12-23)
 
+- Exercise the native streaming PDH reader against a real Windows CPU wildcard rate counter, including two formatted arrays and query closure. This CPU-only control does not validate GPU counter discovery, timing or CUDA coverage.
 - Include the protected-directory helper in the offline diagnostic inventory. Older inventories no longer compare equal; this does not authenticate the helper or seal its execution.
 - Add an opt-in protected locked-run entry point that runs the existing directory preflight before starting the locked worker; helper failures prevent worker startup. Existing supervisor entry points remain unchanged, and directory access, provenance, path races and live authorization remain unresolved.
 - Add a standalone Windows evidence-directory preflight that creates a new directory with a protected current-user/SYSTEM ACL and verifies it; tests check synthetic files and actual locked-worker evidence. It does not enforce that the supervisor uses the directory, secure its parent, protect against privileged access or authorize live GPU work.
