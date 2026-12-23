@@ -1,0 +1,41 @@
+diff --git a/controller.py b/controller.py
+--- a/controller.py
++++ b/controller.py
+@@ -13,7 +13,7 @@ import time
+
+ ROOT = Path(__file__).resolve().parent
+ GPU_LAUNCH_LOCKED = True
+-COUNTS = {10: 2045, 16: 252309, 18: 739154, 19: 1158842}
++COUNTS = {10: 2045}
+ GPU_UUID = 'GPU-05e61069-8e06-35a1-13c0-e7fc0516e217'
+ GPU_NAME = 'NVIDIA GeForce RTX 4060'
+ DRIVER = '610.88'
+@@ -21,9 +21,7 @@ DRIVER = '610.88'
+
+ def windows(n):
+-    if n == 10:
++    if type(n) is int and n == 10:
+         return [(0, 1024), (1024, 1021)]
+-    if n in (16,18,19):
+-        return [(0, 1024), (524288 if n == 19 else COUNTS[n]//2, 1024)]
+     raise ValueError('unsupported stage')
+
+
+@@ -60,7 +58,7 @@ def validate_event(event):
+
+ class Protocol:
+     def __init__(self,n,mode,variant,synthetic=False):
+-        if n not in COUNTS or mode not in ('all','unique') or variant not in ('baseline','candidate'):
++        if type(n) is not int or n not in COUNTS or mode not in ('all','unique') or variant not in ('baseline','candidate'):
+             raise ValueError('invalid target')
+         self.n=n;self.mode=mode;self.variant=variant;self.synthetic=synthetic
+         self.phase='PREP';self.expected=batches(n);self.position=0;self.total=0.0;self.window=None
+@@ -128,7 +126,7 @@ class Protocol:
+
+
+ def stage_sequence():
+-    return [(n,mode,variant) for n in (10,16,18,19) for mode in ('all','unique') for variant in ('baseline','candidate')]
++    return [(10,mode,variant) for mode in ('all','unique') for variant in ('baseline','candidate')]
+
+
+ def orchestrate(stage_runner, health):

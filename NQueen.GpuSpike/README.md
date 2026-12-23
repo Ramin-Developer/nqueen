@@ -239,6 +239,28 @@ Seven CPU-only deadline tests passed: the complete 65-authorization synthetic pr
 
 This is not a hard real-time deadline: a synchronous health callback or pipe operation can block, and scheduling can intervene between a check and a write. The original GPU controller and C# entry remain locked; the patched copy is not sealed for a GPU run. A new review and manifests, real device identity and input/output validation, fresh user risk acceptance and resolution of the strict attribution prerequisite are still required. The existing live health function assumes user idleness rather than obtaining a current report; timestamps are not checked for freshness. No GPU context or workload was launched, and no production code changed.
 
+## N=10-only locked pilot preparation (2026-12-23)
+
+`pilot-n10/controller.patch` restricts the isolated experimental controller to the four N=10 All/Unique baseline/candidate stages and rejects other boards, including non-integer targets. `pilot-n10/program.patch` independently restricts the dormant GPU method to N=10. Both original launch locks remain unconditional; the real health evaluator still rejects unverified attribution. The patches apply to a fresh copy of the ignored sealed experiment, after the existing deadline and bounded-health patches; they do not modify that evidence or production behavior. The changes require new manifests and an independent live-implementation review before any future use.
+
+In a fresh locked copy, Release built with zero warnings/errors and 23 Python tests passed: 6 N=10 scope/lock tests (including all four real .NET CPU-synthetic stages), 7 deadline tests and 10 bounded-health tests. Each synthetic stage completed 64 batches and 65 authorizations, matched host/synthetic-device input and map captures, and returned 724 All or 92 Unique; baseline/candidate outputs matched. These are CPU simulations, not GPU readbacks or an independent per-task oracle. The Visual Studio build tool could not build the isolated project because it is not in the solution; the command-line build succeeded. No GPU query, context or workload ran.
+
+For reproduction, create a **new** ignored directory `$d` under `BenchmarkDotNet.Artifacts`, alongside `gpu-imbalance-20261221`, and copy `controller.py`, `Program.cs`, `Pilot.csproj`, `synthetic_child.py`, `health.py` and `integrity.py` from `pair-domain-synthetic-integrity-20261221`, plus the four Python files from `pilot-bounded-health`. The baseline controller SHA-256 is `f7fdcfea1c7920f9564d62b6251352a5729ce4b931350a2c3643d440d82de28f`; `Program.cs` SHA-256 is `9eed4b270c7237e8ac70e1cb157c2d9aeadb2d3751038342d8b353579272f95c`. From PowerShell 7 at the repository root, apply the committed Git blobs (not Windows checkout patch files):
+
+```powershell
+git show HEAD:NQueen.GpuSpike/pilot-deadline/controller.patch | git apply --directory="$d"
+git show HEAD:NQueen.GpuSpike/pilot-bounded-health/controller.patch | git apply --directory="$d"
+git show HEAD:NQueen.GpuSpike/pilot-n10/controller.patch | git apply --directory="$d"
+git show HEAD:NQueen.GpuSpike/pilot-n10/program.patch | git apply --directory="$d"
+dotnet build "$d\Pilot.csproj" -c Release
+$env:PILOT_CONTROLLER_DIR=(Resolve-Path $d).Path
+python -B NQueen.GpuSpike\pilot-n10\test_n10_scope.py
+python -B NQueen.GpuSpike\pilot-deadline\test_deadlines.py
+python -B "$d\test_bounded_health.py"
+```
+
+These patches do not establish trusted provenance, selected-device UUID binding, actual GPU input/readback, native cleanup, competing-work attribution or watchdog safety. The 50 ms post-synchronization criterion is not an execution-time bound. Preserve the locks and strict health gate; no live run is authorized without a separately reviewed scope and fresh explicit approval.
+
 ## Pilot evidence decision and proposed N=10 gate (2026-12-23)
 
 **Decision: the existing telemetry does not satisfy the strict attribution prerequisite, and this review does not change it.** `native_streaming_collector.py` reads matching formatted and raw arrays for the selected adapter, but persists raw and formatted details only for the owner PID; it records only a count for selected-adapter instances belonging to all processes. The latest retained stream has 18 samples and 13 owner instances in the first sample. Its raw values and local collection timestamps do not establish the per-instance utilization measurement intervals. The earlier ETL associates queue packets with the selected adapter and worker but neither links them to CUDA kernels nor excludes competing work; its loss and clock limitations are documented above. Neither zero nor missing observations establish idleness. The successful production-solver run and the user's report of no observed desktop lag do not resolve these gaps.
