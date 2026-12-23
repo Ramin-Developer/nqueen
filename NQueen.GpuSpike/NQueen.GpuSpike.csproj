@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="one-launch-control\CudaProtocolTestWorker\**\*.cs" />
+    <Compile Remove="pilot-n10\**\*.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\NQueen.Gpu\NQueen.Gpu.csproj" />

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\PilotEvidence.cs" Link="PilotEvidence.cs" />
+    <Compile Include="..\..\one-launch-control\SelectedCudaIdentity.cs" Link="SelectedCudaIdentity.cs" />
+    <Reference Include="ILGPU"><HintPath>..\..\..\BenchmarkDotNet.Artifacts\gpu-imbalance-20261221\baseline\bin\Release\net11.0\ILGPU.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>
