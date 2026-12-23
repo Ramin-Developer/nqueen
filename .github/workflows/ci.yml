@@ -91,6 +91,9 @@ jobs:
       - name: Test offline diagnostic inventory
         run: python -B NQueen.GpuSpike\one-launch-control\test_cuda_provenance.py
 
+      - name: Test protected evidence directory and locked worker
+        run: python -B NQueen.GpuSpike\one-launch-control\test_evidence_directory.py
+
       - name: Test locked CUDA streaming coordination with synthetic data
         run: python -B NQueen.GpuSpike\one-launch-control\test_cuda_streaming_coordination.py
 

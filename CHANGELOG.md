@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 
 ### In-flight diagnostic preparation (2026-12-23)
 
+- Add a standalone Windows evidence-directory preflight that creates a new directory with a protected current-user/SYSTEM ACL and verifies it; tests check synthetic files and actual locked-worker evidence. It does not enforce that the supervisor uses the directory, secure its parent, protect against privileged access or authorize live GPU work.
 - Preserve CUDA supervisor failures alongside pipe-close, journal-close and failure-evidence errors, attempting both cleanup operations even if one fails. Locked-worker and synthetic coordination tests cover the paths without GPU work; cleanup remains best effort.
 - Pass CUDA protocol configuration in an explicit child-only Windows Unicode environment instead of mutating the supervisor's process-wide environment. The remaining inherited environment is copied, not sanitized or sealed; CUDA and streaming locks remain unchanged. The diagnostic build and 41 focused Python tests passed without GPU queries or workloads.
 - Report an unconfirmed adapter-observer process exit after termination, preserving the original observation failure alongside cleanup failure. Focused harmless-script tests exercise confirmed exit and simulated cleanup failures. This does not guarantee descendant or GPU cleanup; all live diagnostic locks remain unchanged.
