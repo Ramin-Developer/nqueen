@@ -61,6 +61,12 @@ jobs:
       - name: Test Windows CPU process supervision prototype
         run: python -B NQueen.GpuSpike\one-launch-control\test_cpu_process_supervisor.py
 
+      - name: Test fixed CPU job-supervisor integration
+        run: python -B NQueen.GpuSpike\one-launch-control\test_supervise_cpu_job.py
+
+      - name: Test locked CUDA diagnostic
+        run: python -B NQueen.CudaDiagnostic\test_cuda_diagnostic.py
+
   # Non-blocking coverage report. Runs only on pushes to main (e.g. after a PR merge)
   # or when triggered manually, so it never gates a pull request. continue-on-error
   # ensures a slow/failed coverage run cannot fail the workflow.
