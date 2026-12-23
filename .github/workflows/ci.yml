@@ -76,6 +76,15 @@ jobs:
       - name: Test locked diagnostic telemetry integration
         run: python -B NQueen.GpuSpike\one-launch-control\test_owned_locked_diagnostic_telemetry.py
 
+      - name: Test integrated locked observational control (no live GPU queries)
+        run: python -B NQueen.GpuSpike\one-launch-control\test_integrated_locked_control.py
+
+      - name: Test native streaming interop with fake PDH API
+        run: python -B NQueen.GpuSpike\one-launch-control\test_native_streaming_collector.py
+
+      - name: Test owned CPU pipe bootstrap with synthetic streaming counters
+        run: python -B NQueen.GpuSpike\one-launch-control\test_owned_pipe_bootstrap.py
+
   # Non-blocking coverage report. Runs only on pushes to main (e.g. after a PR merge)
   # or when triggered manually, so it never gates a pull request. continue-on-error
   # ensures a slow/failed coverage run cannot fail the workflow.

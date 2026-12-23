@@ -31,6 +31,7 @@ internal static class PhaseEvidenceWriter
         var document = new
         {
             kind = "HOST_OUTCOME_SNAPSHOT",
+            runId = host?.CoordinationRunId,
             assessment = "INCONCLUSIVE",
             authorization = "NOT_AUTHORIZED",
             outcome = error is null ? "RETURNED" : "THREW",
@@ -40,6 +41,8 @@ internal static class PhaseEvidenceWriter
             readbackValues = readback?.Values,
             adapterBefore = identity?.AdapterBefore,
             selectedBefore = identity?.SelectedBefore,
+            selectedPrepared = host?.PreparedIdentitySnapshot.Selected,
+            adapterPrepared = host?.PreparedIdentitySnapshot.Adapter,
             selectedAfter = identity?.SelectedAfter,
             adapterAfter = identity?.AdapterAfter,
             timestampFrequency = host?.TimestampFrequency,

@@ -1,0 +1,137 @@
+import ctypes
+from ctypes import wintypes
+import json
+import struct
+import unittest
+from unittest import mock
+
+import native_streaming_collector as streaming
+import owned_pipe_bootstrap as bootstrap
+
+
+class FakePdh:
+    def __init__(self):
+        self.fail_add = self.fail_collect = self.fail_close = 0
+        self.bad_length = self.bad_name = self.oversized = self.churn = False
+        self.name = 'pid_42_luid_0x00000000_0x0000007b_phys_0_eng_0_engtype_Compute'
+        self.PdhOpenQueryW = mock.Mock(side_effect=self.open)
+        self.PdhAddEnglishCounterW = mock.Mock(side_effect=self.add)
+        self.PdhCollectQueryData = mock.Mock(side_effect=lambda query: self.fail_collect)
+        self.PdhCloseQuery = mock.Mock(side_effect=lambda query: self.fail_close)
+        self.PdhGetFormattedCounterArrayW = mock.Mock(side_effect=self.array)
+
+    def open(self, source, user, query):
+        ctypes.cast(query, ctypes.POINTER(wintypes.HANDLE))[0] = 123
+        return 0
+
+    def add(self, query, path, user, counter):
+        if self.fail_add:
+            return self.fail_add
+        ctypes.cast(counter, ctypes.POINTER(wintypes.HANDLE))[0] = 456
+        return 0
+
+    def array(self, counter, format, size, count, buffer):
+        bytes_pointer = ctypes.cast(size, ctypes.POINTER(wintypes.DWORD))
+        count_pointer = ctypes.cast(count, ctypes.POINTER(wintypes.DWORD))
+        capacity = ctypes.sizeof(streaming._Item) + (len(self.name) + 1) * ctypes.sizeof(ctypes.c_wchar)
+        bytes_pointer[0] = 17 * 1024 * 1024 if self.oversized else capacity
+        count_pointer[0] = 1
+        if buffer is None or self.churn:
+            return streaming.NativePdhSource.MORE_DATA
+        if self.bad_length:
+            count_pointer[0] = 99999
+            return 0
+        address = ctypes.addressof(buffer)
+        item = ctypes.cast(buffer, ctypes.POINTER(streaming._Item))
+        string = ctypes.create_unicode_buffer(self.name)
+        ctypes.memmove(address + ctypes.sizeof(streaming._Item), string, ctypes.sizeof(string))
+        item[0].name = 1 if self.bad_name else address + ctypes.sizeof(streaming._Item)
+        item[0].formatted.status = 0
+        item[0].formatted.value = 12.5
+        return 0
+
+
+class NativeInteropTests(unittest.TestCase):
+    def test_native_source_primes_once_and_copies_bounded_formatted_array(self):
+        api = FakePdh()
+        with mock.patch.object(ctypes, 'WinDLL', return_value=api) as load:
+            source = streaming.NativePdhSource()
+            self.assertEqual([(api.name, 0, 12.5)], source.read())
+            self.assertEqual([(api.name, 0, 12.5)], source.read())
+            source.close()
+            source.close()
+        load.assert_called_once_with('pdh.dll', use_last_error=True, winmode=0x800)
+        self.assertEqual(1, api.PdhOpenQueryW.call_count)
+        self.assertEqual(1, api.PdhAddEnglishCounterW.call_count)
+        self.assertEqual(streaming.NativePdhSource.PATH, api.PdhAddEnglishCounterW.call_args.args[1])
+        self.assertEqual(3, api.PdhCollectQueryData.call_count)
+        api.PdhCloseQuery.assert_called_once()
+        with self.assertRaises(ValueError):
+            source.read()
+
+    def test_setup_errors_close_query_and_preserve_close_error(self):
+        for close_error in (0, 5):
+            api = FakePdh()
+            api.fail_add, api.fail_close = 123, close_error
+            with mock.patch.object(ctypes, 'WinDLL', return_value=api), self.assertRaises(ExceptionGroup if close_error else OSError):
+                streaming.NativePdhSource()
+            api.PdhCloseQuery.assert_called_once()
+
+    def test_native_errors_lengths_pointer_and_reallocation_caps(self):
+        for failure in ('bad_length', 'bad_name', 'oversized', 'churn', 'collect'):
+            api = FakePdh()
+            with mock.patch.object(ctypes, 'WinDLL', return_value=api):
+                source = streaming.NativePdhSource()
+                if failure == 'collect':
+                    api.fail_collect = 321
+                else:
+                    setattr(api, failure, True)
+                with self.assertRaises((ValueError, OSError)):
+                    source.read()
+                source.close()
+            self.assertLessEqual(api.PdhGetFormattedCounterArrayW.call_count, 8)
+
+    def test_native_close_failure_is_explicit_not_retried(self):
+        api = FakePdh()
+        with mock.patch.object(ctypes, 'WinDLL', return_value=api):
+            source = streaming.NativePdhSource()
+            api.fail_close = 5
+            with self.assertRaises(OSError):
+                source.close()
+            source.close()
+        api.PdhCloseQuery.assert_called_once()
+
+
+class WireTests(unittest.TestCase):
+    def test_duplicate_fields_bad_run_sequence_and_length_rejected(self):
+        messages = [b'{"RunId":"run","RunId":"run"}',
+                    json.dumps({'RunId': 'other', 'Sequence': 1, 'Kind': 'identity-ready', 'Payload': {}}).encode(),
+                    json.dumps({'RunId': 'run', 'Sequence': 2, 'Kind': 'identity-ready', 'Payload': {}}).encode(),
+                    json.dumps({'RunId': 'run', 'Sequence': True, 'Kind': 'identity-ready', 'Payload': {}}).encode(),
+                    b'NaN', b'\xff']
+        for data in messages:
+            pipe, journal = mock.Mock(), mock.Mock()
+            pipe.read.side_effect = [struct.pack('<i', len(data)), data]
+            wire = bootstrap.Wire(pipe, 'run', journal)
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                wire.receive('identity-ready', 1)
+            journal.write.assert_not_called()
+        for size in (-1, 0, bootstrap.MAX_FRAME + 1):
+            pipe = mock.Mock()
+            pipe.read.return_value = struct.pack('<i', size)
+            with self.assertRaises(ValueError):
+                bootstrap.Wire(pipe, 'run', mock.Mock()).receive('identity-ready', 1)
+            pipe.read.assert_called_once()
+
+    def test_wire_records_before_send_and_rejects_identity_boolean_substitutions(self):
+        calls = []
+        pipe, journal = mock.Mock(), mock.Mock()
+        journal.write.side_effect = lambda *args: calls.append('evidence')
+        pipe.write.side_effect = lambda *args: calls.append('pipe')
+        bootstrap.Wire(pipe, 'run', journal).send('release-once', {}, 1)
+        self.assertEqual(['evidence', 'pipe'], calls)
+        self.assertFalse(bootstrap._same_identity({'NodeMask': True}, {'NodeMask': 1}))
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

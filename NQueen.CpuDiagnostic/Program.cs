@@ -7,6 +7,21 @@ if (args.Length != 0)
     return 2;
 }
 
+if (Environment.GetEnvironmentVariable(NQueen.CpuDiagnostic.CpuProtocolBootstrap.EnvironmentKey) is string configuration)
+{
+    try
+    {
+        NQueen.CpuDiagnostic.CpuProtocolBootstrap.Run(configuration);
+        throw new InvalidOperationException("CPU protocol returned unexpectedly.");
+    }
+    catch (Exception error) when (error is IOException or InvalidOperationException or ArgumentException or
+        JsonException or OperationCanceledException or System.ComponentModel.Win32Exception)
+    {
+        Console.Error.WriteLine($"CPU protocol failed: {error.GetType().Name}: {error.Message}");
+        return 3;
+    }
+}
+
 uint[] values = new CpuOneLaunchHost().Run();
 Console.WriteLine(JsonSerializer.Serialize(new
 {
