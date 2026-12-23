@@ -6,6 +6,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Process-supervision prototype**: CPU-only tests exercise suspended startup, Windows job cleanup, capped output and deadlines with inert and CPU diagnostic workers; arbitrary commands are not restricted and no GPU use is authorized.
+
+- **CUDA identity recheck**: a metadata-only CUDA and NVIDIA/DXGI comparison matched; ILGPU selection and GPU telemetry attribution remain unverified.
+
+- **Read-only telemetry control**: three CPU-child samples returned 403 selected-adapter instances without observed path churn; CUDA visibility and dynamic discovery remain unverified.
+
+- **Diagnostic outcome evidence**: exercise an unconnected single-use runner with fake backends that reserves a new evidence file before running and records the outcome, bounded readback and available device identity observations, including mismatches; it remains inconclusive and cannot authorize GPU work.
+
 - **Diagnostic validation evidence**: distinguish readback and final identity verification boundaries in fake-backend host snapshots; incomplete verification remains inconclusive and cannot authorize GPU work.
 
 - **Locked CUDA host sketch**: test single-use orchestration, failure boundaries, host phase timestamps and an unconnected create-new snapshot writer with a CPU-only fake backend. The real backend remains unconditionally locked and untested; no live execution is authorized.

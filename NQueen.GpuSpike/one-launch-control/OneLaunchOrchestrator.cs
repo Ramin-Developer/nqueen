@@ -19,11 +19,26 @@ internal sealed class OneLaunchOrchestrator(IOneLaunchBackend backend, TimeProvi
 {
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly List<PhaseEvent> _events = [];
+    private uint[]? _readback;
+    private int? _readbackLength;
+    private AdapterIdentityObservation? _adapterBefore, _adapterAfter;
+    private SelectedCudaIdentity? _selectedBefore, _selectedAfter;
     private int _started;
 
     internal PhaseEvent[] Events
     {
         get { lock (_events) return [.. _events]; }
+    }
+
+    internal (int? Length, uint[]? Values) ReadbackSnapshot
+    {
+        get { lock (_events) return (_readbackLength, _readback is null ? null : [.. _readback]); }
+    }
+
+    internal (AdapterIdentityObservation? AdapterBefore, SelectedCudaIdentity? SelectedBefore,
+        SelectedCudaIdentity? SelectedAfter, AdapterIdentityObservation? AdapterAfter) IdentitySnapshot
+    {
+        get { lock (_events) return (_adapterBefore, _selectedBefore, _selectedAfter, _adapterAfter); }
     }
 
     internal long TimestampFrequency => _clock.TimestampFrequency;
@@ -43,10 +58,12 @@ internal sealed class OneLaunchOrchestrator(IOneLaunchBackend backend, TimeProvi
         {
             cancellation.ThrowIfCancellationRequested();
             AdapterIdentityObservation before = backend.ObserveAdapter();
+            lock (_events) _adapterBefore = before;
             cancellation.ThrowIfCancellationRequested();
             backend.SelectDevice();
             cancellation.ThrowIfCancellationRequested();
             SelectedCudaIdentity selectedBefore = backend.ReadSelectedIdentity();
+            lock (_events) _selectedBefore = selectedBefore;
             cancellation.ThrowIfCancellationRequested();
             AdapterIdentityComparison.Verify(before, selectedBefore, selectedBefore, before);
             cancellation.ThrowIfCancellationRequested();
@@ -63,6 +80,11 @@ internal sealed class OneLaunchOrchestrator(IOneLaunchBackend backend, TimeProvi
             cancellation.ThrowIfCancellationRequested();
             Record(DiagnosticPhase.Readback, PhaseBoundary.Started);
             uint[] values = backend.Readback();
+            lock (_events)
+            {
+                _readbackLength = values.Length;
+                _readback = values.AsSpan(0, Math.Min(values.Length, OneLaunchKernel.GroupSize)).ToArray();
+            }
             Record(DiagnosticPhase.Readback, PhaseBoundary.Completed);
             cancellation.ThrowIfCancellationRequested();
             Record(DiagnosticPhase.ReadbackValidation, PhaseBoundary.Started);
@@ -71,8 +93,10 @@ internal sealed class OneLaunchOrchestrator(IOneLaunchBackend backend, TimeProvi
             cancellation.ThrowIfCancellationRequested();
             Record(DiagnosticPhase.FinalIdentityValidation, PhaseBoundary.Started);
             SelectedCudaIdentity selectedAfter = backend.ReadSelectedIdentity();
+            lock (_events) _selectedAfter = selectedAfter;
             cancellation.ThrowIfCancellationRequested();
             AdapterIdentityObservation after = backend.ObserveAdapter();
+            lock (_events) _adapterAfter = after;
             cancellation.ThrowIfCancellationRequested();
             AdapterIdentityComparison.Verify(before, selectedBefore, selectedAfter, after);
             Record(DiagnosticPhase.FinalIdentityValidation, PhaseBoundary.Completed);

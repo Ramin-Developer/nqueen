@@ -67,6 +67,10 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Process-supervision prototype**: an unconnected generic Windows job and capped-output primitive passed CPU worker and inert process tests; arbitrary commands are not restricted, cleanup is not guaranteed and CUDA supervision remains unverified.
+- **CUDA identity recheck**: metadata-only CUDA and NVIDIA/DXGI UUID and LUID matched; no kernel ran and ILGPU selection and attribution remain unverified.
+- **Read-only telemetry control**: three CPU-child samples returned 403 selected-adapter instances with no returned-path churn; CUDA visibility and dynamic discovery remain unverified.
+- **Diagnostic outcome evidence**: an unconnected fake-backend runner reserves a new file before execution and records outcomes, bounded readback and available device identity observations, including mismatches; incomplete or missing evidence remains inconclusive and cannot authorize GPU work.
 - **Diagnostic validation evidence**: fake-backend host snapshots distinguish readback and final identity verification boundaries; incomplete phases and completed checks do not authorize a live run or establish overall success.
 - **Locked CUDA host sketch**: CPU-only fake-backend tests cover single-use ordering, fail-stop boundaries and a create-new host phase snapshot; real backend and entry-point locks remain unconditional. Identity collection, complete durable evidence, supervision, real CUDA behavior and live authorization remain incomplete or unverified.
 - **CPU timeout control**: a substituted inert child was observed started and terminated on timeout without retry; actual worker timeout, descendants and GPU cleanup remain unverified.

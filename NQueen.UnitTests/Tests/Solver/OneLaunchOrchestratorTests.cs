@@ -126,6 +126,119 @@ public class OneLaunchOrchestratorTests
             new OneLaunchOrchestrator(new FakeBackend(), new FakeClock())));
     }
 
+    [Theory]
+    [InlineData(0, "RETURNED", null, 12)]
+    [InlineData(1, "THREW", "System.InvalidOperationException", 3)]
+    [InlineData(2, "THREW", "System.OperationCanceledException", 0)]
+    [InlineData(3, "THREW", "System.InvalidOperationException", 0)]
+    [InlineData(4, "THREW", "System.InvalidOperationException", 9)]
+    [InlineData(5, "THREW", "System.InvalidOperationException", 9)]
+    [InlineData(6, "THREW", "System.InvalidOperationException", 0)]
+    [InlineData(7, "THREW", "System.InvalidOperationException", 11)]
+    public void EvidenceRunner_RecordsOutcomeWithoutAuthorizing(int scenario, string outcome, string? errorType, int eventCount)
+    {
+        uint[] readback = scenario switch { 4 => new uint[31], 5 => new uint[33], _ => Values() };
+        var fake = new FakeBackend
+        {
+            FailAt = scenario == 1 ? 4 : -1,
+            Result = readback,
+            BeforeIdentity = scenario == 6 ? s_identity with { Luid = 999 } : s_identity,
+            AfterIdentity = scenario == 7 ? s_identity with { NodeMask = 2 } : s_identity
+        };
+        var runner = new DiagnosticEvidenceRunner(() => scenario == 3
+            ? throw new InvalidOperationException("private failure detail") : fake, new FakeClock());
+        using var cancellation = new CancellationTokenSource();
+        if (scenario == 2) cancellation.Cancel();
+        string path = Path.Combine(Path.GetTempPath(), $"nqueen-outcome-{Guid.NewGuid():N}.json");
+        try
+        {
+            if (scenario == 0)
+                runner.Run(path, cancellation.Token).ShouldBe(Values());
+            else if (scenario == 2)
+                Assert.Throws<OperationCanceledException>(() => runner.Run(path, cancellation.Token));
+            else
+                Assert.Throws<InvalidOperationException>(() => runner.Run(path, cancellation.Token));
+
+            using var document = JsonDocument.Parse(File.ReadAllBytes(path));
+            JsonElement root = document.RootElement;
+            root.GetProperty("kind").GetString().ShouldBe("HOST_OUTCOME_SNAPSHOT");
+            root.GetProperty("assessment").GetString().ShouldBe("INCONCLUSIVE");
+            root.GetProperty("authorization").GetString().ShouldBe("NOT_AUTHORIZED");
+            root.GetProperty("outcome").GetString().ShouldBe(outcome);
+            root.GetProperty("errorType").GetString().ShouldBe(errorType);
+            root.GetProperty("events").GetArrayLength().ShouldBe(eventCount);
+            root.GetProperty("values").ValueKind.ShouldBe(scenario == 0 ? JsonValueKind.Array : JsonValueKind.Null);
+            if (scenario == 0)
+                root.GetProperty("values").EnumerateArray().Select(v => v.GetUInt32()).ShouldBe(Values());
+            if (scenario is 0 or 4 or 5 or 7)
+            {
+                root.GetProperty("readbackLength").GetInt32().ShouldBe(readback.Length);
+                root.GetProperty("readbackValues").EnumerateArray().Select(v => v.GetUInt32())
+                    .ShouldBe(readback.Take(32));
+            }
+            else
+            {
+                root.GetProperty("readbackLength").ValueKind.ShouldBe(JsonValueKind.Null);
+                root.GetProperty("readbackValues").ValueKind.ShouldBe(JsonValueKind.Null);
+            }
+            if (scenario is 2 or 3)
+            {
+                root.GetProperty("adapterBefore").ValueKind.ShouldBe(JsonValueKind.Null);
+                root.GetProperty("selectedBefore").ValueKind.ShouldBe(JsonValueKind.Null);
+            }
+            else
+            {
+                root.GetProperty("adapterBefore").GetProperty("NvidiaUuid").GetGuid().ShouldBe(s_uuid);
+                root.GetProperty("selectedBefore").GetProperty("Luid").GetUInt64().ShouldBe(scenario == 6 ? 999UL : 123UL);
+            }
+            if (scenario is 0 or 7)
+            {
+                root.GetProperty("selectedAfter").GetProperty("NodeMask").GetUInt32().ShouldBe(scenario == 7 ? 2U : 1U);
+                root.GetProperty("adapterAfter").GetProperty("DxgiLuid").GetUInt64().ShouldBe(123UL);
+            }
+            else
+            {
+                root.GetProperty("selectedAfter").ValueKind.ShouldBe(JsonValueKind.Null);
+                root.GetProperty("adapterAfter").ValueKind.ShouldBe(JsonValueKind.Null);
+            }
+            root.TryGetProperty("errorMessage", out _).ShouldBeFalse();
+            Assert.Throws<InvalidOperationException>(() => runner.Run(path));
+            if (scenario is 2 or 3) fake.Calls.ShouldBeEmpty();
+            else fake.Calls.Last().ShouldBe("dispose");
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EvidenceRunner_UnavailablePathStopsBeforeCreatingBackend(bool existingFile)
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"nqueen-outcome-{Guid.NewGuid():N}");
+        if (!existingFile) path = Path.Combine(path, "evidence.json");
+        bool created = false;
+        int calls = 0;
+        var runner = new DiagnosticEvidenceRunner(() => { calls++; return new FakeBackend(); });
+        try
+        {
+            if (existingFile)
+            {
+                using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                created = true;
+            }
+            Assert.ThrowsAny<IOException>(() => runner.Run(path));
+            calls.ShouldBe(0);
+            Assert.Throws<InvalidOperationException>(() => runner.Run(path));
+        }
+        finally
+        {
+            if (created) File.Delete(path);
+        }
+    }
+
     [Fact]
     public async Task Run_ConcurrentAttemptCannotLaunch()
     {
