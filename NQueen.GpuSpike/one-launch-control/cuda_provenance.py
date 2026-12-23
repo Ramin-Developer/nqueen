@@ -16,6 +16,7 @@ OUTPUT = Path('NQueen.CudaDiagnostic') / 'bin' / 'Release' / 'net11.0'
 FIXED_FILES = (
     CONTROL / 'cuda_provenance.py',
     CONTROL / 'owned_cuda_bootstrap.py',
+    CONTROL / 'New-DiagnosticEvidenceDirectory.ps1',
     CONTROL / 'owned_pipe_bootstrap.py',
     CONTROL / 'cpu_process_supervisor.py',
     CONTROL / 'owned_telemetry_cpu.py',

@@ -89,6 +89,40 @@ class InventoryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'differs'):
             provenance.compare(self.inventory, self.root)
 
+    def test_evidence_helper_is_recorded_and_changes_are_detected(self):
+        helper = Path('NQueen.GpuSpike') / 'one-launch-control' / 'New-DiagnosticEvidenceDirectory.ps1'
+        self.assertIn(helper, provenance.FIXED_FILES)
+        provenance.capture(self.inventory, self.root)
+        document = json.loads(self.inventory.read_text(encoding='utf-8'))
+        self.assertIn(helper.as_posix(), document['files'])
+        provenance.compare(self.inventory, self.root)
+        path = self.root / helper
+        original = path.read_bytes()
+        path.write_bytes(b'x' * len(original))
+        with self.assertRaisesRegex(ValueError, 'differs'):
+            provenance.compare(self.inventory, self.root)
+        path.unlink()
+        with self.assertRaisesRegex(ValueError, 'regular non-symlink'):
+            provenance.compare(self.inventory, self.root)
+
+    def test_inventory_without_evidence_helper_is_not_accepted(self):
+        helper = Path('NQueen.GpuSpike') / 'one-launch-control' / 'New-DiagnosticEvidenceDirectory.ps1'
+        self.assertIn(helper, provenance.FIXED_FILES)
+        provenance.capture(self.inventory, self.root)
+        document = json.loads(self.inventory.read_text(encoding='utf-8'))
+        del document['files'][helper.as_posix()]
+        self.inventory.write_text(json.dumps(document), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'differs'):
+            provenance.compare(self.inventory, self.root)
+
+    def test_missing_evidence_helper_prevents_inventory_creation(self):
+        helper = Path('NQueen.GpuSpike') / 'one-launch-control' / 'New-DiagnosticEvidenceDirectory.ps1'
+        self.assertIn(helper, provenance.FIXED_FILES)
+        (self.root / helper).unlink()
+        with self.assertRaisesRegex(ValueError, 'regular non-symlink'):
+            provenance.capture(self.inventory, self.root)
+        self.assertFalse(self.inventory.exists())
+
     def test_output_inside_release_directory_is_rejected(self):
         destination = self.root / provenance.OUTPUT / 'inventory.json'
         with self.assertRaises(ValueError):
