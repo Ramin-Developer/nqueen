@@ -26,6 +26,8 @@ ENVIRONMENT = 'NQUEEN_CUDA_PROTOCOL'
 SOLVER_ENVIRONMENT = 'NQUEEN_CUDA_SOLVER_PROTOCOL'
 TIMEOUT = 45
 SOLVER_TIMEOUT = 120
+STREAMING_COORDINATION_TIMEOUT = 40
+SOLVER_COORDINATION_TIMEOUT = 110
 EXPECTED_NINETEEN_COUNT = 4_968_057_848
 EVIDENCE_HELPER = Path(__file__).with_name('New-DiagnosticEvidenceDirectory.ps1')
 
@@ -59,24 +61,37 @@ def _validate_identity(identity, owner, independent):
         raise ValueError('worker identity differs from retained owner or independently observed adapter')
 
 
-def _validate_baseline(snapshot, expected):
+def _validate_snapshot(snapshot, expected, max_interval):
     if (not isinstance(snapshot, dict) or set(snapshot) != {'Identity', 'FirstTimestamp', 'LastTimestamp',
             'TimestampFrequency', 'ObservedUtc', 'ValidSamples'}
             or not bootstrap._same_identity(snapshot['Identity'], expected)
             or any(type(snapshot[key]) is not int for key in ('FirstTimestamp', 'LastTimestamp',
                                                                'TimestampFrequency', 'ValidSamples'))):
-        raise ValueError('invalid collector baseline')
+        raise ValueError('invalid collector snapshot')
     first, last, frequency = (snapshot[key] for key in ('FirstTimestamp', 'LastTimestamp', 'TimestampFrequency'))
     if (snapshot['ValidSamples'] < 2 or first <= 0 or frequency <= 0 or last <= first
-            or not 0.5 <= (last - first) / frequency <= 10):
-        raise ValueError('invalid collector baseline interval')
+            or 2 * (last - first) < frequency or last - first > max_interval * frequency):
+        raise ValueError('invalid collector snapshot interval')
     try:
         observed = datetime.fromisoformat(snapshot['ObservedUtc'].replace('Z', '+00:00'))
         age = (datetime.now(timezone.utc) - observed).total_seconds()
     except (AttributeError, TypeError, ValueError, OverflowError) as error:
         raise ValueError('invalid collector observation time') from error
     if not -1 <= age <= 10:
-        raise ValueError('collector baseline is stale')
+        raise ValueError('collector snapshot is stale')
+
+
+def _validate_baseline(snapshot, expected):
+    _validate_snapshot(snapshot, expected, 10)
+
+
+def _validate_final(final, baseline, expected, max_interval):
+    _validate_snapshot(final, expected, max_interval)
+    if (final['TimestampFrequency'] != baseline['TimestampFrequency']
+            or final['FirstTimestamp'] != baseline['FirstTimestamp']
+            or final['LastTimestamp'] <= baseline['LastTimestamp']
+            or final['ValidSamples'] <= baseline['ValidSamples']):
+        raise ValueError('collection did not continue beyond baseline')
 
 
 def coordinate_streaming_locked(pipe, handle, deadline, run_id, journal, observe_adapter, source_factory):
@@ -144,12 +159,7 @@ def coordinate_streaming_locked(pipe, handle, deadline, run_id, journal, observe
         _validate_identity(completion['Identity'], owner, observe('completion'))
         bind('completion', True)
         final = collector.finish(deadline)
-        _validate_baseline(final, identity)
-        if (final['TimestampFrequency'] != baseline['TimestampFrequency']
-                or final['FirstTimestamp'] != baseline['FirstTimestamp']
-                or final['LastTimestamp'] <= baseline['LastTimestamp']
-                or final['ValidSamples'] <= baseline['ValidSamples']):
-            raise ValueError('collection did not continue beyond baseline')
+        _validate_final(final, baseline, identity, STREAMING_COORDINATION_TIMEOUT)
         cleanup_attempted = True
         collector.close()
         bind('ack', True)
@@ -271,12 +281,7 @@ def coordinate_solver_streaming_locked(pipe, handle, deadline, run_id, journal,
         _validate_identity(completion['Identity'], owner, observe('completion'))
         bind('completion', True)
         final = collector.finish(deadline)
-        _validate_baseline(final, identity)
-        if (final['TimestampFrequency'] != baseline['TimestampFrequency']
-                or final['FirstTimestamp'] != baseline['FirstTimestamp']
-                or final['LastTimestamp'] <= baseline['LastTimestamp']
-                or final['ValidSamples'] <= baseline['ValidSamples']):
-            raise ValueError('solver collection did not continue beyond baseline')
+        _validate_final(final, baseline, identity, SOLVER_COORDINATION_TIMEOUT)
         cleanup_attempted = True
         collector.close()
         bind('ack', True)

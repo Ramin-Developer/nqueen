@@ -180,15 +180,28 @@ internal static class CoordinationValidation
         AdapterIdentityComparison.Verify(identity.Adapter, identity.Selected, expected.Selected, expected.Adapter);
     }
 
-    internal static void Baseline(CollectorBaseline baseline, WorkerIdentity expected)
+    internal static void Baseline(CollectorBaseline baseline, WorkerIdentity expected) =>
+        Snapshot(baseline, expected, TimeSpan.FromSeconds(10));
+
+    internal static void Final(CollectorBaseline final, CollectorBaseline baseline, WorkerIdentity expected,
+        TimeSpan maximumInterval)
     {
-        Identity(baseline.Identity, expected);
-        if (baseline.ValidSamples < 2 || baseline.TimestampFrequency <= 0 || baseline.FirstTimestamp <= 0 ||
-            baseline.LastTimestamp <= baseline.FirstTimestamp ||
-            (baseline.LastTimestamp - baseline.FirstTimestamp) / (double)baseline.TimestampFrequency is < 0.5 or > 10 ||
-            DateTimeOffset.UtcNow - baseline.ObservedUtc > TimeSpan.FromSeconds(10) ||
-            baseline.ObservedUtc - DateTimeOffset.UtcNow > TimeSpan.FromSeconds(1))
-            throw new InvalidOperationException("Collector did not supply a fresh valid two-sample baseline.");
+        Snapshot(final, expected, maximumInterval);
+        if (final.TimestampFrequency != baseline.TimestampFrequency || final.FirstTimestamp != baseline.FirstTimestamp ||
+            final.LastTimestamp <= baseline.LastTimestamp || final.ValidSamples <= baseline.ValidSamples)
+            throw new InvalidOperationException("Collection did not continue beyond its baseline.");
+    }
+
+    private static void Snapshot(CollectorBaseline snapshot, WorkerIdentity expected, TimeSpan maximumInterval)
+    {
+        Identity(snapshot.Identity, expected);
+        if (snapshot.ValidSamples < 2 || snapshot.TimestampFrequency <= 0 || snapshot.FirstTimestamp <= 0 ||
+            snapshot.LastTimestamp <= snapshot.FirstTimestamp ||
+            (snapshot.LastTimestamp - snapshot.FirstTimestamp) / (double)snapshot.TimestampFrequency is < 0.5 ||
+            (snapshot.LastTimestamp - snapshot.FirstTimestamp) / (double)snapshot.TimestampFrequency > maximumInterval.TotalSeconds ||
+            DateTimeOffset.UtcNow - snapshot.ObservedUtc > TimeSpan.FromSeconds(10) ||
+            snapshot.ObservedUtc - DateTimeOffset.UtcNow > TimeSpan.FromSeconds(1))
+            throw new InvalidOperationException("Collector did not supply a fresh valid snapshot.");
     }
 }
 
@@ -198,7 +211,9 @@ internal sealed class DiagnosticWorkerCoordination : ILaunchCoordination, IDispo
     private readonly CoordinationJournal _journal;
     private readonly DiagnosticOwner _owner;
     private readonly CancellationTokenSource _deadline;
+    private readonly TimeSpan _timeout;
     private WorkerIdentity? _identity;
+    private CollectorBaseline? _baseline;
     private int _state;
 
     internal DiagnosticWorkerCoordination(Stream transport, Guid runId, DiagnosticOwner owner,
@@ -211,6 +226,7 @@ internal sealed class DiagnosticWorkerCoordination : ILaunchCoordination, IDispo
         _journal = journal;
         _owner = owner;
         RunId = runId;
+        _timeout = timeout;
         _deadline = new CancellationTokenSource(timeout);
     }
 
@@ -229,6 +245,7 @@ internal sealed class DiagnosticWorkerCoordination : ILaunchCoordination, IDispo
         _wire.SendAsync("identity-ready", _identity, operation.Token).GetAwaiter().GetResult();
         var baseline = _wire.ReceiveAsync<CollectorBaseline>("baseline-ready", operation.Token).GetAwaiter().GetResult();
         CoordinationValidation.Baseline(baseline, _identity);
+        _baseline = baseline;
         _state = 2;
     }
 
@@ -260,7 +277,7 @@ internal sealed class DiagnosticWorkerCoordination : ILaunchCoordination, IDispo
         CpuOneLaunchHost.VerifyReadback(values);
         _wire.SendAsync("completed", completion, operation.Token).GetAwaiter().GetResult();
         var final = _wire.ReceiveAsync<CollectorBaseline>("collection-complete", operation.Token).GetAwaiter().GetResult();
-        CoordinationValidation.Baseline(final, _identity!);
+        CoordinationValidation.Final(final, _baseline!, _identity!, _timeout);
         _journal.Write("protocol-complete-inconclusive");
         _state = 6;
     }
@@ -315,10 +332,7 @@ internal sealed class DiagnosticCollectorCoordination(Stream transport, Guid run
             CoordinationValidation.Identity(completion.Identity, expected);
             CpuOneLaunchHost.VerifyReadback(completion.Values);
             CollectorBaseline final = await collector.FinishAsync(completion, deadline.Token).WaitAsync(deadline.Token);
-            CoordinationValidation.Baseline(final, expected);
-            if (final.TimestampFrequency != baseline.TimestampFrequency || final.FirstTimestamp != baseline.FirstTimestamp ||
-                final.LastTimestamp <= baseline.LastTimestamp || final.ValidSamples <= baseline.ValidSamples)
-                throw new InvalidOperationException("Collection did not continue beyond its baseline.");
+            CoordinationValidation.Final(final, baseline, expected, timeout);
             cleanupAttempted = true;
             await collector.DisposeAsync().AsTask().WaitAsync(deadline.Token);
             await wire.SendAsync("collection-complete", final, deadline.Token);

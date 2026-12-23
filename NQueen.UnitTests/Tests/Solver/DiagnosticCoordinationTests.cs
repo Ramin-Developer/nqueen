@@ -69,6 +69,7 @@ public sealed class DiagnosticCoordinationTests
         internal string? Failure { get; init; }
         internal bool BadBaseline { get; init; }
         internal bool BadFinal { get; init; }
+        internal long FinalTimestamp { get; init; } = 300;
         public async Task<CollectorBaseline> StartAsync(WorkerIdentity identity, CancellationToken cancellation)
         {
             calls.ShouldContain("prepare");
@@ -83,7 +84,7 @@ public sealed class DiagnosticCoordinationTests
             if (Failure == "final") throw new IOException("fake final collection failure");
             return Task.FromResult(Baseline(completion.Identity) with
             {
-                LastTimestamp = BadFinal ? 200 : 300,
+                LastTimestamp = BadFinal ? 200 : FinalTimestamp,
                 ValidSamples = BadFinal ? 2 : 3
             });
         }
@@ -97,6 +98,30 @@ public sealed class DiagnosticCoordinationTests
 
     private static CollectorBaseline Baseline(WorkerIdentity identity) =>
         new(identity, 100, 200, 100, DateTimeOffset.UtcNow, 2);
+
+    [Theory]
+    [InlineData(40)]
+    [InlineData(110)]
+    public void FinalSnapshot_UsesSessionLimitAndRequiresContinuity(int maximumSeconds)
+    {
+        CollectorBaseline baseline = Baseline(s_identity);
+        var final = baseline with { LastTimestamp = 100 + maximumSeconds * 100, ValidSamples = 3 };
+        CoordinationValidation.Final(final, baseline, s_identity, TimeSpan.FromSeconds(maximumSeconds));
+        Assert.Throws<InvalidOperationException>(() => CoordinationValidation.Baseline(final, s_identity));
+        CollectorBaseline[] invalid =
+        [
+            final with { LastTimestamp = final.LastTimestamp + 1 },
+            final with { LastTimestamp = baseline.LastTimestamp },
+            final with { FirstTimestamp = final.FirstTimestamp + 1 },
+            final with { TimestampFrequency = 200 },
+            final with { ValidSamples = baseline.ValidSamples },
+            final with { ObservedUtc = DateTimeOffset.UtcNow.AddSeconds(-11) },
+            final with { Identity = s_identity with { Owner = new DiagnosticOwner(43, 123) } }
+        ];
+        foreach (CollectorBaseline snapshot in invalid)
+            Assert.Throws<InvalidOperationException>(() =>
+                CoordinationValidation.Final(snapshot, baseline, s_identity, TimeSpan.FromSeconds(maximumSeconds)));
+    }
 
     private sealed class Session : IAsyncDisposable
     {
@@ -148,13 +173,13 @@ public sealed class DiagnosticCoordinationTests
         await session.ConnectAsync();
         var calls = new List<string>();
         using var worker = new DiagnosticWorkerCoordination(session.Client, session.RunId, s_identity.Owner,
-            session.WorkerJournal, TimeSpan.FromSeconds(5));
+            session.WorkerJournal, TimeSpan.FromSeconds(15));
         var collector = new DiagnosticCollectorCoordination(session.Server, session.RunId, s_identity,
-            session.CollectorJournal, new FakeCollector(calls));
-        Task collect = collector.RunAsync(TimeSpan.FromSeconds(5));
+            session.CollectorJournal, new FakeCollector(calls) { FinalTimestamp = 1250 });
+        Task collect = collector.RunAsync(TimeSpan.FromSeconds(15));
         Task<uint[]> run = Task.Run(() => new DiagnosticEvidenceRunner(() => new FakeBackend(calls),
             coordination: worker).Run(session.Outcome));
-        await Task.WhenAll(run, collect).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAll(run, collect).WaitAsync(TimeSpan.FromSeconds(20));
         (await run).ShouldBe(Values());
         calls.IndexOf("identity").ShouldBeLessThan(calls.IndexOf("prepare"));
         calls.Take(6).ShouldBe(["adapter", "select-fake", "identity", "prepare", "identity", "adapter"]);
