@@ -10,5 +10,6 @@
     <ProjectReference Include="..\NQueen.Domain\NQueen.Domain.csproj" />
     <InternalsVisibleTo Include="NQueen.GpuSpike" />
     <InternalsVisibleTo Include="NQueen.UnitTests" />
+    <InternalsVisibleTo Include="NQueen.CudaDiagnostic" />
   </ItemGroup>
 </Project>

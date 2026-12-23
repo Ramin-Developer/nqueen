@@ -6,12 +6,18 @@ if (args.Length != 0)
     return 2;
 }
 
-if (Environment.GetEnvironmentVariable(NQueen.CudaDiagnostic.CudaProtocolBootstrap.EnvironmentKey) is string configuration)
+string? solverConfiguration = Environment.GetEnvironmentVariable(NQueen.CudaDiagnostic.CudaSolverProtocolBootstrap.EnvironmentKey);
+string? diagnosticConfiguration = Environment.GetEnvironmentVariable(NQueen.CudaDiagnostic.CudaProtocolBootstrap.EnvironmentKey);
+if (solverConfiguration is not null || diagnosticConfiguration is not null)
 {
-    // Opted-in failures of any kind end here; they never fall back to the default path.
     try
     {
-        NQueen.CudaDiagnostic.CudaProtocolBootstrap.Run(configuration);
+        if (solverConfiguration is not null && diagnosticConfiguration is not null)
+            throw new InvalidOperationException("Only one CUDA protocol configuration may be supplied.");
+        if (solverConfiguration is not null)
+            NQueen.CudaDiagnostic.CudaSolverProtocolBootstrap.Run(solverConfiguration);
+        else
+            NQueen.CudaDiagnostic.CudaProtocolBootstrap.Run(diagnosticConfiguration!);
     }
     catch (Exception error)
     {

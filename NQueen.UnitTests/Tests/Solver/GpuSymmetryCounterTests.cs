@@ -85,6 +85,36 @@ public class GpuSymmetryCounterTests
     }
 
     [Fact]
+    public void CountWithBoundaries_ReportsPreparedThenSynchronizedDispatchWindow()
+    {
+        using var context = Context.Create(builder => builder.CPU());
+        using var accelerator = context.CreateCPUAccelerator(0);
+        List<string> boundaries = [];
+        int taskCount = 0;
+        int gpuTaskCount = 0;
+        int batchSize = 0;
+
+        var (count, _, _) = GpuSymmetryCounter.CountWithBoundaries(
+            accelerator, 8, 5,
+            (tasks, gpuTasks, batch) =>
+            {
+                boundaries.Add("prepared");
+                taskCount = tasks;
+                gpuTaskCount = gpuTasks;
+                batchSize = batch;
+            },
+            () => boundaries.Add("dispatch-started"),
+            () => boundaries.Add("dispatch-completed"),
+            batchSize: 10);
+
+        count.ShouldBe(92);
+        taskCount.ShouldBeGreaterThan(0);
+        gpuTaskCount.ShouldBe(taskCount);
+        batchSize.ShouldBe(10);
+        boundaries.ShouldBe(["prepared", "dispatch-started", "dispatch-completed"]);
+    }
+
+    [Fact]
     public void Count_StopsWhenCancellationIsRequestedAfterBatch()
     {
         using var context = Context.Create(builder => builder.CPU());

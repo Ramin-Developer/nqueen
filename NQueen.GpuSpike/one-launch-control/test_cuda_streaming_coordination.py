@@ -1,5 +1,5 @@
 import copy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import struct
 import time
@@ -29,6 +29,19 @@ def frame(sequence, kind, payload, run=RUN):
 
 def completion():
     return {'Identity': copy.deepcopy(IDENTITY), 'Values': [3 * i + 7 for i in range(32)]}
+
+
+def solver_completion():
+    now = datetime.now(timezone.utc)
+    started = now.isoformat()
+    finished = (now + timedelta(seconds=1)).isoformat()
+    return {'Identity': copy.deepcopy(IDENTITY), 'BoardSize': 19, 'SolutionMode': 'All',
+            'DisplayMode': 'Hide', 'StorageMode': 'CountOnly', 'Count': cuda.EXPECTED_NINETEEN_COUNT,
+            'ExpectedCount': cuda.EXPECTED_NINETEEN_COUNT, 'ElapsedSeconds': 1.5,
+            'TaskCount': 100, 'GpuTaskCount': 100, 'BatchSize': 32, 'BatchCount': 4,
+            'DispatchStartTimestamp': 1_000_000_000, 'DispatchEndTimestamp': 2_000_000_000,
+            'TimestampFrequency': 1_000_000_000, 'DispatchStartedUtc': started,
+            'DispatchCompletedUtc': finished}
 
 
 def snapshot(samples=2):
@@ -299,6 +312,133 @@ class CoordinationTests(unittest.TestCase):
                 outcome = dict(valid, **{field: bad})
                 with self.assertRaises(ValueError):
                     cuda._validate_streaming_outcome(outcome, RUN)
+
+    def test_solver_completion_accepts_only_canonical_count_and_bounded_dispatch(self):
+        valid = solver_completion()
+        cuda._validate_solver_completion(valid, IDENTITY)
+        for field, bad in (('Count', cuda.EXPECTED_NINETEEN_COUNT - 1), ('BoardSize', 18),
+                           ('SolutionMode', 'Unique'), ('GpuTaskCount', 99), ('BatchCount', 5),
+                           ('DispatchEndTimestamp', 1_000_000_000), ('ElapsedSeconds', float('nan'))):
+            with self.subTest(field=field):
+                invalid = dict(valid, **{field: bad})
+                with self.assertRaises(ValueError):
+                    cuda._validate_solver_completion(invalid, IDENTITY)
+
+    def test_solver_outcome_must_match_supervisor_completion_frame(self):
+        completion = solver_completion()
+        outcome = {'kind': 'SOLVER_OUTCOME_SNAPSHOT', 'runId': RUN, 'assessment': 'INCONCLUSIVE',
+                   'authorization': 'NOT_AUTHORIZED', 'outcome': 'RETURNED', 'errorType': None,
+                   'completion': copy.deepcopy(completion)}
+        cuda._validate_solver_outcome(outcome, RUN, completion)
+        changed = copy.deepcopy(completion)
+        changed['Identity']['Selected']['Luid'] += 1
+        with self.assertRaisesRegex(ValueError, 'differs from the supervisor-validated completion'):
+            cuda._validate_solver_outcome(dict(outcome, completion=changed), RUN, completion)
+        with self.assertRaisesRegex(ValueError, 'differs from the supervisor-validated completion'):
+            cuda._validate_solver_outcome(outcome, RUN)
+
+    def test_solver_protocol_correlates_identity_count_and_job_hold(self):
+        count = solver_completion()
+        self.pipe = Pipe(frame(1, 'identity-ready', IDENTITY) + frame(2, 'prepared', IDENTITY)
+                         + frame(3, 'solver-completed', count)
+                         + frame(4, 'completion-hold-ready', IDENTITY['Owner']))
+        self.journal = Journal()
+        collector = mock.Mock()
+        collector.start.return_value = snapshot()
+        collector.finish.return_value = snapshot(3)
+        with (mock.patch.object(cuda, '_solver_lock'),
+              mock.patch.object(streaming, 'StreamingCollector', return_value=collector)):
+            cuda.coordinate_solver_streaming_locked(self.pipe, 9, self.deadline, RUN, self.journal,
+                                                    self.observer, self.source)
+        self.assertEqual(['baseline-ready', 'release-once', 'collection-complete'],
+                         [message['Kind'] for message in self.pipe.sent])
+        self.assertEqual(1, [message['Kind'] for message in self.pipe.sent].count('release-once'))
+        collector.close.assert_called_once()
+        kinds = [event[0] for event in self.journal.events]
+        for earlier, later in [('receive:identity-ready', 'send:baseline-ready'),
+                               ('receive:prepared', 'send:release-once'),
+                               ('receive:solver-completed', 'solver-independent-adapter:completion'),
+                               ('owner-binding:completion', 'send:collection-complete'),
+                               ('receive:completion-hold-ready', 'owner-binding:hold')]:
+            self.assertLess(kinds.index(earlier), kinds.index(later))
+        self.assertEqual('solver-streaming-protocol-complete-inconclusive-no-cleanup-proof', kinds[-1])
+
+    def test_solver_completion_count_mismatch_fails_closed_after_single_release(self):
+        bad = solver_completion()
+        bad['Count'] -= 1
+        self.pipe = Pipe(frame(1, 'identity-ready', IDENTITY) + frame(2, 'prepared', IDENTITY)
+                         + frame(3, 'solver-completed', bad))
+        self.journal = Journal()
+        collector = mock.Mock()
+        collector.start.return_value = snapshot()
+        with (mock.patch.object(cuda, '_solver_lock'),
+              mock.patch.object(streaming, 'StreamingCollector', return_value=collector),
+              self.assertRaisesRegex(ValueError, 'canonical count mismatch')):
+            cuda.coordinate_solver_streaming_locked(self.pipe, 9, self.deadline, RUN, self.journal,
+                                                    self.observer, self.source)
+        self.assertEqual(['baseline-ready', 'release-once'], [message['Kind'] for message in self.pipe.sent])
+        self.assertEqual(1, [message['Kind'] for message in self.pipe.sent].count('release-once'))
+        self.assertTrue(self.pipe.closed)
+        collector.close.assert_called_once()
+        self.assertEqual('solver-streaming-failed', self.journal.events[-1][0])
+
+    def test_solver_identity_mismatch_fails_before_baseline_or_release(self):
+        changed = copy.deepcopy(IDENTITY)
+        changed['Selected']['Luid'] += 1
+        self.pipe = Pipe(frame(1, 'identity-ready', changed))
+        self.journal = Journal()
+        with (mock.patch.object(cuda, '_solver_lock'),
+              mock.patch.object(streaming, 'StreamingCollector') as collector,
+              self.assertRaisesRegex(ValueError, 'worker identity differs')):
+            cuda.coordinate_solver_streaming_locked(self.pipe, 9, self.deadline, RUN, self.journal,
+                                                    self.observer, self.source)
+        self.assertEqual([], self.pipe.sent)
+        self.assertTrue(self.pipe.closed)
+        collector.assert_not_called()
+        self.source.assert_not_called()
+        self.assertEqual('solver-streaming-failed', self.journal.events[-1][0])
+
+    def test_solver_expired_deadline_fails_before_connect_or_collection(self):
+        self.journal = Journal()
+        with (mock.patch.object(cuda, '_solver_lock'),
+              mock.patch.object(streaming, 'StreamingCollector') as collector,
+              self.assertRaises(supervisor.WorkerTimeout)):
+            cuda.coordinate_solver_streaming_locked(self.pipe, 9, time.monotonic() - 1,
+                                                    RUN, self.journal, self.observer, self.source)
+        self.assertTrue(self.pipe.closed)
+        self.assertEqual([], self.pipe.sent)
+        self.observer.assert_not_called()
+        collector.assert_not_called()
+        self.source.assert_not_called()
+        self.assertEqual('solver-streaming-failed', self.journal.events[-1][0])
+
+    def test_solver_final_adapter_mismatch_fails_before_collection_ack(self):
+        self.pipe = Pipe(frame(1, 'identity-ready', IDENTITY) + frame(2, 'prepared', IDENTITY)
+                         + frame(3, 'solver-completed', solver_completion()))
+        self.journal = Journal()
+        changed = copy.deepcopy(OBSERVATION)
+        changed['identity']['pci'] = '00000000:02:00.0'
+        self.observer.side_effect = [copy.deepcopy(OBSERVATION), copy.deepcopy(OBSERVATION), changed]
+        collector = mock.Mock()
+        collector.start.return_value = snapshot()
+        with (mock.patch.object(cuda, '_solver_lock'),
+              mock.patch.object(streaming, 'StreamingCollector', return_value=collector),
+              self.assertRaisesRegex(ValueError, 'worker identity differs')):
+            cuda.coordinate_solver_streaming_locked(self.pipe, 9, self.deadline, RUN, self.journal,
+                                                    self.observer, self.source)
+        self.assertEqual(['baseline-ready', 'release-once'], [message['Kind'] for message in self.pipe.sent])
+        collector.finish.assert_not_called()
+        collector.close.assert_called_once()
+        self.assertTrue(self.pipe.closed)
+        self.assertEqual('solver-streaming-failed', self.journal.events[-1][0])
+
+    def test_solver_streaming_entry_is_unconditionally_locked(self):
+        with (mock.patch.object(bootstrap, 'Journal') as journal,
+              mock.patch.object(supervisor, 'run_cpu_worker') as worker,
+              self.assertRaisesRegex(RuntimeError, 'unconditionally locked')):
+            cuda.run_solver_streaming('not-used')
+        journal.assert_not_called()
+        worker.assert_not_called()
 
 
 if __name__ == '__main__':

@@ -41,6 +41,16 @@ class CudaDiagnosticIntegrationTests(unittest.TestCase):
                 result = self.run_diagnostic(*args)
                 self.assert_rejected(result, 2, 'CUDA diagnostic rejected: no arguments are accepted.')
 
+    def test_solver_protocol_is_unconditionally_locked_before_configuration(self):
+        environment = os.environ.copy()
+        environment['NQUEEN_CUDA_SOLVER_PROTOCOL'] = '{}'
+        result = subprocess.run([str(EXECUTABLE)], cwd=PROJECT_DIR, stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True, encoding='utf-8', timeout=20,
+                                env=environment, check=False)
+        self.assert_rejected(result, 1,
+                             'CUDA protocol failed: InvalidOperationException: '
+                             'Supervised solver workload is unconditionally locked.')
+
     @unittest.skipUnless(os.name == 'nt', 'Windows Job Objects are required')
     def test_locked_executable_under_job_supervisor(self):
         self.assertTrue(EXECUTABLE.is_file(), f'Build the Release executable first: {EXECUTABLE}')

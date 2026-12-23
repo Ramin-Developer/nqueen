@@ -33,18 +33,27 @@ internal static class GpuSymmetryCounter
         int batchSize = DefaultBatchSize, Action<TimeSpan>? reportBatchTime = null,
         CancellationToken cancellation = default) =>
         CountCore(accelerator, n, splitDepth, gpuPercent, reportProgress, unique, batchSize,
-            reportBatchTime, null, null, cancellation);
+            reportBatchTime, null, null, null, null, null, cancellation);
+
+    internal static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) CountWithBoundaries(
+        Accelerator accelerator, int n, int splitDepth, Action<int, int, int> prepared,
+        Action dispatchStarted, Action dispatchCompleted, Action<double>? reportProgress = null,
+        bool unique = false, int batchSize = DefaultBatchSize, CancellationToken cancellation = default) =>
+        CountCore(accelerator, n, splitDepth, 100, reportProgress, unique, batchSize,
+            null, null, null, prepared, dispatchStarted, dispatchCompleted, cancellation);
 
     internal static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) CountWithSharedMemoryLimitForTesting(
         Accelerator accelerator, int n, int splitDepth, bool unique, int maxSharedMemoryPerGroup,
         Action<bool> reportSharedKernel) =>
         CountCore(accelerator, n, splitDepth, 100, null, unique, DefaultBatchSize, null,
-            maxSharedMemoryPerGroup, reportSharedKernel, default);
+            maxSharedMemoryPerGroup, reportSharedKernel, null, null, null, default);
 
     private static (long Count, int TaskCount, TimeSpan PrefixGenerationTime) CountCore(
         Accelerator accelerator, int n, int splitDepth, int gpuPercent, Action<double>? reportProgress,
         bool unique, int batchSize, Action<TimeSpan>? reportBatchTime,
-        int? maxSharedMemoryLimit, Action<bool>? reportSharedKernel, CancellationToken cancellation)
+        int? maxSharedMemoryLimit, Action<bool>? reportSharedKernel,
+        Action<int, int, int>? prepared, Action? dispatchStarted, Action? dispatchCompleted,
+        CancellationToken cancellation)
     {
         ArgumentNullException.ThrowIfNull(accelerator);
         if (maxSharedMemoryLimit is < 0)
@@ -148,17 +157,22 @@ internal static class GpuSymmetryCounter
             }
             launch(1, 0);
             accelerator.Synchronize();
+            prepared?.Invoke(taskCount, gpuTaskIndices.Count, batchSize);
 
             for (int offset = 0; offset < gpuTaskIndices.Count;)
             {
                 cancellation.ThrowIfCancellationRequested();
                 int batchLength = Math.Min(batchSize, gpuTaskIndices.Count - offset);
+                if (offset == 0)
+                    dispatchStarted?.Invoke();
                 long start = reportBatchTime is null ? 0 : Stopwatch.GetTimestamp();
                 launch(batchLength, offset);
                 accelerator.Synchronize();
                 if (reportBatchTime is not null)
                     reportBatchTime(Stopwatch.GetElapsedTime(start));
                 offset += batchLength;
+                if (offset == gpuTaskIndices.Count)
+                    dispatchCompleted?.Invoke();
                 cancellation.ThrowIfCancellationRequested();
                 if (gpuPercent == 100)
                     reportProgress?.Invoke(99.0 * offset / gpuTaskIndices.Count);
