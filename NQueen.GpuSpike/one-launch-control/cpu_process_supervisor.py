@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ctypes
 from ctypes import wintypes
+from collections.abc import Mapping
 from dataclasses import dataclass
 import math
 import subprocess
@@ -154,6 +155,26 @@ def _validate(command: Sequence[str], timeout_seconds: float, max_output_bytes: 
     return list(command)
 
 
+def _environment_block(environment):
+    if environment is None:
+        return None
+    if not isinstance(environment, Mapping):
+        raise ValueError("environment must be a mapping")
+    entries = []
+    seen = set()
+    for key, value in environment.items():
+        if (type(key) is not str or not key or '=' in key or '\0' in key
+                or type(value) is not str or '\0' in value):
+            raise ValueError("environment requires NUL-free string names and values")
+        folded = key.upper()
+        if folded in seen:
+            raise ValueError("environment names must be case-insensitively unique")
+        seen.add(folded)
+        entries.append((folded, f"{key}={value}"))
+    entries.sort(key=lambda entry: entry[0])
+    return ctypes.create_unicode_buffer('\0'.join(entry[1] for entry in entries) + '\0\0')
+
+
 def _windows_api():
     if sys.platform != "win32":
         raise OSError("CPU process supervision requires Windows Job Objects")
@@ -202,15 +223,17 @@ def _windows_api():
 
 def run_cpu_worker(command: Sequence[str], timeout_seconds: float,
                    max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES, *,
-                   observe_and_stop=None) -> WorkerResult:
+                   observe_and_stop=None, environment=None) -> WorkerResult:
     """Run a worker in a kill-on-close Job, optionally observing its live handle.
 
     The observation callback receives the borrowed process handle and monotonic
     deadline, must honor that deadline itself, and must not close the handle.
     On its return the job is terminated. Output remains capped throughout; a
     callback cannot be forcibly interrupted by this synchronous supervisor.
+    An explicit environment replaces inheritance for the child only.
     """
     args = _validate(command, timeout_seconds, max_output_bytes)
+    environment_block = _environment_block(environment)
     started = time.monotonic()
     deadline = started + float(timeout_seconds)
     kernel = _windows_api()
@@ -282,7 +305,9 @@ def run_cpu_worker(command: Sequence[str], timeout_seconds: float,
         info = _PROCESS_INFORMATION()
         check_deadline()
         flags = 0x00000004 | 0x00080000 | 0x08000000  # SUSPENDED | EXTENDED_STARTUPINFO | NO_WINDOW
-        check(kernel.CreateProcessW(args[0], command_line, None, None, True, flags, None, None,
+        if environment_block is not None:
+            flags |= 0x00000400  # CREATE_UNICODE_ENVIRONMENT
+        check(kernel.CreateProcessW(args[0], command_line, None, None, True, flags, environment_block, None,
                                     ctypes.cast(ctypes.byref(startup_ex), ctypes.POINTER(_STARTUPINFOW)),
                                     ctypes.byref(info)), "CreateProcessW")
         process, thread = info.hProcess, info.hThread

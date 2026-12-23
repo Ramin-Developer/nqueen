@@ -218,16 +218,16 @@ def _run(evidence_directory, coordinate, validate_outcome):
     run_id = str(uuid.uuid4())
     journal = bootstrap.Journal(directory / 'supervisor.jsonl', run_id, 'LOCKED_INCONCLUSIVE')
     pipe = None
-    previous = os.environ.get(ENVIRONMENT)
     try:
         journal.write('reserved', {'gpuWorkAuthorized': False,
             'limitations': 'CUDA, live counter coverage, provenance and hard deadlines remain unverified.'})
         bootstrap.reserve_child_evidence(directory, run_id)
         journal.write('child-evidence-reserved')
         pipe = bootstrap.OwnedPipe('NQueen.CudaProtocol.' + run_id.replace('-', ''))
-        os.environ[ENVIRONMENT] = json.dumps({'RunId': run_id, 'Pipe': 'NQueen.CudaProtocol.' + run_id.replace('-', ''),
-                                             'Directory': str(directory), 'SupervisorPid': os.getpid()})
-        result = supervisor.run_cpu_worker([str(EXECUTABLE)], TIMEOUT, 16 * 1024,
+        environment = os.environ.copy()
+        environment[ENVIRONMENT] = json.dumps({'RunId': run_id, 'Pipe': 'NQueen.CudaProtocol.' + run_id.replace('-', ''),
+                                              'Directory': str(directory), 'SupervisorPid': os.getpid()})
+        result = supervisor.run_cpu_worker([str(EXECUTABLE)], TIMEOUT, 16 * 1024, environment=environment,
             observe_and_stop=lambda handle, deadline: coordinate(pipe, handle, deadline, run_id, journal))
         if result.returncode != 1 or result.stdout or result.stderr:
             raise ValueError('diagnostic returned unexpected output or status')
@@ -243,10 +243,6 @@ def _run(evidence_directory, coordinate, validate_outcome):
             raise BaseExceptionGroup('Locked diagnostic and failure evidence failed', [error, evidence_error]) from None
         raise
     finally:
-        if previous is None:
-            os.environ.pop(ENVIRONMENT, None)
-        else:
-            os.environ[ENVIRONMENT] = previous
         try:
             if pipe is not None:
                 pipe.close()
