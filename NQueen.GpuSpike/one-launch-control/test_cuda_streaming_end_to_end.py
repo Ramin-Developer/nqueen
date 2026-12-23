@@ -51,7 +51,7 @@ class StreamingEndToEndTests(unittest.TestCase):
         self.sources = []
         self.observations = []
 
-    def supervise(self, command, timeout, limit, *, observe_and_stop):
+    def supervise(self, command, timeout, limit, *, observe_and_stop, environment):
         self.assertEqual([str(WORKER)], command)
         original = self.original_supervisor
 
@@ -75,7 +75,7 @@ class StreamingEndToEndTests(unittest.TestCase):
                 time.sleep(0.01)
             self.assertEqual(0x102, kernel.WaitForSingleObject(duplicate, 0))
 
-        return original(command, timeout, limit, observe_and_stop=capture)
+        return original(command, timeout, limit, observe_and_stop=capture, environment=environment)
 
     def coordinate(self, mismatch):
         def observe(deadline):

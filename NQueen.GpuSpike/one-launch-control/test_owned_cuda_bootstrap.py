@@ -70,10 +70,15 @@ class ContractTests(unittest.TestCase):
                       mock.patch.object(cuda.EXECUTABLE.__class__, 'is_file', return_value=True),
                       mock.patch.object(bootstrap, 'OwnedPipe', return_value=pipe),
                       mock.patch.object(supervisor, 'run_cpu_worker') as worker):
-                    if isinstance(outcome, Exception):
-                        worker.side_effect = outcome
-                    else:
-                        worker.return_value = outcome
+                    def run_worker(*args, environment, **kwargs):
+                        self.assertEqual('previous', os.environ[cuda.ENVIRONMENT])
+                        configuration = json.loads(environment[cuda.ENVIRONMENT])
+                        self.assertEqual(str(Path(temp).resolve()), configuration['Directory'])
+                        self.assertEqual(os.getpid(), configuration['SupervisorPid'])
+                        if isinstance(outcome, Exception):
+                            raise outcome
+                        return outcome
+                    worker.side_effect = run_worker
                     with self.assertRaises((RuntimeError, ValueError)):
                         cuda.run(temp)
                     worker.assert_called_once()
@@ -83,6 +88,20 @@ class ContractTests(unittest.TestCase):
                 self.assertEqual('failed', events[-1]['kind'])
                 self.assertNotIn('job-cleanup-observed', [event['kind'] for event in events])
 
+    def test_parent_environment_changes_are_not_overwritten_on_failure(self):
+        with tempfile.TemporaryDirectory(dir=bootstrap.ROOT / 'Results') as temp:
+            def run_worker(*args, environment, **kwargs):
+                self.assertNotEqual('previous', environment[cuda.ENVIRONMENT])
+                os.environ[cuda.ENVIRONMENT] = 'updated'
+                raise RuntimeError('worker failed')
+            with (mock.patch.dict(os.environ, {cuda.ENVIRONMENT: 'previous'}),
+                  mock.patch.object(cuda.EXECUTABLE.__class__, 'is_file', return_value=True),
+                  mock.patch.object(bootstrap, 'OwnedPipe'),
+                  mock.patch.object(supervisor, 'run_cpu_worker', side_effect=run_worker)):
+                with self.assertRaisesRegex(RuntimeError, 'worker failed'):
+                    cuda.run(temp)
+                self.assertEqual('updated', os.environ[cuda.ENVIRONMENT])
+
 
 @unittest.skipUnless(sys.platform == 'win32', 'Windows Job Objects and named pipes required')
 class RealLockedWorkerTests(unittest.TestCase):
@@ -90,7 +109,7 @@ class RealLockedWorkerTests(unittest.TestCase):
         self.assertTrue(cuda.EXECUTABLE.is_file(), 'Build the Release CUDA diagnostic first')
         original = supervisor.run_cpu_worker
         retained = []
-        def worker(command, timeout, limit, *, observe_and_stop):
+        def worker(command, timeout, limit, *, observe_and_stop, environment):
             def capture(handle, deadline):
                 kernel = supervisor._windows_api()
                 kernel.GetCurrentProcess.restype = wintypes.HANDLE
@@ -105,7 +124,7 @@ class RealLockedWorkerTests(unittest.TestCase):
                 retained.append((kernel, duplicate))
                 self.addCleanup(kernel.CloseHandle, duplicate)
                 observe_and_stop(handle, deadline)
-            return original(command, timeout, limit, observe_and_stop=capture)
+            return original(command, timeout, limit, observe_and_stop=capture, environment=environment)
         with tempfile.TemporaryDirectory(dir=bootstrap.ROOT / 'Results') as temp:
             with mock.patch.object(supervisor, 'run_cpu_worker', side_effect=worker):
                 run_id = cuda.run(temp)
@@ -125,7 +144,7 @@ class RealLockedWorkerTests(unittest.TestCase):
         self.assertTrue(cuda.EXECUTABLE.is_file(), 'Build the Release CUDA diagnostic first')
         original = supervisor.run_cpu_worker
         retained = []
-        def worker(command, timeout, limit, *, observe_and_stop):
+        def worker(command, timeout, limit, *, observe_and_stop, environment):
             def capture(handle, deadline):
                 kernel = supervisor._windows_api()
                 kernel.GetCurrentProcess.restype = wintypes.HANDLE
@@ -140,7 +159,7 @@ class RealLockedWorkerTests(unittest.TestCase):
                 retained.append((kernel, duplicate))
                 self.addCleanup(kernel.CloseHandle, duplicate)
                 observe_and_stop(handle, deadline)
-            return original(command, timeout, limit, observe_and_stop=capture)
+            return original(command, timeout, limit, observe_and_stop=capture, environment=environment)
         with tempfile.TemporaryDirectory(dir=bootstrap.ROOT / 'Results') as temp:
             with (mock.patch.object(cuda, '_streaming_lock'),
                   mock.patch.object(cuda.adapter, 'observe') as observe,

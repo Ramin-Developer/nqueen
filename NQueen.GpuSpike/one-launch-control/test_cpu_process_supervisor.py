@@ -38,6 +38,24 @@ class CpuProcessSupervisorTests(unittest.TestCase):
             self.run_python("import time; time.sleep(30)", timeout=0.4)
         self.assertLess(time.monotonic() - started, 5)
 
+    def test_explicit_child_environment_is_isolated_and_unicode(self):
+        import os
+        with mock.patch.dict(os.environ, {'NQUEEN_ENV_TEST': 'parent', 'NQUEEN_PARENT_ONLY': 'secret'}):
+            result = supervisor.run_cpu_worker(
+                [sys.executable, '-c', "import os,sys; assert 'NQUEEN_PARENT_ONLY' not in os.environ; sys.stdout.buffer.write(os.environ['NQUEEN_ENV_TEST'].encode('utf-8'))"],
+                5, environment={'NQUEEN_ENV_TEST': 'child-\u00e6'})
+            self.assertEqual(0, result.returncode)
+            self.assertEqual('child-\u00e6'.encode('utf-8'), result.stdout)
+            self.assertEqual('parent', os.environ['NQUEEN_ENV_TEST'])
+
+    def test_invalid_environment_is_rejected_before_process_creation(self):
+        for environment in ({'A': '1', 'a': '2'}, {'': 'value'}, {'A=B': 'value'},
+                            {'A': 'bad\0value'}, {'A': 1}, 'invalid'):
+            with self.subTest(environment=environment), mock.patch.object(supervisor, '_windows_api') as api:
+                with self.assertRaises(ValueError):
+                    supervisor.run_cpu_worker([sys.executable, '-c', 'pass'], 1, environment=environment)
+                api.assert_not_called()
+
     def test_stdout_overflow_fails(self):
         source = "import sys; sys.stdout.write('x' * 1000000); sys.stdout.flush()"
         with self.assertRaises(supervisor.OutputLimitExceeded):
