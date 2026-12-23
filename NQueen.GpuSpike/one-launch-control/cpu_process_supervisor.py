@@ -201,12 +201,14 @@ def _windows_api():
 
 
 def run_cpu_worker(command: Sequence[str], timeout_seconds: float,
-                   max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES) -> WorkerResult:
-    """Run one explicitly supplied worker, assigning it to a kill-on-close Job.
+                   max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES, *,
+                   observe_and_stop=None) -> WorkerResult:
+    """Run a worker in a kill-on-close Job, optionally observing its live handle.
 
-    The worker starts suspended. Job assignment precedes ResumeThread, closing
-    the ordinary child-spawn-before-assignment race. stdin is immediately EOF;
-    stdout and stderr are drained concurrently and share one bounded byte budget.
+    The observation callback receives the borrowed process handle and monotonic
+    deadline, must honor that deadline itself, and must not close the handle.
+    On its return the job is terminated. Output remains capped throughout; a
+    callback cannot be forcibly interrupted by this synchronous supervisor.
     """
     args = _validate(command, timeout_seconds, max_output_bytes)
     started = time.monotonic()
@@ -330,6 +332,23 @@ def run_cpu_worker(command: Sequence[str], timeout_seconds: float,
             raise SupervisionError(f"unexpected initial thread suspend count: {previous_suspend_count}")
         close(thread)
         thread = None
+
+        if observe_and_stop is not None:
+            if time.monotonic() >= deadline:
+                raise WorkerTimeout("CPU worker deadline expired before observation")
+            observe_and_stop(process, deadline)
+            if time.monotonic() >= deadline:
+                raise WorkerTimeout("CPU worker deadline expired during observation")
+            if capture.error_event.is_set():
+                raise SupervisionError(f"failed to drain worker output: {capture.errors[0]}")
+            if capture.exceeded.is_set():
+                raise OutputLimitExceeded(f"combined worker output exceeded {max_output_bytes} bytes")
+            alive = kernel.WaitForSingleObject(process, 0)
+            if alive == 0:
+                raise SupervisionError("CPU worker exited during observation")
+            if alive != 258:
+                raise ctypes.WinError(ctypes.get_last_error(), "observation liveness check")
+            check(kernel.TerminateJobObject(job, 1), "TerminateJobObject")
 
         wait_result = 258
         while wait_result == 258:

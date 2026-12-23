@@ -67,8 +67,14 @@ jobs:
       - name: Test supervised collector report validation
         run: python -B NQueen.GpuSpike\one-launch-control\test_supervise_collector_cpu_job.py
 
+      - name: Test owned telemetry validation
+        run: python -B NQueen.GpuSpike\one-launch-control\test_owned_telemetry_cpu.py -k ObservationTests
+
       - name: Test locked CUDA diagnostic
         run: python -B NQueen.CudaDiagnostic\test_cuda_diagnostic.py
+
+      - name: Test locked diagnostic telemetry integration
+        run: python -B NQueen.GpuSpike\one-launch-control\test_owned_locked_diagnostic_telemetry.py
 
   # Non-blocking coverage report. Runs only on pushes to main (e.g. after a PR merge)
   # or when triggered manually, so it never gates a pull request. continue-on-error

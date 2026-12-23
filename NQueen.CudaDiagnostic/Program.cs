@@ -14,6 +14,7 @@ try
 catch (InvalidOperationException error)
 {
     Console.Error.WriteLine($"CUDA diagnostic rejected: {error.Message}");
+    NQueen.CudaDiagnostic.LockedTelemetryHold.AfterRejection();
 }
 
 return 1;
