@@ -19,10 +19,8 @@ public class CudaOneLaunchHostTests
     }
 
     [Fact]
-    public void PrivatePrototype_IsLockedBeforeAdapterObservation()
+    public void Prototype_IsLockedBeforeAdapterObservation()
     {
-        MethodInfo method = typeof(CudaOneLaunchHost).GetMethod("RunCore", BindingFlags.NonPublic | BindingFlags.Static)
-            ?? throw new InvalidOperationException("CUDA prototype method was not found.");
         bool observed = false;
         string evidencePath = Path.Combine(Path.GetTempPath(), $"nqueen-locked-{Guid.NewGuid():N}.json");
         AdapterIdentityObservation Observe()
@@ -31,9 +29,9 @@ public class CudaOneLaunchHostTests
             throw new InvalidOperationException("Adapter observation must not run.");
         }
 
-        var error = Assert.Throws<TargetInvocationException>(() =>
-            method.Invoke(null, [evidencePath, (Func<AdapterIdentityObservation>)Observe, CancellationToken.None, null]));
-        error.InnerException.ShouldBeOfType<InvalidOperationException>().Message.ShouldContain("locked");
+        var error = Assert.Throws<CudaDiagnosticLockedException>(() =>
+            CudaOneLaunchHost.RunCore(evidencePath, Observe, CancellationToken.None, null!, Guid.NewGuid()));
+        error.Message.ShouldContain("locked");
         observed.ShouldBeFalse();
         File.Exists(evidencePath).ShouldBeFalse();
     }

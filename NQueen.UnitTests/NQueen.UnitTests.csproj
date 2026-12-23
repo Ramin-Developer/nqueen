@@ -21,6 +21,8 @@
 		<Compile Include="..\NQueen.GpuSpike\one-launch-control\DiagnosticEvidenceRunner.cs" Link="GpuSpike\DiagnosticEvidenceRunner.cs" />
 		<Compile Include="..\NQueen.GpuSpike\one-launch-control\DiagnosticCoordination.cs" Link="GpuSpike\DiagnosticCoordination.cs" />
 		<Compile Include="..\NQueen.CpuDiagnostic\CpuProtocolBootstrap.cs" Link="GpuSpike\CpuProtocolBootstrap.cs" />
+		<Compile Include="..\NQueen.CudaDiagnostic\CudaProtocolBootstrap.cs" Link="GpuSpike\CudaProtocolBootstrap.cs" />
+		<Compile Include="..\NQueen.CudaDiagnostic\FixedAdapterObserver.cs" Link="GpuSpike\FixedAdapterObserver.cs" />
 		<Compile Include="..\NQueen.GpuSpike\one-launch-control\SelectedCudaIdentity.cs" Link="GpuSpike\SelectedCudaIdentity.cs" />
 		<Compile Include="..\NQueen.GpuSpike\one-launch-control\AdapterIdentityComparison.cs" Link="GpuSpike\AdapterIdentityComparison.cs" />
 	</ItemGroup>
@@ -41,6 +43,7 @@
 	<ItemGroup>
 		<ProjectReference Include="..\NQueen.Benchmarking\NQueen.Benchmarking.csproj" />
 		<ProjectReference Include="..\NQueen.Console\NQueen.ConsoleApp.csproj" />
+		<ProjectReference Include="..\NQueen.CudaDiagnostic\NQueen.CudaDiagnostic.csproj" ReferenceOutputAssembly="false" />
 		<ProjectReference Include="..\NQueen.Domain\NQueen.Domain.csproj" />
 		<ProjectReference Include="..\NQueen.Gpu\NQueen.Gpu.csproj" />
 		<ProjectReference Include="..\NQueen.Kernel\NQueen.Kernel.csproj" />

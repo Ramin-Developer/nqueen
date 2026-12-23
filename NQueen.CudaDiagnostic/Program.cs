@@ -6,6 +6,20 @@ if (args.Length != 0)
     return 2;
 }
 
+if (Environment.GetEnvironmentVariable(NQueen.CudaDiagnostic.CudaProtocolBootstrap.EnvironmentKey) is string configuration)
+{
+    // Opted-in failures of any kind end here; they never fall back to the default path.
+    try
+    {
+        NQueen.CudaDiagnostic.CudaProtocolBootstrap.Run(configuration);
+    }
+    catch (Exception error)
+    {
+        Console.Error.WriteLine($"CUDA protocol failed: {error.GetType().Name}: {error.Message}");
+    }
+    return 1;
+}
+
 try
 {
     _ = new CudaOneLaunchHost().Run();

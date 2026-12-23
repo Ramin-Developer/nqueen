@@ -33,9 +33,10 @@ SELECTED = {'Uuid': UUID, 'Luid': 123, 'NodeMask': 1}
 
 
 class Journal:
-    def __init__(self, path, run_id):
+    def __init__(self, path, run_id, assessment='CPU_SYNTHETIC_INCONCLUSIVE'):
         self._file = Path(path).open('xb')
         self._run = run_id
+        self._assessment = assessment
         self._sequence = 0
         self._lock = threading.Lock()
 
@@ -45,7 +46,7 @@ class Journal:
             record = {'runId': self._run, 'sequence': self._sequence, 'kind': kind,
                       'utc': datetime.now(timezone.utc).isoformat(), 'timestamp': time.monotonic_ns(),
                       'timestampFrequency': 1_000_000_000, 'authorization': 'NOT_AUTHORIZED',
-                      'assessment': 'CPU_SYNTHETIC_INCONCLUSIVE', 'payload': payload}
+                      'assessment': self._assessment, 'payload': payload}
             self._file.write(json.dumps(record, allow_nan=False).encode('utf-8') + b'\n')
             self._file.flush()
             os.fsync(self._file.fileno())
@@ -57,8 +58,10 @@ class Journal:
 class OwnedPipe:
     """One local nonblocking byte pipe; no reconnection or arbitrary commands."""
     def __init__(self, name):
-        if not name.startswith('NQueen.CpuProtocol.') or len(name) != len('NQueen.CpuProtocol.') + 32:
-            raise ValueError('invalid fixed CPU pipe name')
+        prefixes = ('NQueen.CpuProtocol.', 'NQueen.CudaProtocol.')
+        if not any(name.startswith(prefix) and len(name) == len(prefix) + 32 and
+                   all(c in '0123456789abcdef' for c in name[len(prefix):]) for prefix in prefixes):
+            raise ValueError('invalid fixed diagnostic pipe name')
         self._api = supervisor._windows_api()
         for function, args, result in [
             ('CreateNamedPipeW', [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
@@ -245,6 +248,14 @@ def coordinate(pipe, handle, deadline, run_id, journal, source_factory):
         raise
 
 
+def reserve_child_evidence(directory, run_id):
+    for filename, kind in (('worker.jsonl', 'worker'), ('outcome.json', 'outcome')):
+        with (directory / filename).open('xb') as reservation:
+            reservation.write(json.dumps({'reservationRunId': run_id, 'kind': kind}).encode('utf-8'))
+            reservation.flush()
+            os.fsync(reservation.fileno())
+
+
 def run_cpu(evidence_directory, source_factory):
     """Fixed CPU-only executable + supplied read-only source; no CUDA path."""
     directory = Path(evidence_directory).resolve()
@@ -258,13 +269,7 @@ def run_cpu(evidence_directory, source_factory):
     try:
         journal.write('reserved', {'cudaInitialized': False, 'source': 'CPU_TEST_INJECTED_COUNTERS',
             'limitations': 'No GPU authorization or native timing/coverage proof; native calls and cleanup are best effort.'})
-        # Reserve both child destinations with create-new semantics before any
-        # pipe/process creation. The child claims only its matching run marker.
-        for filename, kind in (('worker.jsonl', 'worker'), ('outcome.json', 'outcome')):
-            with (directory / filename).open('xb') as reservation:
-                reservation.write(json.dumps({'reservationRunId': run_id, 'kind': kind}).encode('utf-8'))
-                reservation.flush()
-                os.fsync(reservation.fileno())
+        reserve_child_evidence(directory, run_id)
         journal.write('child-evidence-reserved')
         pipe = OwnedPipe(name)
         os.environ[ENVIRONMENT] = json.dumps({'RunId': run_id, 'Pipe': name, 'Directory': str(directory),
