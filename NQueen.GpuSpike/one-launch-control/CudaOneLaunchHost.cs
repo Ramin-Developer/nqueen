@@ -9,12 +9,12 @@ internal sealed class CudaOneLaunchHost
     internal uint[] Run() => throw new InvalidOperationException(
         "CUDA diagnostic is locked pending completion, review and explicit risk acceptance.");
 
-    private static uint[] RunCore(Func<AdapterIdentityObservation> observeAdapter, CancellationToken cancellation)
+    private static uint[] RunCore(string evidencePath, Func<AdapterIdentityObservation> observeAdapter, CancellationToken cancellation)
     {
         if (IsLocked())
             throw new InvalidOperationException("CUDA diagnostic prototype is locked.");
 
-        return new OneLaunchOrchestrator(new CudaBackend(observeAdapter)).Run(cancellation);
+        return new DiagnosticEvidenceRunner(() => new CudaBackend(observeAdapter)).Run(evidencePath, cancellation);
     }
 
     private static bool IsLocked() => true;
