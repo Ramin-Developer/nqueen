@@ -15,7 +15,7 @@ internal static class FixedAdapterObserver
     internal static AdapterIdentityObservation Observe() =>
         AdapterIdentityComparison.Parse(Capture(ScriptPath, TimeSpan.FromSeconds(8)));
 
-    internal static string Capture(string script, TimeSpan timeout)
+    internal static string Capture(string script, TimeSpan timeout, Func<Process, bool>? waitAfterKill = null)
     {
         if (!File.Exists(script))
             throw new FileNotFoundException("Adapter observation script is missing.", script);
@@ -36,13 +36,22 @@ internal static class FixedAdapterObserver
             process.StandardInput.Close();
             return CompleteAsync(process, timeout).GetAwaiter().GetResult();
         }
-        finally
+        catch (Exception observationError)
         {
-            if (!process.HasExited)
+            try
             {
-                process.Kill(entireProcessTree: true);
-                process.WaitForExit(TimeSpan.FromSeconds(1));
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                    if (!(waitAfterKill?.Invoke(process) ?? process.WaitForExit(TimeSpan.FromSeconds(1))))
+                        throw new TimeoutException("Adapter observation process did not exit after termination.");
+                }
             }
+            catch (Exception cleanupError)
+            {
+                throw new AggregateException("Adapter observation and cleanup both failed.", observationError, cleanupError);
+            }
+            throw;
         }
     }
 

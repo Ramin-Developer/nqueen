@@ -388,8 +388,38 @@ public sealed class CudaProtocolBootstrapTests : IDisposable
         string script = Path.Combine(_directory, "harmless.ps1");
         File.WriteAllText(script, "Start-Sleep -Seconds 60");
         var elapsed = Stopwatch.StartNew();
-        Assert.ThrowsAny<OperationCanceledException>(() => FixedAdapterObserver.Capture(script, TimeSpan.FromSeconds(1)));
+        bool waitCalled = false;
+        Assert.ThrowsAny<OperationCanceledException>(() => FixedAdapterObserver.Capture(script, TimeSpan.FromSeconds(1), process =>
+        {
+            waitCalled = true;
+            return process.WaitForExit(TimeSpan.FromSeconds(5));
+        }));
+        waitCalled.ShouldBeTrue();
         elapsed.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(20));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ObserverCapture_CleanupFailurePreservesObservationFailure(bool waitThrows)
+    {
+        string script = Path.Combine(_directory, "harmless.ps1");
+        File.WriteAllText(script, "Start-Sleep -Seconds 60");
+        bool waitCalled = false;
+        var error = Assert.Throws<AggregateException>(() => FixedAdapterObserver.Capture(script, TimeSpan.FromSeconds(1), process =>
+        {
+            waitCalled = true;
+            process.WaitForExit(TimeSpan.FromSeconds(5)).ShouldBeTrue();
+            if (waitThrows) throw new InvalidOperationException("wait failed");
+            return false;
+        }));
+        waitCalled.ShouldBeTrue();
+        error.InnerExceptions.Count.ShouldBe(2);
+        error.InnerExceptions[0].ShouldBeAssignableTo<OperationCanceledException>();
+        if (waitThrows)
+            error.InnerExceptions[1].ShouldBeOfType<InvalidOperationException>().Message.ShouldBe("wait failed");
+        else
+            error.InnerExceptions[1].ShouldBeOfType<TimeoutException>().Message.ShouldContain("did not exit");
     }
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
