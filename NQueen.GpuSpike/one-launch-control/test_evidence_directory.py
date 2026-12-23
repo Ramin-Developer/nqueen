@@ -72,6 +72,79 @@ class EvidenceDirectoryTests(unittest.TestCase):
                 self.assertEqual(expected, {rule['sid'] for rule in rules})
                 self.assertTrue(all(rule['inherited'] and rule['type'] == 'Allow' for rule in rules))
 
+    def test_streaming_lock_rejects_before_preflight_or_worker(self):
+        target = self.root / 'streaming-evidence'
+        with (mock.patch.object(cuda, '_create_protected_directory') as preflight,
+              mock.patch.object(cuda, 'run_streaming') as worker):
+            with self.assertRaisesRegex(RuntimeError, 'unconditionally locked'):
+                cuda.run_protected_streaming(target)
+            preflight.assert_not_called()
+            worker.assert_not_called()
+        self.assertFalse(target.exists())
+
+    def test_protected_streaming_passes_created_directory_to_worker(self):
+        target = self.root / 'streaming-evidence'
+        def worker(directory):
+            self.assertTrue(os.path.samefile(target, directory))
+            self.assertTrue(self.acl(directory)['protected'])
+            return 'synthetic-result'
+        with (mock.patch.object(cuda, '_streaming_lock'),
+              mock.patch.object(cuda, 'run_streaming', side_effect=worker) as run_streaming):
+            self.assertEqual('synthetic-result', cuda.run_protected_streaming(target))
+            run_streaming.assert_called_once_with(target)
+
+    def test_protected_streaming_reaches_only_locked_worker(self):
+        target = self.root / 'streaming-evidence'
+        with (mock.patch.object(cuda, '_streaming_lock'),
+              mock.patch.object(cuda.adapter, 'observe', side_effect=AssertionError('GPU metadata query')) as observe,
+              mock.patch.object(cuda.streaming, 'NativePdhSource', side_effect=AssertionError('native PDH query')) as source,
+              self.assertRaisesRegex(ValueError, 'unexpected protocol')):
+            cuda.run_protected_streaming(target)
+        observe.assert_not_called()
+        source.assert_not_called()
+        directory = self.acl(target)
+        expected = {directory['current'], 'S-1-5-18'}
+        for name in ('supervisor.jsonl', 'worker.jsonl', 'outcome.json'):
+            with self.subTest(name=name):
+                rules = self.acl(target / name)['rules']
+                self.assertEqual(expected, {rule['sid'] for rule in rules})
+                self.assertTrue(all(rule['inherited'] and rule['type'] == 'Allow' for rule in rules))
+        events = [json.loads(line) for line in (target / 'supervisor.jsonl').read_text(encoding='utf-8').splitlines()]
+        self.assertEqual('failed', events[-1]['kind'])
+        self.assertNotIn('send:release-once', [event['kind'] for event in events])
+
+    def test_streaming_preflight_failures_prevent_worker(self):
+        target = self.root / 'existing'
+        target.mkdir()
+        other = self.root / 'other'
+        other.mkdir()
+        results = (mock.Mock(returncode=1, stdout=b'', stderr=b'failure'),
+                   mock.Mock(returncode=0, stdout=b'', stderr=b'warning'),
+                   mock.Mock(returncode=0, stdout=str(other).encode('utf-8'), stderr=b''),
+                   mock.Mock(returncode=0, stdout=b'', stderr=b''),
+                   cuda.supervisor.WorkerTimeout('helper timed out'))
+        for result in results:
+            with (self.subTest(result=result), mock.patch.object(cuda, '_streaming_lock'),
+                  mock.patch.object(cuda, 'run_streaming') as worker,
+                  mock.patch.object(cuda.supervisor, 'run_cpu_worker') as helper):
+                if isinstance(result, Exception):
+                    helper.side_effect = result
+                else:
+                    helper.return_value = result
+                with self.assertRaises((ValueError, RuntimeError)):
+                    cuda.run_protected_streaming(target)
+                worker.assert_not_called()
+        with (mock.patch.object(cuda, '_streaming_lock'),
+              mock.patch.object(cuda.shutil, 'which', return_value=None),
+              mock.patch.object(cuda, 'run_streaming') as worker):
+            with self.assertRaisesRegex(FileNotFoundError, 'PowerShell'):
+                cuda.run_protected_streaming(self.root / 'new')
+            worker.assert_not_called()
+        with (mock.patch.object(cuda, '_streaming_lock'), mock.patch.object(cuda, 'run_streaming') as worker):
+            with self.assertRaisesRegex(RuntimeError, 'preflight failed'):
+                cuda.run_protected_streaming(target)
+            worker.assert_not_called()
+
     def test_existing_directory_is_never_modified(self):
         target = self.root / 'existing'
         target.mkdir()
