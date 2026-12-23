@@ -42,7 +42,7 @@ class EvidenceDirectoryTests(unittest.TestCase):
         target = self.root / 'evidence'
         result = self.run_script(target)
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertEqual(str(target), result.stdout.strip())
+        self.assertTrue(os.path.samefile(target, result.stdout.strip()))
         directory = self.acl(target)
         self.assertTrue(directory['protected'])
         self.assertEqual(directory['current'], directory['owner'])
