@@ -11,6 +11,8 @@
     <Compile Include="..\NQueen.GpuSpike\one-launch-control\CpuOneLaunchHost.cs" Link="CpuOneLaunchHost.cs" />
     <Compile Include="..\NQueen.GpuSpike\one-launch-control\OneLaunchKernel.cs" Link="OneLaunchKernel.cs" />
     <Compile Include="..\NQueen.GpuSpike\one-launch-control\OneLaunchOrchestrator.cs" Link="OneLaunchOrchestrator.cs" />
+    <Compile Include="..\NQueen.GpuSpike\one-launch-control\PhaseEvidenceWriter.cs" Link="PhaseEvidenceWriter.cs" />
+    <Compile Include="..\NQueen.GpuSpike\one-launch-control\DiagnosticEvidenceRunner.cs" Link="DiagnosticEvidenceRunner.cs" />
     <Compile Include="..\NQueen.GpuSpike\one-launch-control\SelectedCudaIdentity.cs" Link="SelectedCudaIdentity.cs" />
     <Compile Include="..\NQueen.GpuSpike\one-launch-control\AdapterIdentityComparison.cs" Link="AdapterIdentityComparison.cs" />
   </ItemGroup>

@@ -24,6 +24,7 @@ public class CudaOneLaunchHostTests
         MethodInfo method = typeof(CudaOneLaunchHost).GetMethod("RunCore", BindingFlags.NonPublic | BindingFlags.Static)
             ?? throw new InvalidOperationException("CUDA prototype method was not found.");
         bool observed = false;
+        string evidencePath = Path.Combine(Path.GetTempPath(), $"nqueen-locked-{Guid.NewGuid():N}.json");
         AdapterIdentityObservation Observe()
         {
             observed = true;
@@ -31,9 +32,10 @@ public class CudaOneLaunchHostTests
         }
 
         var error = Assert.Throws<TargetInvocationException>(() =>
-            method.Invoke(null, [(Func<AdapterIdentityObservation>)Observe, CancellationToken.None]));
+            method.Invoke(null, [evidencePath, (Func<AdapterIdentityObservation>)Observe, CancellationToken.None]));
         error.InnerException.ShouldBeOfType<InvalidOperationException>().Message.ShouldContain("locked");
         observed.ShouldBeFalse();
+        File.Exists(evidencePath).ShouldBeFalse();
     }
 
     [Fact]

@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Locked diagnostic evidence wiring**: connect the existing outcome runner to the private CUDA prototype behind its unconditional lock; the lock prevents file creation and CUDA setup, and the live path remains untested.
+
 - **Locked diagnostic telemetry**: observe the supervisor-owned, still-locked diagnostic process with a retained handle and read-only collector; no CUDA workload runs and GPU attribution remains unverified.
 
 - **Owned CPU telemetry**: observe a supervisor-owned inert CPU process using its retained handle and creation time, with read-only collection and liveness checks; CUDA attribution remains unverified.

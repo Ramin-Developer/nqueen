@@ -67,6 +67,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Locked diagnostic evidence wiring**: the private CUDA prototype references the existing outcome runner behind its unconditional lock; the executable cannot reach it, and real evidence, identity and CUDA execution remain unverified.
 - **Locked diagnostic telemetry**: the read-only collector observed the actual supervisor-owned locked diagnostic using a retained process handle; no GPU work ran, and CUDA attribution, binary provenance and hard deadlines remain unverified.
 - **Owned CPU telemetry**: the read-only collector observed a supervisor-owned inert CPU process using a retained process handle and creation time; CPU-only integration passed, but CUDA attribution and hard deadlines remain unverified.
 - **Supervised read-only collector**: the existing CPU-child collector ran under a Windows job; three samples returned 416 selected-adapter instances without observed churn. CUDA observation and dynamic discovery remain unverified.
