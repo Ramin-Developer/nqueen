@@ -7,7 +7,7 @@ namespace NQueen.UnitTests.Tests.Solver;
 public class OneLaunchOrchestratorTests
 {
     private static readonly string[] s_steps =
-        ["observe", "select", "identity", "prepare", "launch", "sync", "readback", "identity", "observe"];
+        ["observe", "select", "identity", "prepare", "identity", "observe", "launch", "sync", "readback", "identity", "observe"];
     private static readonly Guid s_uuid = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
     private static readonly AdapterIdentityObservation s_adapter = new(s_uuid, 123, "pci", 0);
     private static readonly SelectedCudaIdentity s_identity = new(s_uuid, 123, 1);
@@ -56,15 +56,15 @@ public class OneLaunchOrchestratorTests
 
     [Theory]
     [InlineData(3, (int)DiagnosticPhase.Preparation)]
-    [InlineData(4, (int)DiagnosticPhase.Launch)]
-    [InlineData(5, (int)DiagnosticPhase.Synchronization)]
-    [InlineData(6, (int)DiagnosticPhase.Readback)]
+    [InlineData(6, (int)DiagnosticPhase.Launch)]
+    [InlineData(7, (int)DiagnosticPhase.Synchronization)]
+    [InlineData(8, (int)DiagnosticPhase.Readback)]
     public void Run_FailedPhaseRetainsStartWithoutCompletion(int index, int phase)
     {
         var host = new OneLaunchOrchestrator(new FakeBackend { FailAt = index }, new FakeClock());
         Assert.Throws<InvalidOperationException>(() => host.Run()).Message.ShouldBe("injected failure");
         PhaseEvent[] events = host.Events;
-        events.Length.ShouldBe((index - 3) * 2 + 1);
+        events.Length.ShouldBe(index == 3 ? 1 : (index - 5) * 2 + 1);
         events[^1].Phase.ShouldBe((DiagnosticPhase)phase);
         events[^1].Boundary.ShouldBe(PhaseBoundary.Started);
     }
@@ -79,7 +79,7 @@ public class OneLaunchOrchestratorTests
     {
         var fake = new FakeBackend
         {
-            FailAt = scenario == 1 ? 4 : -1,
+            FailAt = scenario == 1 ? 6 : -1,
             Result = scenario == 2 ? new uint[31] : Values(),
             AfterIdentity = scenario == 3 ? s_identity with { NodeMask = 2 } : s_identity
         };
@@ -140,7 +140,7 @@ public class OneLaunchOrchestratorTests
         uint[] readback = scenario switch { 4 => new uint[31], 5 => new uint[33], _ => Values() };
         var fake = new FakeBackend
         {
-            FailAt = scenario == 1 ? 4 : -1,
+            FailAt = scenario == 1 ? 6 : -1,
             Result = readback,
             BeforeIdentity = scenario == 6 ? s_identity with { Luid = 999 } : s_identity,
             AfterIdentity = scenario == 7 ? s_identity with { NodeMask = 2 } : s_identity
@@ -259,7 +259,7 @@ public class OneLaunchOrchestratorTests
 
     [Theory]
     [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)]
-    [InlineData(4)] [InlineData(5)] [InlineData(6)] [InlineData(7)] [InlineData(8)]
+    [InlineData(4)] [InlineData(5)] [InlineData(6)] [InlineData(7)] [InlineData(8)] [InlineData(9)] [InlineData(10)]
     public void Run_FailureStopsSubsequentOperationsAndPreventsRetry(int index)
     {
         var fake = new FakeBackend { FailAt = index };
@@ -273,7 +273,7 @@ public class OneLaunchOrchestratorTests
 
     [Theory]
     [InlineData(0)] [InlineData(1)] [InlineData(2)] [InlineData(3)]
-    [InlineData(4)] [InlineData(5)] [InlineData(6)] [InlineData(7)] [InlineData(8)]
+    [InlineData(4)] [InlineData(5)] [InlineData(6)] [InlineData(7)] [InlineData(8)] [InlineData(9)] [InlineData(10)]
     public void Run_CancellationStopsAtEveryOperationBoundary(int index)
     {
         using var cancellation = new CancellationTokenSource();
@@ -281,7 +281,7 @@ public class OneLaunchOrchestratorTests
         var host = new OneLaunchOrchestrator(fake);
 
         Assert.Throws<OperationCanceledException>(() => host.Run(cancellation.Token));
-        int completedSteps = index == 4 ? 6 : index + 1;
+        int completedSteps = index == 6 ? 8 : index + 1;
         fake.Calls.ShouldBe([.. s_steps.Take(completedSteps), "dispose"]);
         Assert.Throws<InvalidOperationException>(() => host.Run());
         fake.Calls.ShouldBe([.. s_steps.Take(completedSteps), "dispose"]);
@@ -318,7 +318,7 @@ public class OneLaunchOrchestratorTests
         var fake = new FakeBackend { Result = values };
         var host = new OneLaunchOrchestrator(fake);
         Assert.Throws<InvalidOperationException>(() => host.Run());
-        fake.Calls.ShouldBe([.. s_steps.Take(7), "dispose"]);
+        fake.Calls.ShouldBe([.. s_steps.Take(9), "dispose"]);
         host.Events[^1].Phase.ShouldBe(DiagnosticPhase.ReadbackValidation);
         host.Events[^1].Boundary.ShouldBe(PhaseBoundary.Started);
         host.Events.ShouldNotContain(e => e.Phase == DiagnosticPhase.FinalIdentityValidation);
@@ -375,9 +375,9 @@ public class OneLaunchOrchestratorTests
             if (current == CancelAt) Cancellation!.Cancel();
         }
 
-        public AdapterIdentityObservation ObserveAdapter() { Step("observe"); return _observations++ == 0 ? s_adapter : AfterAdapter; }
+        public AdapterIdentityObservation ObserveAdapter() { Step("observe"); return _observations++ < 2 ? s_adapter : AfterAdapter; }
         public void SelectDevice() => Step("select");
-        public SelectedCudaIdentity ReadSelectedIdentity() { Step("identity"); return _identities++ == 0 ? BeforeIdentity : AfterIdentity; }
+        public SelectedCudaIdentity ReadSelectedIdentity() { Step("identity"); return _identities++ < 2 ? BeforeIdentity : AfterIdentity; }
         public void Prepare() => Step("prepare");
         public void Launch() { Step("launch"); OnLaunch?.Invoke(); }
         public void Synchronize() => Step("sync");

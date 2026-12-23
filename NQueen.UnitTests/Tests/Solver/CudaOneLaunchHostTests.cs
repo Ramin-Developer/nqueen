@@ -32,7 +32,7 @@ public class CudaOneLaunchHostTests
         }
 
         var error = Assert.Throws<TargetInvocationException>(() =>
-            method.Invoke(null, [evidencePath, (Func<AdapterIdentityObservation>)Observe, CancellationToken.None]));
+            method.Invoke(null, [evidencePath, (Func<AdapterIdentityObservation>)Observe, CancellationToken.None, null]));
         error.InnerException.ShouldBeOfType<InvalidOperationException>().Message.ShouldContain("locked");
         observed.ShouldBeFalse();
         File.Exists(evidencePath).ShouldBeFalse();

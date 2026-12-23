@@ -1,6 +1,8 @@
 #Requires -Version 7
 function Get-AdapterIdentity {
-    $gpu = @(nvidia-smi.exe --query-gpu=index,name,uuid,pci.bus_id,pci.device_id --format=csv,noheader)
+    $nvidiaSmi = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::System)) 'nvidia-smi.exe'
+    if (-not (Test-Path -LiteralPath $nvidiaSmi -PathType Leaf)) { throw 'Fixed system NVIDIA metadata executable is missing.' }
+    $gpu = @(& $nvidiaSmi --query-gpu=index,name,uuid,pci.bus_id,pci.device_id --format=csv,noheader)
     if ($LASTEXITCODE -ne 0 -or $gpu.Count -ne 1) { throw 'Expected exactly one NVIDIA device.' }
     $fields = @($gpu[0] -split ',' | ForEach-Object { $_.Trim() })
     if ($fields.Count -ne 5 -or $fields[4] -notmatch '^0x([0-9a-fA-F]{4})([0-9a-fA-F]{4})$') {
