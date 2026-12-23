@@ -144,8 +144,10 @@ jobs:
           --configuration Release
           --filter "Speed!=Slow&Speed!=Heavy&SkipInCI!=true"
           --results-directory TestResults
+          --results-directory-layout per-module
           --verbosity minimal
           --coverage
+          --coverage-settings IlgpuCoverage.settings.xml
           --coverage-output-format cobertura
           --coverage-output coverage.cobertura.xml
 
@@ -155,10 +157,10 @@ jobs:
       - name: Generate HTML coverage report
         run: >-
           reportgenerator
-          -reports:"**/coverage.cobertura.xml"
-          -targetdir:CoverageReport
-          -reporttypes:Html;Cobertura
-          -assemblyfilters:+NQueen.Domain;+NQueen.Kernel;+NQueen.Shared
+          '-reports:TestResults/**/coverage.cobertura.xml'
+          '-targetdir:CoverageReport'
+          '-reporttypes:Html;Cobertura'
+          '-assemblyfilters:+NQueen.Domain;+NQueen.Kernel;+NQueen.Shared'
 
       - name: Upload coverage artifact
         uses: actions/upload-artifact@v4
