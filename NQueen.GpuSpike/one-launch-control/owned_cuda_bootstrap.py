@@ -22,7 +22,7 @@ import supervise_cpu
 
 EXECUTABLE = bootstrap.ROOT / 'NQueen.CudaDiagnostic' / 'bin' / 'Release' / 'net11.0' / 'NQueen.CudaDiagnostic.exe'
 ENVIRONMENT = 'NQUEEN_CUDA_PROTOCOL'
-TIMEOUT = 15
+TIMEOUT = 45
 EVIDENCE_HELPER = Path(__file__).with_name('New-DiagnosticEvidenceDirectory.ps1')
 
 

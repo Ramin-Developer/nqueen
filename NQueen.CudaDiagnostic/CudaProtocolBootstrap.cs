@@ -16,6 +16,8 @@ internal static class CudaProtocolBootstrap
     internal const string EnvironmentKey = "NQUEEN_CUDA_PROTOCOL";
     internal const string PipePrefix = "NQueen.CudaProtocol.";
     private static readonly TimeSpan s_holdLimit = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan s_operationLimit = TimeSpan.FromSeconds(45);
+    private static readonly TimeSpan s_coordinationLimit = TimeSpan.FromSeconds(40);
     private static readonly JsonSerializerOptions s_strict = new()
     {
         AllowDuplicateProperties = false,
@@ -56,7 +58,7 @@ internal static class CudaProtocolBootstrap
             using var parent = Process.GetProcessById(settings.SupervisorPid);
             _ = parent.SafeHandle;
             using var pipe = new NamedPipeClientStream(".", settings.Pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            using var deadline = new CancellationTokenSource(s_operationLimit);
             pipe.ConnectAsync(deadline.Token).GetAwaiter().GetResult();
             if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out uint serverPid))
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "Cannot verify CUDA protocol supervisor.");
@@ -66,7 +68,7 @@ internal static class CudaProtocolBootstrap
             using var self = Process.GetCurrentProcess();
             var owner = new DiagnosticOwner(self.Id, self.StartTime.ToUniversalTime().ToFileTimeUtc());
             journal.Write("cuda-bootstrap", new { owner, supervisorPid = serverPid });
-            using var coordination = new DiagnosticWorkerCoordination(pipe, runId, owner, journal, TimeSpan.FromSeconds(12));
+            using var coordination = new DiagnosticWorkerCoordination(pipe, runId, owner, journal, s_coordinationLimit);
 
             CudaDiagnosticLockedException? rejection = null;
             try { launch(Path.Combine(settings.Directory, "outcome.json"), deadline.Token, coordination, runId); }
