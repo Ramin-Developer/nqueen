@@ -313,6 +313,28 @@ class CoordinationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     cuda._validate_streaming_outcome(outcome, RUN)
 
+    def test_final_snapshot_uses_session_limit_and_requires_continuity(self):
+        baseline = snapshot()
+        for limit in (cuda.STREAMING_COORDINATION_TIMEOUT, cuda.SOLVER_COORDINATION_TIMEOUT):
+            with self.subTest(limit=limit):
+                final = snapshot(3)
+                final['LastTimestamp'] = final['FirstTimestamp'] + limit * final['TimestampFrequency']
+                cuda._validate_final(final, baseline, IDENTITY, limit)
+                for field, value in (('LastTimestamp', final['LastTimestamp'] + 1),
+                                     ('LastTimestamp', baseline['LastTimestamp']),
+                                     ('FirstTimestamp', final['FirstTimestamp'] + 1),
+                                     ('TimestampFrequency', 2_000_000_000),
+                                     ('ValidSamples', baseline['ValidSamples']),
+                                     ('Identity', dict(IDENTITY, Owner={'Pid': 43, 'CreationTicks': 123})),
+                                     ('ObservedUtc', (datetime.now(timezone.utc) - timedelta(seconds=11)).isoformat())):
+                    with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                        cuda._validate_final(dict(final, **{field: value}), baseline, IDENTITY, limit)
+        for samples in (2, 21):
+            cuda._validate_baseline(snapshot(samples), IDENTITY)
+        for samples in (1, 22):
+            with self.subTest(samples=samples), self.assertRaisesRegex(ValueError, 'interval'):
+                cuda._validate_baseline(snapshot(samples), IDENTITY)
+
     def test_solver_completion_accepts_only_canonical_count_and_bounded_dispatch(self):
         valid = solver_completion()
         cuda._validate_solver_completion(valid, IDENTITY)
@@ -345,7 +367,7 @@ class CoordinationTests(unittest.TestCase):
         self.journal = Journal()
         collector = mock.Mock()
         collector.start.return_value = snapshot()
-        collector.finish.return_value = snapshot(3)
+        collector.finish.return_value = snapshot(24)
         with (mock.patch.object(cuda, '_solver_lock'),
               mock.patch.object(streaming, 'StreamingCollector', return_value=collector)):
             cuda.coordinate_solver_streaming_locked(self.pipe, 9, self.deadline, RUN, self.journal,
@@ -362,6 +384,21 @@ class CoordinationTests(unittest.TestCase):
                                ('receive:completion-hold-ready', 'owner-binding:hold')]:
             self.assertLess(kinds.index(earlier), kinds.index(later))
         self.assertEqual('solver-streaming-protocol-complete-inconclusive-no-cleanup-proof', kinds[-1])
+
+    def test_solver_final_exceeding_limit_fails_before_ack(self):
+        self.pipe = Pipe(frame(1, 'identity-ready', IDENTITY) + frame(2, 'prepared', IDENTITY)
+                         + frame(3, 'solver-completed', solver_completion()))
+        collector = mock.Mock()
+        collector.start.return_value = snapshot()
+        collector.finish.return_value = snapshot(222)
+        with (mock.patch.object(cuda, '_solver_lock'),
+              mock.patch.object(streaming, 'StreamingCollector', return_value=collector),
+              self.assertRaisesRegex(ValueError, 'interval')):
+            cuda.coordinate_solver_streaming_locked(self.pipe, 9, self.deadline, RUN, self.journal,
+                                                    self.observer, self.source)
+        self.assertEqual(['baseline-ready', 'release-once'], [message['Kind'] for message in self.pipe.sent])
+        collector.close.assert_called_once()
+        self.assertTrue(self.pipe.closed)
 
     def test_solver_completion_count_mismatch_fails_closed_after_single_release(self):
         bad = solver_completion()

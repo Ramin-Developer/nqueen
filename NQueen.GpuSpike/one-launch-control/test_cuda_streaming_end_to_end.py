@@ -111,7 +111,15 @@ class StreamingEndToEndTests(unittest.TestCase):
         self.assertEqual(0, kernel.WaitForSingleObject(handle, 0), 'job did not terminate worker')
 
     def test_real_protocol_success_then_job_terminates_held_worker(self):
-        run_id = self.run_test_worker()
+        original_finish = cuda.streaming.StreamingCollector.finish
+
+        def long_synthetic_snapshot(collector, deadline):
+            final = original_finish(collector, deadline)
+            final['LastTimestamp'] = final['FirstTimestamp'] + 11 * final['TimestampFrequency']
+            return final
+
+        with mock.patch.object(cuda.streaming.StreamingCollector, 'finish', long_synthetic_snapshot):
+            run_id = self.run_test_worker()
         self.assert_terminated()
         self.assertEqual([self.directory / ('test-hold-entered-' + uuid.UUID(run_id).hex)],
                          list(self.directory.glob('test-hold-entered-*')))
@@ -127,6 +135,8 @@ class StreamingEndToEndTests(unittest.TestCase):
                     'receive:completed', 'send:collection-complete', 'receive:completion-hold-ready',
                     'owner-binding:hold', 'job-cleanup-observed']
         self.assertEqual(sorted(kinds.index(kind) for kind in expected), [kinds.index(kind) for kind in expected])
+        final = next(event['payload'] for event in supervisor_events if event['kind'] == 'send:collection-complete')
+        self.assertEqual(11 * final['TimestampFrequency'], final['LastTimestamp'] - final['FirstTimestamp'])
         identity = next(event['payload'] for event in supervisor_events if event['kind'] == 'receive:identity-ready')
         self.assertEqual(bootstrap.ADAPTER, identity['Adapter'])
         self.assertEqual(bootstrap.SELECTED, identity['Selected'])

@@ -257,7 +257,7 @@ public sealed class CudaProtocolBootstrapTests : IDisposable
 
         JsonElement completed = await ReadFrameAsync(server, timeout.Token);
         completed.GetProperty("Sequence").GetInt32().ShouldBe(3);
-        var final = baseline with { LastTimestamp = baseline.LastTimestamp + Stopwatch.Frequency, ValidSamples = 3 };
+        var final = baseline with { LastTimestamp = baseline.LastTimestamp + 11 * Stopwatch.Frequency, ValidSamples = 3 };
         await SendFrameAsync(server, 3, "collection-complete", final, timeout.Token);
 
         JsonElement hold = await ReadFrameAsync(server, timeout.Token);

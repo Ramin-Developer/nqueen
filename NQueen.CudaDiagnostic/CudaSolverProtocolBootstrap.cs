@@ -140,6 +140,7 @@ internal static class CudaSolverProtocolBootstrap
     {
         private readonly CancellationTokenSource _deadline = new(coordinationLimit);
         private WorkerIdentity? _identity;
+        private CollectorBaseline? _baseline;
         private CudaDevice? _device;
         private int _taskCount, _gpuTaskCount, _batchSize;
         private long _dispatchStartTimestamp, _dispatchEndTimestamp;
@@ -186,6 +187,7 @@ internal static class CudaSolverProtocolBootstrap
             wire.SendAsync("identity-ready", _identity, operation.Token).GetAwaiter().GetResult();
             var baseline = wire.ReceiveAsync<CollectorBaseline>("baseline-ready", operation.Token).GetAwaiter().GetResult();
             CoordinationValidation.Baseline(baseline, _identity);
+            _baseline = baseline;
             wire.SendAsync("prepared", _identity, operation.Token).GetAwaiter().GetResult();
             var released = wire.ReceiveAsync<WorkerIdentity>("release-once", operation.Token).GetAwaiter().GetResult();
             CoordinationValidation.Identity(released, _identity);
@@ -237,7 +239,7 @@ internal static class CudaSolverProtocolBootstrap
             using var operation = CancellationTokenSource.CreateLinkedTokenSource(cancellation, _deadline.Token);
             wire.SendAsync("solver-completed", completion, operation.Token).GetAwaiter().GetResult();
             var final = wire.ReceiveAsync<CollectorBaseline>("collection-complete", operation.Token).GetAwaiter().GetResult();
-            CoordinationValidation.Baseline(final, _identity);
+            CoordinationValidation.Final(final, _baseline!, _identity, coordinationLimit);
             journal.Write("solver-protocol-complete-inconclusive");
             _state = 4;
         }
