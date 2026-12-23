@@ -1,0 +1,50 @@
+diff --git a/Program.cs b/Program.cs
+--- a/Program.cs
++++ b/Program.cs
+@@ -7,6 +7,7 @@ using ILGPU;
+ using ILGPU.Runtime;
+ using ILGPU.Runtime.Cuda;
+ using NQueen.Gpu;
++using NQueen.GpuSpike.OneLaunchControl;
+
+ internal static class Program
+ {
+@@ -256,13 +257,24 @@ internal static class Program
+         watch.Restart(); foreach(int i in map) expected[i]=CpuCount(t,n,depth,i,unique); watch.Stop(); double cpuMs=watch.Elapsed.TotalMilliseconds;
+         if(n==10) { ulong total=map.Aggregate(0ul,(sum,i)=>checked(sum+expected[i])); if(total!=(unique?92ul:724ul)) throw new Exception("canonical N10 CPU total mismatch"); }
+         Emit("PREP",new { n,mode,variant,t.Count,depth,windows,mapLength=map.Length,generationMs=generation,scoreSortMs=scoreSort,cpuMs,identitySha256=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(identity))) });
+-        watch.Restart(); using var context=Context.Create(b=>b.Cuda()); var device=context.GetPreferredDevice(preferCPU:false); using var accelerator=device.CreateAccelerator(context); watch.Stop();
++        watch.Restart(); using var context=Context.Create(b=>b.Cuda());
++        if(context.GetPreferredDevice(preferCPU:false) is not CudaDevice device) throw new Exception("unexpected CUDA device");
++        var selected=SelectedCudaIdentityReader.Read(device);
++        var expectedUuid=Guid.Parse("05e61069-8e06-35a1-13c0-e7fc0516e217");
++        PilotEvidence.VerifyIdentity(selected,selected,expectedUuid);
++        using var accelerator=device.CreateAccelerator(context); watch.Stop();
+         if(accelerator.AcceleratorType!=AcceleratorType.Cuda || accelerator.Name!="NVIDIA GeForce RTX 4060") throw new Exception("unexpected CUDA device");
++        PilotEvidence.VerifyIdentity(selected,SelectedCudaIdentityReader.Read(device),expectedUuid);
++        PilotEvidence.WriteIdentity(directory,selected);
+         Emit("DEVICE",new { accelerator.Name, type=accelerator.AcceleratorType.ToString(), initializationMs=watch.Elapsed.TotalMilliseconds });
+         watch.Restart();
+         using var metadata=accelerator.Allocate1D(t.Metadata);using var states=accelerator.Allocate1D(t.States);using var boards=accelerator.Allocate1D(t.Boards);using var taskMap=accelerator.Allocate1D(map);using var output=accelerator.Allocate1D<ulong>(t.Count);
+         accelerator.Synchronize();
+-        if(!metadata.GetAsArray1D().AsSpan().SequenceEqual(t.Metadata) || !states.GetAsArray1D().AsSpan().SequenceEqual(t.States) || !boards.GetAsArray1D().AsSpan().SequenceEqual(t.Boards) || !taskMap.GetAsArray1D().AsSpan().SequenceEqual(map)) throw new Exception("device input readback mismatch");
++        PilotEvidence.Capture(directory,"device-metadata",t.Metadata,metadata.GetAsArray1D());
++        PilotEvidence.Capture(directory,"device-states",t.States,states.GetAsArray1D());
++        PilotEvidence.Capture(directory,"device-boards",t.Boards,boards.GetAsArray1D());
++        PilotEvidence.Capture(directory,"device-map",map,taskMap.GetAsArray1D());
++        PilotEvidence.VerifyIdentity(selected,SelectedCudaIdentityReader.Read(device),expectedUuid);
+         watch.Stop(); Emit("TRANSFERS",new { uploadAndReadbackMs=watch.Elapsed.TotalMilliseconds });
+         var method=Counter.GetMethod("CountTailSharedKernelRtx4060",BindingFlags.NonPublic|BindingFlags.Static)!;
+         var action=method.CreateDelegate<Action<ArrayView<uint>,ArrayView<ulong>,ArrayView<uint>,ArrayView<int>,ArrayView<ulong>,int,uint,int,int,int,int,int>>();
+diff --git a/Pilot.csproj b/Pilot.csproj
+--- a/Pilot.csproj
++++ b/Pilot.csproj
+@@ -9,6 +9,8 @@
+   <ItemGroup>
+     <Compile Remove="owned-probe\**\*.cs" />
+     <Compile Include="..\gpu-imbalance-20261221\baseline\GpuSymmetryCounter.cs" Link="RetainedGpuSymmetryCounter.cs" />
++    <Compile Include="..\..\NQueen.GpuSpike\pilot-n10\PilotEvidence.cs" Link="PilotEvidence.cs" />
++    <Compile Include="..\..\NQueen.GpuSpike\one-launch-control\SelectedCudaIdentity.cs" Link="SelectedCudaIdentity.cs" />
+     <Reference Include="ILGPU"><HintPath>..\gpu-imbalance-20261221\baseline\bin\Release\net11.0\ILGPU.dll</HintPath></Reference>
+     <Reference Include="NQueen.Domain"><HintPath>..\gpu-imbalance-20261221\baseline\bin\Release\net11.0\NQueen.Domain.dll</HintPath></Reference>
+   </ItemGroup>
