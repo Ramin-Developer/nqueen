@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NQueen.Gpu\NQueen.Gpu.csproj" />
+    <Compile Include="..\NQueen.GpuSpike\one-launch-control\CudaOneLaunchHost.cs" Link="CudaOneLaunchHost.cs" />
+    <Compile Include="..\NQueen.GpuSpike\one-launch-control\CpuOneLaunchHost.cs" Link="CpuOneLaunchHost.cs" />
+    <Compile Include="..\NQueen.GpuSpike\one-launch-control\OneLaunchKernel.cs" Link="OneLaunchKernel.cs" />
+    <Compile Include="..\NQueen.GpuSpike\one-launch-control\OneLaunchOrchestrator.cs" Link="OneLaunchOrchestrator.cs" />
+    <Compile Include="..\NQueen.GpuSpike\one-launch-control\SelectedCudaIdentity.cs" Link="SelectedCudaIdentity.cs" />
+    <Compile Include="..\NQueen.GpuSpike\one-launch-control\AdapterIdentityComparison.cs" Link="AdapterIdentityComparison.cs" />
+  </ItemGroup>
+</Project>

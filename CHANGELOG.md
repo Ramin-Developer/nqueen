@@ -6,6 +6,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Supervised read-only collector**: run the existing inert CPU-child telemetry collector under a Windows job and revalidate its report; CUDA process observation and dynamic discovery remain unverified.
+
+- **Locked CUDA diagnostic executable**: add a separate executable that rejects arguments and exits at the existing unconditional host lock; direct and Windows job tests launch no GPU work.
+
+- **Fixed CPU job supervisor**: connect the CPU-only diagnostic to the Windows process-supervision prototype, enforce fixed input and validate its exact result; this does not authorize or supervise CUDA.
+
 - **Process-supervision prototype**: CPU-only tests exercise suspended startup, Windows job cleanup, capped output and deadlines with inert and CPU diagnostic workers; arbitrary commands are not restricted and no GPU use is authorized.
 
 - **CUDA identity recheck**: a metadata-only CUDA and NVIDIA/DXGI comparison matched; ILGPU selection and GPU telemetry attribution remain unverified.
