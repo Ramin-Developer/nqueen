@@ -7,6 +7,7 @@ It does not initialize CUDA, collect GPU counters or exercise live coordination.
 import copy
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -22,13 +23,20 @@ import supervise_cpu
 
 EXECUTABLE = bootstrap.ROOT / 'NQueen.CudaDiagnostic' / 'bin' / 'Release' / 'net11.0' / 'NQueen.CudaDiagnostic.exe'
 ENVIRONMENT = 'NQUEEN_CUDA_PROTOCOL'
+SOLVER_ENVIRONMENT = 'NQUEEN_CUDA_SOLVER_PROTOCOL'
 TIMEOUT = 45
+SOLVER_TIMEOUT = 120
+EXPECTED_NINETEEN_COUNT = 4_968_057_848
 EVIDENCE_HELPER = Path(__file__).with_name('New-DiagnosticEvidenceDirectory.ps1')
 
 
 def _streaming_lock():
     # Independent of the CUDA host and backend locks; no configuration enables it.
     raise RuntimeError('CUDA streaming coordination is unconditionally locked')
+
+
+def _solver_lock():
+    raise RuntimeError('Supervised CUDA solver workload is unconditionally locked')
 
 
 def _adapter_identity(observation):
@@ -169,6 +177,134 @@ def coordinate_streaming_locked(pipe, handle, deadline, run_id, journal, observe
         raise
 
 
+def _validate_solver_completion(completion, identity):
+    fields = {'Identity', 'BoardSize', 'SolutionMode', 'DisplayMode', 'StorageMode', 'Count',
+              'ExpectedCount', 'ElapsedSeconds', 'TaskCount', 'GpuTaskCount', 'BatchSize', 'BatchCount',
+              'DispatchStartTimestamp', 'DispatchEndTimestamp', 'TimestampFrequency',
+              'DispatchStartedUtc', 'DispatchCompletedUtc'}
+    if not isinstance(completion, dict) or set(completion) != fields:
+        raise ValueError('solver completion has an unexpected shape')
+    if (not bootstrap._same_identity(completion['Identity'], identity)
+            or completion['BoardSize'] != 19 or completion['SolutionMode'] != 'All'
+            or completion['DisplayMode'] != 'Hide' or completion['StorageMode'] != 'CountOnly'
+            or type(completion['Count']) is not int or completion['Count'] != EXPECTED_NINETEEN_COUNT
+            or type(completion['ExpectedCount']) is not int or completion['ExpectedCount'] != EXPECTED_NINETEEN_COUNT):
+        raise ValueError('solver completion identity, configuration or canonical count mismatch')
+    integer_fields = ('TaskCount', 'GpuTaskCount', 'BatchSize', 'BatchCount',
+                      'DispatchStartTimestamp', 'DispatchEndTimestamp', 'TimestampFrequency')
+    if any(type(completion[name]) is not int or completion[name] <= 0 for name in integer_fields):
+        raise ValueError('solver completion has invalid task or timestamp metadata')
+    if (completion['GpuTaskCount'] != completion['TaskCount']
+            or completion['BatchCount'] != (completion['GpuTaskCount'] + completion['BatchSize'] - 1) // completion['BatchSize']
+            or completion['DispatchEndTimestamp'] <= completion['DispatchStartTimestamp']):
+        raise ValueError('solver completion does not describe one complete GPU dispatch window')
+    elapsed = completion['ElapsedSeconds']
+    if type(elapsed) not in (int, float) or not math.isfinite(elapsed) or not 0 < elapsed < SOLVER_TIMEOUT:
+        raise ValueError('solver elapsed time is invalid')
+    dispatch_seconds = ((completion['DispatchEndTimestamp'] - completion['DispatchStartTimestamp'])
+                        / completion['TimestampFrequency'])
+    if not 0 < dispatch_seconds <= elapsed + 1:
+        raise ValueError('solver dispatch window is inconsistent with total elapsed time')
+    try:
+        started = datetime.fromisoformat(completion['DispatchStartedUtc'].replace('Z', '+00:00'))
+        finished = datetime.fromisoformat(completion['DispatchCompletedUtc'].replace('Z', '+00:00'))
+        wall_seconds = (finished - started).total_seconds()
+    except (AttributeError, TypeError, ValueError, OverflowError) as error:
+        raise ValueError('solver dispatch UTC boundaries are invalid') from error
+    if started.tzinfo is None or finished.tzinfo is None or not 0 < wall_seconds <= elapsed + 1:
+        raise ValueError('solver dispatch UTC boundaries are inconsistent')
+
+
+def coordinate_solver_streaming_locked(pipe, handle, deadline, run_id, journal,
+                                       observe_adapter, source_factory):
+    _solver_lock()
+    collector = None
+    cleanup_attempted = False
+    try:
+        owner = owned._identity(handle)
+        if len(owner) != 2 or any(type(value) is not int or value <= 0 for value in owner):
+            raise ValueError('invalid retained solver owner identity')
+
+        def bind(boundary, record=False):
+            bootstrap.bind_owner(pipe, handle, owner, journal if record else None, boundary)
+            if time.monotonic() >= deadline:
+                raise supervisor.WorkerTimeout('CUDA solver coordination deadline expired')
+
+        def observe(boundary):
+            bind(boundary)
+            observation = observe_adapter(deadline)
+            journal.write('solver-independent-adapter:' + boundary, observation)
+            bind(boundary)
+            return _adapter_identity(observation)
+
+        def check_before_connect():
+            if owned._identity(handle) != owner:
+                raise ValueError('CUDA solver owner identity changed')
+            if time.monotonic() >= deadline:
+                raise supervisor.WorkerTimeout('CUDA solver coordination deadline expired')
+
+        pipe.check = check_before_connect
+        pipe.connect(deadline)
+        bind('connect', True)
+        pipe.check = lambda: bind('pipe')
+        wire = bootstrap.Wire(pipe, run_id, journal)
+        identity = wire.receive('identity-ready', deadline)
+        independent = observe('identity-ready')
+        _validate_identity(identity, owner, independent)
+        collector = streaming.StreamingCollector(identity, lambda: source_factory(copy.deepcopy(identity)), journal,
+                                                  lambda: bind('sample'))
+        baseline = collector.start(deadline)
+        _validate_baseline(baseline, identity)
+        collector.check()
+        bind('baseline')
+        pipe.check = lambda: (collector.check(), bind('pipe'))
+        wire.send('baseline-ready', baseline, deadline)
+        prepared = wire.receive('prepared', deadline)
+        _validate_identity(prepared, owner, observe('prepared'))
+        if not bootstrap._same_identity(prepared, identity):
+            raise ValueError('prepared solver identity changed')
+        collector.check()
+        bind('release', True)
+        wire.send('release-once', identity, deadline)
+        completion = wire.receive('solver-completed', deadline)
+        _validate_solver_completion(completion, identity)
+        _validate_identity(completion['Identity'], owner, observe('completion'))
+        bind('completion', True)
+        final = collector.finish(deadline)
+        _validate_baseline(final, identity)
+        if (final['TimestampFrequency'] != baseline['TimestampFrequency']
+                or final['FirstTimestamp'] != baseline['FirstTimestamp']
+                or final['LastTimestamp'] <= baseline['LastTimestamp']
+                or final['ValidSamples'] <= baseline['ValidSamples']):
+            raise ValueError('solver collection did not continue beyond baseline')
+        cleanup_attempted = True
+        collector.close()
+        bind('ack', True)
+        pipe.check = lambda: bind('ack')
+        wire.send('collection-complete', final, deadline)
+        ready = wire.receive('completion-hold-ready', deadline)
+        if not bootstrap._same_identity(ready, {'Pid': owner[0], 'CreationTicks': owner[1]}):
+            raise ValueError('CUDA solver completion hold owner differs from retained process')
+        bind('hold', True)
+        journal.write('solver-streaming-protocol-complete-inconclusive-no-cleanup-proof')
+        return completion
+    except BaseException as error:
+        errors = [error]
+        for cleanup in (pipe.close, None if collector is None or cleanup_attempted else collector.close):
+            if cleanup is not None:
+                try:
+                    cleanup()
+                except BaseException as failure:
+                    errors.append(failure)
+        try:
+            journal.write('solver-streaming-failed', {'type': type(error).__name__, 'message': str(error)})
+        except BaseException as failure:
+            errors.append(failure)
+        if len(errors) > 1:
+            raise BaseExceptionGroup('CUDA solver protocol and cleanup failed', errors) from None
+        raise
+
+
 def observe_locked(pipe, handle, deadline, run_id, journal):
     owner = owned._identity(handle)
     def check_owner():
@@ -232,12 +368,25 @@ def run_streaming(evidence_directory):
         _validate_streaming_outcome)
 
 
-def _validate_locked_outcome(outcome, run_id):
+def run_solver_streaming(evidence_directory):
+    _solver_lock()
+    return _run(evidence_directory,
+        lambda pipe, handle, deadline, run_id, journal: coordinate_solver_streaming_locked(
+            pipe, handle, deadline, run_id, journal, adapter.observe, lambda _: streaming.NativePdhSource()),
+        _validate_solver_outcome, environment_key=SOLVER_ENVIRONMENT, timeout=SOLVER_TIMEOUT)
+
+
+def run_solver_protected(evidence_directory):
+    _solver_lock()
+    return run_solver_streaming(_create_protected_directory(evidence_directory))
+
+
+def _validate_locked_outcome(outcome, run_id, coordination_result=None):
     if outcome != {'reservationRunId': run_id, 'kind': 'outcome'}:
         raise ValueError('locked diagnostic unexpectedly changed its outcome reservation')
 
 
-def _validate_streaming_outcome(outcome, run_id):
+def _validate_streaming_outcome(outcome, run_id, coordination_result=None):
     values = outcome.get('values') if isinstance(outcome, dict) else None
     if (not isinstance(outcome, dict) or outcome.get('kind') != 'HOST_OUTCOME_SNAPSHOT'
             or outcome.get('runId') != run_id or outcome.get('authorization') != 'NOT_AUTHORIZED'
@@ -247,7 +396,20 @@ def _validate_streaming_outcome(outcome, run_id):
         raise ValueError('CUDA diagnostic outcome does not match completed inconclusive run')
 
 
-def _run(evidence_directory, coordinate, validate_outcome):
+def _validate_solver_outcome(outcome, run_id, coordination_result=None):
+    fields = {'kind', 'runId', 'assessment', 'authorization', 'outcome', 'errorType', 'completion'}
+    if (not isinstance(outcome, dict) or set(outcome) != fields
+            or outcome['kind'] != 'SOLVER_OUTCOME_SNAPSHOT' or outcome['runId'] != run_id
+            or outcome['assessment'] != 'INCONCLUSIVE' or outcome['authorization'] != 'NOT_AUTHORIZED'
+            or outcome['outcome'] != 'RETURNED' or outcome['errorType'] is not None):
+        raise ValueError('CUDA solver outcome does not match the supervised inconclusive run contract')
+    completion = outcome['completion']
+    if not isinstance(coordination_result, dict) or completion != coordination_result:
+        raise ValueError('CUDA solver outcome differs from the supervisor-validated completion frame')
+    _validate_solver_completion(completion, coordination_result['Identity'])
+
+
+def _run(evidence_directory, coordinate, validate_outcome, *, environment_key=ENVIRONMENT, timeout=TIMEOUT):
     directory = Path(evidence_directory).resolve()
     if not directory.is_dir() or not EXECUTABLE.is_file():
         raise FileNotFoundError('CUDA diagnostic executable and existing evidence directory are required')
@@ -262,15 +424,23 @@ def _run(evidence_directory, coordinate, validate_outcome):
         journal.write('child-evidence-reserved')
         pipe = bootstrap.OwnedPipe('NQueen.CudaProtocol.' + run_id.replace('-', ''))
         environment = os.environ.copy()
-        environment[ENVIRONMENT] = json.dumps({'RunId': run_id, 'Pipe': 'NQueen.CudaProtocol.' + run_id.replace('-', ''),
-                                              'Directory': str(directory), 'SupervisorPid': os.getpid()})
-        result = supervisor.run_cpu_worker([str(EXECUTABLE)], TIMEOUT, 16 * 1024, environment=environment,
-            observe_and_stop=lambda handle, deadline: coordinate(pipe, handle, deadline, run_id, journal))
+        environment.pop(ENVIRONMENT, None)
+        environment.pop(SOLVER_ENVIRONMENT, None)
+        environment[environment_key] = json.dumps({'RunId': run_id, 'Pipe': 'NQueen.CudaProtocol.' + run_id.replace('-', ''),
+                                                   'Directory': str(directory), 'SupervisorPid': os.getpid()})
+        coordination_result = None
+
+        def observe_and_stop(handle, deadline):
+            nonlocal coordination_result
+            coordination_result = coordinate(pipe, handle, deadline, run_id, journal)
+
+        result = supervisor.run_cpu_worker([str(EXECUTABLE)], timeout, 16 * 1024, environment=environment,
+            observe_and_stop=observe_and_stop)
         if result.returncode != 1 or result.stdout or result.stderr:
             raise ValueError('diagnostic returned unexpected output or status')
         with (directory / 'outcome.json').open(encoding='utf-8') as stream:
             outcome = json.load(stream, object_pairs_hook=supervise_cpu._unique_object)
-        validate_outcome(outcome, run_id)
+        validate_outcome(outcome, run_id, coordination_result)
         journal.write('job-cleanup-observed', {'exitCode': result.returncode})
         return run_id
     except BaseException as error:

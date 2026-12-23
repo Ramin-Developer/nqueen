@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\NQueen.Gpu\NQueen.Gpu.csproj" />
+    <ProjectReference Include="..\NQueen.Kernel\NQueen.Kernel.csproj" />
     <Compile Include="..\NQueen.GpuSpike\one-launch-control\CudaOneLaunchHost.cs" Link="CudaOneLaunchHost.cs" />
     <Compile Include="..\NQueen.GpuSpike\one-launch-control\CpuOneLaunchHost.cs" Link="CpuOneLaunchHost.cs" />
     <Compile Include="..\NQueen.GpuSpike\one-launch-control\OneLaunchKernel.cs" Link="OneLaunchKernel.cs" />
