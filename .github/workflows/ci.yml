@@ -64,6 +64,9 @@ jobs:
       - name: Test fixed CPU job-supervisor integration
         run: python -B NQueen.GpuSpike\one-launch-control\test_supervise_cpu_job.py
 
+      - name: Test supervised collector report validation
+        run: python -B NQueen.GpuSpike\one-launch-control\test_supervise_collector_cpu_job.py
+
       - name: Test locked CUDA diagnostic
         run: python -B NQueen.CudaDiagnostic\test_cuda_diagnostic.py
 
