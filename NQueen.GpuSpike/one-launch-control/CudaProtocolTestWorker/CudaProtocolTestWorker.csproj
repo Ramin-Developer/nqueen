@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\NQueen.Gpu\NQueen.Gpu.csproj" />
+    <Compile Include="..\..\..\NQueen.CudaDiagnostic\CudaProtocolBootstrap.cs" Link="CudaProtocolBootstrap.cs" />
+    <Compile Include="..\..\..\NQueen.CudaDiagnostic\FixedAdapterObserver.cs" Link="FixedAdapterObserver.cs" />
+    <Compile Include="..\CudaOneLaunchHost.cs" Link="CudaOneLaunchHost.cs" />
+    <Compile Include="..\CpuOneLaunchHost.cs" Link="CpuOneLaunchHost.cs" />
+    <Compile Include="..\OneLaunchKernel.cs" Link="OneLaunchKernel.cs" />
+    <Compile Include="..\OneLaunchOrchestrator.cs" Link="OneLaunchOrchestrator.cs" />
+    <Compile Include="..\PhaseEvidenceWriter.cs" Link="PhaseEvidenceWriter.cs" />
+    <Compile Include="..\DiagnosticEvidenceRunner.cs" Link="DiagnosticEvidenceRunner.cs" />
+    <Compile Include="..\DiagnosticCoordination.cs" Link="DiagnosticCoordination.cs" />
+    <Compile Include="..\SelectedCudaIdentity.cs" Link="SelectedCudaIdentity.cs" />
+    <Compile Include="..\AdapterIdentityComparison.cs" Link="AdapterIdentityComparison.cs" />
+  </ItemGroup>
+</Project>

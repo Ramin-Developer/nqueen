@@ -91,6 +91,12 @@ jobs:
       - name: Test locked CUDA streaming coordination with synthetic data
         run: python -B NQueen.GpuSpike\one-launch-control\test_cuda_streaming_coordination.py
 
+      - name: Build isolated CUDA protocol test worker
+        run: dotnet build NQueen.GpuSpike\one-launch-control\CudaProtocolTestWorker\CudaProtocolTestWorker.csproj --configuration Release --verbosity quiet
+
+      - name: Test real CUDA streaming protocol with synthetic worker and counters
+        run: python -B NQueen.GpuSpike\one-launch-control\test_cuda_streaming_end_to_end.py
+
   # Non-blocking coverage report. Runs only on pushes to main (e.g. after a PR merge)
   # or when triggered manually, so it never gates a pull request. continue-on-error
   # ensures a slow/failed coverage run cannot fail the workflow.
