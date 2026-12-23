@@ -139,9 +139,12 @@ class CollectorTests(unittest.TestCase):
     def test_valid_sample_filter_never_persists_unrelated_process_identity(self):
         collector = streaming.StreamingCollector(identity(), None, None, None)
         record = records(identity()) + records(identity(99))
-        sample = collector._sample(record, 1, 2)
+        raw = [(record[0], 0, 134000000000000000, 10, 20, 1) for record in record]
+        sample = collector._sample(record, 1, 2, raw)
         self.assertEqual(2, sample['selectedCount'])
         self.assertEqual(1, len(sample['owned']))
+        self.assertEqual(134000000000000000, sample['owned'][0]['rawTimestampFileTimeLocal'])
+        self.assertIn('NOT_MEASUREMENT_INTERVAL', sample['rawTimestampSemantics'])
         self.assertNotIn('pid_99_', json.dumps(sample))
         for record in [records(identity(), float('nan')), records(identity(), True),
                        records(identity(), 101), records(identity()) * 2]:

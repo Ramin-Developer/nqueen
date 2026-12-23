@@ -22,6 +22,16 @@ class _Item(ctypes.Structure):
     _fields_ = [('name', ctypes.c_void_p), ('formatted', _Value)]
 
 
+class _RawValue(ctypes.Structure):
+    _fields_ = [('status', wintypes.DWORD), ('timestamp', wintypes.FILETIME),
+                ('first', ctypes.c_longlong), ('second', ctypes.c_longlong),
+                ('multi_count', wintypes.DWORD)]
+
+
+class _RawItem(ctypes.Structure):
+    _fields_ = [('name', ctypes.c_void_p), ('raw', _RawValue)]
+
+
 class NativePdhSource:
     PATH = r'\GPU Engine(*)\Utilization Percentage'
     MORE_DATA = 0x800007D2
@@ -31,6 +41,7 @@ class NativePdhSource:
     def __init__(self):
         self._query = wintypes.HANDLE()
         self._counter = wintypes.HANDLE()
+        self._last_raw = None
         self._api = ctypes.WinDLL('pdh.dll', use_last_error=True, winmode=0x800)
         for name, args in {
             'PdhOpenQueryW': [wintypes.LPCWSTR, ctypes.c_size_t, ctypes.POINTER(wintypes.HANDLE)],
@@ -39,6 +50,8 @@ class NativePdhSource:
             'PdhCollectQueryData': [wintypes.HANDLE],
             'PdhGetFormattedCounterArrayW': [wintypes.HANDLE, wintypes.DWORD,
                 ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p],
+            'PdhGetRawCounterArrayW': [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD),
+                ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p],
             'PdhCloseQuery': [wintypes.HANDLE],
         }.items():
             function = getattr(self._api, name)
@@ -62,42 +75,69 @@ class NativePdhSource:
         if status != 0:
             raise OSError(f'{operation} failed with PDH status 0x{status:08x}')
 
-    def read(self):
-        if not self._query:
-            raise ValueError('PDH query is closed')
-        self._check(self._api.PdhCollectQueryData(self._query), 'PdhCollectQueryData')
+    @staticmethod
+    def _read_array(counter, function, item_type, unpack, operation, arguments=()):
         for _ in range(4):
             size, count = wintypes.DWORD(), wintypes.DWORD()
-            status = self._api.PdhGetFormattedCounterArrayW(self._counter, 0x200,
-                ctypes.byref(size), ctypes.byref(count), None)
-            if status != self.MORE_DATA or not 0 < size.value <= self.MAX_BYTES:
-                raise OSError(f'PDH array size unavailable/invalid: 0x{status:08x}')
+            status = function(counter, *arguments, ctypes.byref(size), ctypes.byref(count), None)
+            if status != NativePdhSource.MORE_DATA or not 0 < size.value <= NativePdhSource.MAX_BYTES:
+                raise OSError(f'{operation} size unavailable/invalid: 0x{status:08x}')
             allocated = size.value
             buffer = ctypes.create_string_buffer(allocated)
-            status = self._api.PdhGetFormattedCounterArrayW(self._counter, 0x200,
-                ctypes.byref(size), ctypes.byref(count), buffer)
-            if status == self.MORE_DATA:
+            status = function(counter, *arguments, ctypes.byref(size), ctypes.byref(count), buffer)
+            if status == NativePdhSource.MORE_DATA:
                 continue
-            self._check(status, 'PdhGetFormattedCounterArrayW')
-            if size.value > allocated or count.value > min(self.MAX_ITEMS, allocated // ctypes.sizeof(_Item)):
-                raise ValueError('PDH array exceeds its allocation or item cap')
-            items = ctypes.cast(buffer, ctypes.POINTER(_Item))
+            NativePdhSource._check(status, operation)
+            if size.value > allocated or count.value > min(
+                    NativePdhSource.MAX_ITEMS, allocated // ctypes.sizeof(item_type)):
+                raise ValueError(f'{operation} exceeds its allocation or item cap')
+            items = ctypes.cast(buffer, ctypes.POINTER(item_type))
             start = ctypes.addressof(buffer)
             result = []
-            for i in range(count.value):
-                address = items[i].name
+            for index in range(count.value):
+                address = items[index].name
                 if not address or not start <= address < start + allocated:
-                    raise ValueError('PDH instance name is outside its buffer')
+                    raise ValueError(f'{operation} instance name is outside its buffer')
                 capacity = min(512, (start + allocated - address) // ctypes.sizeof(ctypes.c_wchar))
                 text = ctypes.wstring_at(address, capacity)
                 if '\0' not in text:
-                    raise ValueError('PDH instance name is unterminated or too long')
-                result.append((text.split('\0', 1)[0], int(items[i].formatted.status),
-                               float(items[i].formatted.value)))
+                    raise ValueError(f'{operation} instance name is unterminated or too long')
+                result.append((text.split('\0', 1)[0], *unpack(items[index])))
             return result
-        raise OSError('PDH array repeatedly changed size; no stable snapshot')
+        raise OSError(f'{operation} array repeatedly changed size; no stable snapshot')
+
+    @staticmethod
+    def _unpack_formatted(item):
+        return int(item.formatted.status), float(item.formatted.value)
+
+    @staticmethod
+    def _unpack_raw(item):
+        raw = item.raw
+        timestamp = (int(raw.timestamp.dwHighDateTime) << 32) | int(raw.timestamp.dwLowDateTime)
+        return (int(raw.status), timestamp, int(raw.first), int(raw.second), int(raw.multi_count))
+
+    def read(self):
+        if not self._query:
+            raise ValueError('PDH query is closed')
+        self._last_raw = None
+        self._check(self._api.PdhCollectQueryData(self._query), 'PdhCollectQueryData')
+        formatted = self._read_array(self._counter, self._api.PdhGetFormattedCounterArrayW, _Item,
+                                     self._unpack_formatted, 'PdhGetFormattedCounterArrayW', (0x200,))
+        raw = self._read_array(self._counter, self._api.PdhGetRawCounterArrayW, _RawItem,
+                               self._unpack_raw, 'PdhGetRawCounterArrayW')
+        if ({name.casefold() for name, *_ in formatted} !=
+                {name.casefold() for name, *_ in raw}):
+            raise ValueError('formatted and raw PDH instance arrays differ for the collected query')
+        self._last_raw = raw
+        return formatted
+
+    def read_raw(self):
+        if self._last_raw is None:
+            raise ValueError('raw PDH values are unavailable before a successful read')
+        return list(self._last_raw)
 
     def close(self):
+        self._last_raw = None
         if self._query:
             query, self._query = self._query, wintypes.HANDLE()
             self._check(self._api.PdhCloseQuery(query), 'PdhCloseQuery')
@@ -120,7 +160,17 @@ class StreamingCollector:
         self._closed = False
         self._baseline = None
 
-    def _sample(self, records, before, after):
+    def _sample(self, records, before, after, raw_records=None):
+        raw_by_name = None
+        if raw_records is not None:
+            raw_by_name = {}
+            for raw_record in raw_records:
+                if not isinstance(raw_record, (tuple, list)) or len(raw_record) != 6:
+                    raise ValueError('invalid raw PDH record shape')
+                raw_name = raw_record[0]
+                if not isinstance(raw_name, str) or raw_name.casefold() in raw_by_name:
+                    raise ValueError('invalid or duplicate raw PDH instance name')
+                raw_by_name[raw_name.casefold()] = raw_record[1:]
         adapter = self.identity['Adapter']
         luid = f'0x{adapter["DxgiLuid"] >> 32:08x}_0x{adapter["DxgiLuid"] & 0xffffffff:08x}'
         marker = '_luid_' + luid
@@ -148,8 +198,20 @@ class StreamingCollector:
             if (type(status) is not int or status not in (0, 1) or isinstance(value, bool)
                     or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 100):
                 raise ValueError('invalid owner PDH formatted sample')
-            owned.append({'instance': key, 'status': status, 'value': value,
-                          'physical': physical, 'engine': engine, 'kind': match[4]})
+            item = {'instance': key, 'status': status, 'value': value,
+                    'physical': physical, 'engine': engine, 'kind': match[4]}
+            if raw_by_name is not None:
+                raw = raw_by_name.get(key)
+                if raw is None:
+                    raise ValueError('owner instance missing from raw PDH array')
+                raw_status, raw_timestamp, first, second, multi_count = raw
+                if (type(raw_status) is not int or raw_status not in (0, 1)
+                        or type(raw_timestamp) is not int or raw_timestamp <= 0
+                        or any(type(value) is not int for value in (first, second, multi_count))):
+                    raise ValueError('invalid owner raw PDH sample')
+                item.update(rawStatus=raw_status, rawTimestampFileTimeLocal=raw_timestamp,
+                            rawFirstValue=first, rawSecondValue=second, rawMultiCount=multi_count)
+            owned.append(item)
             if len(owned) > 128:
                 raise ValueError('owned counter evidence exceeds its per-sample cap')
         if not selected:
@@ -158,6 +220,7 @@ class StreamingCollector:
             raise ValueError('inconclusive: no owner instances after setup; absence cannot establish baseline readiness')
         return {'beforeNs': before, 'afterNs': after, 'utc': datetime.now(timezone.utc).isoformat(),
                 'selectedCount': len(selected), 'owned': owned,
+                'rawTimestampSemantics': 'LOCAL_FILETIME_COLLECTION_TIMESTAMP_NOT_MEASUREMENT_INTERVAL',
                 'measurementIntervals': 'UNVERIFIED_HOST_QUERY_BOUNDARIES_ONLY'}
 
     def _pump(self):
@@ -173,9 +236,11 @@ class StreamingCollector:
                 self._check_owner()
                 before = time.monotonic_ns()
                 records = source.read()
+                read_raw = getattr(source, 'read_raw', None)
+                raw_records = read_raw() if callable(read_raw) else None
                 after = time.monotonic_ns()
                 self._check_owner()
-                sample = self._sample(records, before, after)
+                sample = self._sample(records, before, after, raw_records)
                 names = {record['instance'] for record in sample['owned']}
                 if previous is not None and names != previous:
                     raise ValueError('owner instance continuity lost; no rate baseline assumed for churn')
