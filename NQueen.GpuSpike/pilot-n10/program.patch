@@ -1,0 +1,12 @@
+diff --git a/Program.cs b/Program.cs
+--- a/Program.cs
++++ b/Program.cs
+@@ -243,7 +243,7 @@ static class Program
+     }
+     static void RunGpu(int n, string mode, string variant, string directory, string referenceDirectory)
+     {
+-        if(n is not (10 or 16 or 18 or 19) || mode is not ("all" or "unique") || variant is not ("baseline" or "candidate")) throw new Exception("invalid stage");
++        if(n != 10 || mode is not ("all" or "unique") || variant is not ("baseline" or "candidate")) throw new Exception("invalid stage");
+         Directory.CreateDirectory(directory); int depth=Math.Min(6,n-1); bool unique=mode=="unique", candidate=variant=="candidate";
+         var watch=Stopwatch.StartNew(); var t=Generate(n,depth); watch.Stop(); double generation=watch.Elapsed.TotalMilliseconds; CheckTasks(t,n,depth);
+         var windows=Windows(n,t.Count); int[] map=BuildMap(t,n,depth,windows,candidate,out double scoreSort);
