@@ -67,6 +67,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 | Build status | Latest targeted Release build (unit tests and references) succeeded; changed-file style verification passed. Earlier full solution build: 0 errors / 0 reported warnings; style analyzers (IDE0028/0290/0300/0305, CA1829, IDE1006) clean after PR #54. |
 
 ### Recently shipped (see `CHANGELOG.md` `[Unreleased]` for full detail)
+- **Owned CPU telemetry**: the read-only collector observed a supervisor-owned inert CPU process using a retained process handle and creation time; CPU-only integration passed, but CUDA attribution and hard deadlines remain unverified.
 - **Supervised read-only collector**: the existing CPU-child collector ran under a Windows job; three samples returned 416 selected-adapter instances without observed churn. CUDA observation and dynamic discovery remain unverified.
 - **Locked CUDA diagnostic executable**: the separate executable reaches the existing unconditional lock and is tested directly and under a Windows job; live identity collection, telemetry and CUDA launch remain unimplemented or unverified.
 - **Fixed CPU job supervisor**: a no-argument wrapper runs and validates the real CPU diagnostic under the job prototype; executable provenance, CUDA supervision and telemetry remain unverified.

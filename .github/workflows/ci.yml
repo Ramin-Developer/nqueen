@@ -67,6 +67,9 @@ jobs:
       - name: Test supervised collector report validation
         run: python -B NQueen.GpuSpike\one-launch-control\test_supervise_collector_cpu_job.py
 
+      - name: Test owned telemetry validation
+        run: python -B NQueen.GpuSpike\one-launch-control\test_owned_telemetry_cpu.py -k ObservationTests
+
       - name: Test locked CUDA diagnostic
         run: python -B NQueen.CudaDiagnostic\test_cuda_diagnostic.py
 

@@ -6,6 +6,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Owned CPU telemetry**: observe a supervisor-owned inert CPU process using its retained handle and creation time, with read-only collection and liveness checks; CUDA attribution remains unverified.
+
 - **Supervised read-only collector**: run the existing inert CPU-child telemetry collector under a Windows job and revalidate its report; CUDA process observation and dynamic discovery remain unverified.
 
 - **Locked CUDA diagnostic executable**: add a separate executable that rejects arguments and exits at the existing unconditional host lock; direct and Windows job tests launch no GPU work.
