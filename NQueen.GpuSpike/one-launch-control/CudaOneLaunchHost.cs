@@ -4,19 +4,23 @@ using ILGPU.Runtime.Cuda;
 
 namespace NQueen.GpuSpike.OneLaunchControl;
 
+// Lets the supervised bootstrap recognise only RunCore's lock, never another failure.
+internal sealed class CudaDiagnosticLockedException(string message) : InvalidOperationException(message);
+
 internal sealed class CudaOneLaunchHost
 {
     internal uint[] Run() => throw new InvalidOperationException(
         "CUDA diagnostic is locked pending completion, review and explicit risk acceptance.");
 
-    private static uint[] RunCore(string evidencePath, Func<AdapterIdentityObservation> observeAdapter,
-        CancellationToken cancellation, ILaunchCoordination coordination)
+    internal static uint[] RunCore(string evidencePath, Func<AdapterIdentityObservation> observeAdapter,
+        CancellationToken cancellation, ILaunchCoordination coordination, Guid reservedRunId)
     {
         if (IsLocked())
-            throw new InvalidOperationException("CUDA diagnostic prototype is locked.");
+            throw new CudaDiagnosticLockedException("CUDA diagnostic prototype is locked.");
 
         ArgumentNullException.ThrowIfNull(coordination);
-        return new DiagnosticEvidenceRunner(() => new CudaBackend(observeAdapter), coordination: coordination)
+        return new DiagnosticEvidenceRunner(() => new CudaBackend(observeAdapter), coordination: coordination,
+                reservedRunId: reservedRunId)
             .Run(evidencePath, cancellation);
     }
 

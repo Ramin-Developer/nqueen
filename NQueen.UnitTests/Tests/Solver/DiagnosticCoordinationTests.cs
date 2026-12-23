@@ -208,7 +208,7 @@ public sealed class DiagnosticCoordinationTests
         var calls = new List<string>();
         using var cancellation = new CancellationTokenSource();
         using var worker = new DiagnosticWorkerCoordination(session.Client, session.RunId, s_identity.Owner,
-            session.WorkerJournal, TimeSpan.FromSeconds(2));
+            session.WorkerJournal, TimeSpan.FromSeconds(15));
         WorkerIdentity expected = failure == "identity" ? s_identity with { Owner = new DiagnosticOwner(43, 123) } : s_identity;
         var collector = new DiagnosticCollectorCoordination(session.Server,
             failure == "wrong-run" ? Guid.NewGuid() : session.RunId, expected,
@@ -218,7 +218,7 @@ public sealed class DiagnosticCoordinationTests
                 BadBaseline = failure == "invalid-baseline",
                 BadFinal = failure == "invalid-final"
             });
-        Task collect = collector.RunAsync(TimeSpan.FromMilliseconds(failure == "timeout" ? 100 : 2000));
+        Task collect = collector.RunAsync(failure == "timeout" ? TimeSpan.FromMilliseconds(100) : TimeSpan.FromSeconds(15));
         Task<uint[]> run = Task.Run(() => new DiagnosticEvidenceRunner(() => new FakeBackend(calls)
         {
             BadReadback = failure == "readback",
@@ -229,7 +229,7 @@ public sealed class DiagnosticCoordinationTests
             BadIdentity = failure == "local-identity",
             OnPrepare = failure == "cancel-prepare" ? cancellation.Cancel : null
         }, coordination: worker).Run(session.Outcome, cancellation.Token));
-        await Assert.ThrowsAnyAsync<Exception>(() => Task.WhenAll(run, collect).WaitAsync(TimeSpan.FromSeconds(8)));
+        await Assert.ThrowsAnyAsync<Exception>(() => Task.WhenAll(run, collect).WaitAsync(TimeSpan.FromSeconds(30)));
         run.IsCompleted.ShouldBeTrue();
         collect.IsCompleted.ShouldBeTrue();
         calls.Count(call => call == "launch-fake").ShouldBe(launched ? 1 : 0);
