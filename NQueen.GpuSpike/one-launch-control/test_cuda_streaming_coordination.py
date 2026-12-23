@@ -92,7 +92,8 @@ class Source:
 class CoordinationTests(unittest.TestCase):
     def setUp(self):
         self.pipe = Pipe(frame(1, 'identity-ready', IDENTITY) + frame(2, 'prepared', IDENTITY)
-                         + frame(3, 'completed', completion()))
+                         + frame(3, 'completed', completion())
+                         + frame(4, 'completion-hold-ready', IDENTITY['Owner']))
         self.journal = Journal()
         self.observer = mock.Mock(return_value=copy.deepcopy(OBSERVATION))
         self.source = mock.Mock()
@@ -134,7 +135,8 @@ class CoordinationTests(unittest.TestCase):
                                ('send:baseline-ready', 'receive:prepared'),
                                ('independent-adapter:prepared', 'send:release-once'),
                                ('receive:completed', 'independent-adapter:completion'),
-                               ('owner-binding:completion', 'send:collection-complete')]:
+                               ('owner-binding:completion', 'send:collection-complete'),
+                               ('receive:completion-hold-ready', 'owner-binding:hold')]:
             self.assertLess(kinds.index(earlier), kinds.index(later))
         self.assertEqual('streaming-protocol-complete-inconclusive-no-cleanup-proof', kinds[-1])
         self.assertFalse(self.pipe.closed)
@@ -257,6 +259,46 @@ class CoordinationTests(unittest.TestCase):
                 if failure in ('baseline', 'collection-check'):
                     self.assertEqual([], self.pipe.sent)
                 self.assertEqual('streaming-failed', self.journal.events[-1][0])
+
+    def test_missing_or_wrong_hold_does_not_complete(self):
+        for hold in (b'', frame(4, 'completion-hold-ready', {'Pid': 43, 'CreationTicks': 123}),
+                     frame(5, 'completion-hold-ready', IDENTITY['Owner'])):
+            with self.subTest(hold=hold):
+                self.pipe = Pipe(frame(1, 'identity-ready', IDENTITY) + frame(2, 'prepared', IDENTITY)
+                                 + frame(3, 'completed', completion()) + hold)
+                self.journal = Journal()
+                collector = mock.Mock()
+                collector.start.return_value = snapshot()
+                collector.finish.return_value = snapshot(3)
+                with (mock.patch.object(cuda, '_streaming_lock'),
+                      mock.patch.object(streaming, 'StreamingCollector', return_value=collector),
+                      self.assertRaises((ValueError, EOFError))):
+                    self.run_protocol()
+                self.assertTrue(self.pipe.closed)
+                self.assertNotIn('streaming-protocol-complete-inconclusive-no-cleanup-proof',
+                                 [kind for kind, _ in self.journal.events])
+                collector.close.assert_called_once()
+
+    def test_streaming_wrapper_is_locked_before_evidence_or_process(self):
+        with (mock.patch.object(bootstrap, 'Journal') as journal,
+              mock.patch.object(supervisor, 'run_cpu_worker') as worker,
+              self.assertRaisesRegex(RuntimeError, 'unconditionally locked')):
+            cuda.run_streaming('not-used')
+        journal.assert_not_called()
+        worker.assert_not_called()
+
+    def test_outcome_requires_correlated_inconclusive_readback(self):
+        valid = {'kind': 'HOST_OUTCOME_SNAPSHOT', 'runId': RUN, 'authorization': 'NOT_AUTHORIZED',
+                 'assessment': 'INCONCLUSIVE', 'outcome': 'RETURNED', 'errorType': None,
+                 'values': [3 * index + 7 for index in range(32)]}
+        cuda._validate_streaming_outcome(valid, RUN)
+        for field, bad in (('runId', 'wrong'), ('authorization', 'AUTHORIZED'),
+                           ('assessment', 'PASS'), ('outcome', 'THREW'),
+                           ('errorType', 'Error'), ('values', [True] * 32)):
+            with self.subTest(field=field):
+                outcome = dict(valid, **{field: bad})
+                with self.assertRaises(ValueError):
+                    cuda._validate_streaming_outcome(outcome, RUN)
 
 
 if __name__ == '__main__':

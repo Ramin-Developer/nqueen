@@ -121,6 +121,42 @@ class RealLockedWorkerTests(unittest.TestCase):
             self.assertEqual({'reservationRunId': run_id, 'kind': 'outcome'},
                              json.loads((Path(temp) / 'outcome.json').read_text()))
 
+    def test_streaming_wiring_rejects_real_locked_worker_without_gpu_queries(self):
+        self.assertTrue(cuda.EXECUTABLE.is_file(), 'Build the Release CUDA diagnostic first')
+        original = supervisor.run_cpu_worker
+        retained = []
+        def worker(command, timeout, limit, *, observe_and_stop):
+            def capture(handle, deadline):
+                kernel = supervisor._windows_api()
+                kernel.GetCurrentProcess.restype = wintypes.HANDLE
+                kernel.DuplicateHandle.argtypes = [wintypes.HANDLE, wintypes.HANDLE, wintypes.HANDLE,
+                                                   ctypes.POINTER(wintypes.HANDLE), wintypes.DWORD,
+                                                   wintypes.BOOL, wintypes.DWORD]
+                kernel.DuplicateHandle.restype = wintypes.BOOL
+                duplicate = wintypes.HANDLE()
+                current = kernel.GetCurrentProcess()
+                if not kernel.DuplicateHandle(current, handle, current, ctypes.byref(duplicate), 0, False, 2):
+                    raise ctypes.WinError(ctypes.get_last_error())
+                retained.append((kernel, duplicate))
+                self.addCleanup(kernel.CloseHandle, duplicate)
+                observe_and_stop(handle, deadline)
+            return original(command, timeout, limit, observe_and_stop=capture)
+        with tempfile.TemporaryDirectory(dir=bootstrap.ROOT / 'Results') as temp:
+            with (mock.patch.object(cuda, '_streaming_lock'),
+                  mock.patch.object(cuda.adapter, 'observe') as observe,
+                  mock.patch.object(cuda.streaming, 'NativePdhSource') as source,
+                  mock.patch.object(supervisor, 'run_cpu_worker', side_effect=worker),
+                  self.assertRaisesRegex(ValueError, 'unexpected protocol')):
+                cuda.run_streaming(temp)
+            observe.assert_not_called()
+            source.assert_not_called()
+            self.assertEqual(0, retained[0][0].WaitForSingleObject(retained[0][1], 0))
+            events = [json.loads(line) for line in (Path(temp) / 'supervisor.jsonl').read_text().splitlines()]
+            self.assertEqual('failed', events[-1]['kind'])
+            self.assertNotIn('send:release-once', [event['kind'] for event in events])
+            self.assertNotIn('job-cleanup-observed', [event['kind'] for event in events])
+            self.assertEqual('outcome', json.loads((Path(temp) / 'outcome.json').read_text())['kind'])
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
