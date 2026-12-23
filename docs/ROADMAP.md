@@ -59,6 +59,7 @@ Keep this top section short: current state, next task, and only the warnings nee
 
 This is CPU-tested preparation, **not live-ready CUDA integration**; all unconditional CUDA locks remain unchanged.
 
+- An offline, non-authorizing inventory can record and compare selected scripts and top-level Release binaries without starting a worker or querying the GPU. Focused inventory, locked bootstrap and synthetic end-to-end tests and the spike build passed. It does not establish trusted provenance, seal a launch or evidence access, cover external runtimes/environment, or prevent file races; those remain live blockers.
 - The Python streaming coordinator and C# bootstrap have a combined Windows pipe/job test with a separate synthetic worker, adapter and counters. It checks completion hold, evidence correlation, worker termination and identity-mismatch rejection before release; it does not validate actual CUDA or native GPU cleanup.
 - The streaming coordinator is wired to the fixed CUDA worker and job supervisor behind a separate unconditional lock, with a completion-hold handshake. The actual worker still rejects at its CUDA lock; synthetic protocol checks cannot establish native counter behavior, real completion or CUDA attribution.
 - The actual CUDA executable now connects to the job supervisor and rejects at its existing lock, with retained-owner/pipe-peer checks and run-bound evidence. This verifies rejection and job cleanup only; no streaming collector or CUDA workload is exercised.
