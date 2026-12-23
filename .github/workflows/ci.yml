@@ -88,6 +88,9 @@ jobs:
       - name: Test owned locked CUDA bootstrap (no GPU work)
         run: python -B NQueen.GpuSpike\one-launch-control\test_owned_cuda_bootstrap.py
 
+      - name: Test offline diagnostic inventory
+        run: python -B NQueen.GpuSpike\one-launch-control\test_cuda_provenance.py
+
       - name: Test locked CUDA streaming coordination with synthetic data
         run: python -B NQueen.GpuSpike\one-launch-control\test_cuda_streaming_coordination.py
 

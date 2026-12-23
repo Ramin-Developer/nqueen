@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 
 ### In-flight diagnostic preparation (2026-12-23)
 
+- Add an offline, non-authorizing SHA-256 inventory and comparison for selected CUDA diagnostic scripts and top-level Release binaries. Evidence uses create-new output and explicitly remains inconclusive; it does not seal a launch, verify trusted origins, control evidence access, cover external runtimes/environment or eliminate file races. Focused inventory, locked bootstrap and synthetic end-to-end tests passed; the spike build succeeded. No GPU work or metadata query is performed.
 - Exercise the actual Python streaming coordinator and C# protocol bootstrap together over a Windows pipe and supervised job using a separate synthetic worker, adapter and counters. Verify completion hold, correlated evidence, process termination and an identity-mismatch failure before release. Production locks remain unchanged; this does not validate live CUDA, native counters or GPU cleanup.
 - Review executable/dependency provenance and cleanup limitations; sealing, evidence access, native-call deadlines and live risk acceptance remain open.
 - Wire the streaming coordinator to the fixed CUDA executable and job supervisor behind the independent unconditional streaming lock and unchanged CUDA locks. The integrated path checks retained-owner identity, completion hold, outcome and job cleanup; synthetic exchanges and a real locked-rejection check do not validate live CUDA/collector behavior. No live GPU query or workload is authorized.
