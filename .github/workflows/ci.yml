@@ -97,6 +97,9 @@ jobs:
       - name: Test locked CUDA streaming coordination with synthetic data
         run: python -B NQueen.GpuSpike\one-launch-control\test_cuda_streaming_coordination.py
 
+      - name: Test offline N10 readback verifier
+        run: python -B NQueen.GpuSpike\pilot-n10\test_verify_readback.py
+
       - name: Build isolated CUDA protocol test worker
         run: dotnet build NQueen.GpuSpike\one-launch-control\CudaProtocolTestWorker\CudaProtocolTestWorker.csproj --configuration Release --verbosity quiet
 

@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 
 ### In-flight diagnostic preparation (2026-12-23)
 
+- Add a CPU-only N=10 readback verifier for interleaved host inputs and separate device-array captures, with CI-tested corruption and mapping checks. No actual GPU readback, provenance, device identity or authorization is established.
 - Add an offline N=10 pilot patch that checks selected CUDA UUID and identity continuity and persists device input/map readbacks. CPU-only failure checks and locked synthetic stages passed; independent adapter binding, actual CUDA execution and telemetry attribution remain unverified. Locks remain in place; no GPU work ran.
 - Add an N=10-only scope patch for the locked experimental controller and GPU entry, layered on the deadline and bounded-health patches. Offline checks passed for four real CPU-synthetic stages, hard locks, scope rejection, deadlines and health failures. No GPU work ran; the patched copy is not authorized or ready for a live pilot.
 - Review retained telemetry and define a proposed N=10-only pair-domain correctness gate: existing owner-only raw records and queue evidence cannot establish PDH utilization intervals or competing-work attribution. The gate separates measurable correctness from safety policy; it does not unlock or authorize a pilot. No GPU work or new trace occurred.
