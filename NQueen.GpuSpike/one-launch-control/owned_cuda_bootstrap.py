@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import shutil
 import time
 import uuid
 
@@ -22,6 +23,7 @@ import supervise_cpu
 EXECUTABLE = bootstrap.ROOT / 'NQueen.CudaDiagnostic' / 'bin' / 'Release' / 'net11.0' / 'NQueen.CudaDiagnostic.exe'
 ENVIRONMENT = 'NQUEEN_CUDA_PROTOCOL'
 TIMEOUT = 15
+EVIDENCE_HELPER = Path(__file__).with_name('New-DiagnosticEvidenceDirectory.ps1')
 
 
 def _streaming_lock():
@@ -186,6 +188,30 @@ def observe_locked(pipe, handle, deadline, run_id, journal):
 
 def run(evidence_directory):
     return _run(evidence_directory, observe_locked, _validate_locked_outcome)
+
+
+def run_protected(evidence_directory):
+    """Create protected evidence, then run only the unconditionally locked diagnostic."""
+    directory = Path(evidence_directory)
+    if not directory.is_absolute():
+        raise ValueError('an absolute new evidence directory is required')
+    if not EXECUTABLE.is_file():
+        raise FileNotFoundError('CUDA diagnostic executable is required')
+    if not EVIDENCE_HELPER.is_file():
+        raise FileNotFoundError('evidence directory helper is required')
+    powershell = shutil.which('pwsh.exe')
+    if not powershell:
+        raise FileNotFoundError('PowerShell 7 executable not found')
+    result = supervisor.run_cpu_worker(
+        [powershell, '-NoProfile', '-NonInteractive', '-File', str(EVIDENCE_HELPER), '-Path', str(directory)],
+        30, 16 * 1024)
+    if result.returncode != 0 or result.stderr:
+        raise RuntimeError(f'evidence directory preflight failed (exit {result.returncode}): '
+                           + result.stderr.decode('utf-8', errors='replace').strip())
+    created = result.stdout.decode('utf-8', errors='strict').rstrip('\r\n')
+    if not created or not os.path.samefile(directory, created):
+        raise ValueError('evidence directory preflight returned an unexpected path')
+    return run(directory)
 
 
 def run_streaming(evidence_directory):

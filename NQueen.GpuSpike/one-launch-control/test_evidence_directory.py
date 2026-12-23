@@ -59,11 +59,9 @@ class EvidenceDirectoryTests(unittest.TestCase):
 
     def test_locked_worker_evidence_inherits_restricted_acl(self):
         target = self.root / 'locked-evidence'
-        result = self.run_script(target)
-        self.assertEqual(0, result.returncode, result.stderr)
         with (mock.patch.object(cuda.adapter, 'observe', side_effect=AssertionError('GPU metadata query')),
               mock.patch.object(cuda.streaming, 'NativePdhSource', side_effect=AssertionError('native PDH query'))):
-            run_id = cuda.run(target)
+            run_id = cuda.run_protected(target)
         directory = self.acl(target)
         expected = {directory['current'], 'S-1-5-18'}
         for name in ('supervisor.jsonl', 'worker.jsonl', 'outcome.json'):
@@ -91,6 +89,67 @@ class EvidenceDirectoryTests(unittest.TestCase):
                 result = self.run_script(path)
                 self.assertNotEqual(0, result.returncode)
                 self.assertFalse((self.root / 'missing').exists())
+
+    def test_integrated_preflight_refuses_existing_directory_before_worker(self):
+        target = self.root / 'existing'
+        target.mkdir()
+        sentinel = target / 'keep.txt'
+        sentinel.write_text('prior evidence', encoding='utf-8')
+        before = self.acl(target)
+        with mock.patch.object(cuda, 'run') as worker:
+            with self.assertRaisesRegex(RuntimeError, 'preflight failed'):
+                cuda.run_protected(target)
+            worker.assert_not_called()
+        self.assertEqual(before, self.acl(target))
+        self.assertEqual('prior evidence', sentinel.read_text(encoding='utf-8'))
+
+    def test_integrated_preflight_rejects_bad_helper_result_before_worker(self):
+        target = self.root / 'target'
+        target.mkdir()
+        other = self.root / 'other'
+        other.mkdir()
+        results = ((1, b'', b'failure'), (0, b'', b'warning'),
+                   (0, str(other).encode('utf-8') + b'\n', b''), (0, b'', b''))
+        for code, output, error in results:
+            with self.subTest(code=code, output=output, error=error):
+                result = mock.Mock(returncode=code, stdout=output, stderr=error)
+                with (mock.patch.object(cuda.supervisor, 'run_cpu_worker', return_value=result),
+                      mock.patch.object(cuda, 'run') as worker):
+                    with self.assertRaises((ValueError, RuntimeError)):
+                        cuda.run_protected(target)
+                    worker.assert_not_called()
+
+    def test_integrated_preflight_rejects_relative_path_before_worker(self):
+        with (mock.patch.object(cuda.supervisor, 'run_cpu_worker') as helper,
+              mock.patch.object(cuda, 'run') as worker):
+            with self.assertRaisesRegex(ValueError, 'absolute'):
+                cuda.run_protected('relative-evidence')
+            helper.assert_not_called()
+            worker.assert_not_called()
+
+    def test_integrated_preflight_missing_powershell_prevents_worker(self):
+        with (mock.patch.object(cuda.shutil, 'which', return_value=None),
+              mock.patch.object(cuda.supervisor, 'run_cpu_worker') as helper,
+              mock.patch.object(cuda, 'run') as worker):
+            with self.assertRaisesRegex(FileNotFoundError, 'PowerShell'):
+                cuda.run_protected(self.root / 'target')
+            helper.assert_not_called()
+            worker.assert_not_called()
+
+    def test_integrated_preflight_timeout_prevents_worker(self):
+        with (mock.patch.object(cuda.supervisor, 'run_cpu_worker',
+                                side_effect=cuda.supervisor.WorkerTimeout('helper timed out')),
+              mock.patch.object(cuda, 'run') as worker):
+            with self.assertRaisesRegex(cuda.supervisor.WorkerTimeout, 'helper timed out'):
+                cuda.run_protected(self.root / 'target')
+            worker.assert_not_called()
+
+    def test_integrated_preflight_missing_parent_prevents_worker(self):
+        with mock.patch.object(cuda, 'run') as worker:
+            with self.assertRaisesRegex(RuntimeError, 'preflight failed'):
+                cuda.run_protected(self.root / 'missing' / 'evidence')
+            worker.assert_not_called()
+        self.assertFalse((self.root / 'missing').exists())
 
 
 if __name__ == '__main__':
