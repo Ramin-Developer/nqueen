@@ -88,6 +88,9 @@ jobs:
       - name: Test owned locked CUDA bootstrap (no GPU work)
         run: python -B NQueen.GpuSpike\one-launch-control\test_owned_cuda_bootstrap.py
 
+      - name: Test locked CUDA streaming coordination with synthetic data
+        run: python -B NQueen.GpuSpike\one-launch-control\test_cuda_streaming_coordination.py
+
   # Non-blocking coverage report. Runs only on pushes to main (e.g. after a PR merge)
   # or when triggered manually, so it never gates a pull request. continue-on-error
   # ensures a slow/failed coverage run cannot fail the workflow.
