@@ -1,0 +1,63 @@
+diff --git a/Program.cs b/Program.cs
+--- a/Program.cs
++++ b/Program.cs
+@@ -257,12 +257,21 @@ static class Program
+         if(n==10) { ulong total=map.Aggregate(0ul,(sum,i)=>checked(sum+expected[i])); if(total!=(unique?92ul:724ul)) throw new Exception("canonical N10 CPU total mismatch"); }
+         Emit("PREP",new { n,mode,variant,t.Count,depth,windows,mapLength=map.Length,generationMs=generation,scoreSortMs=scoreSort,cpuMs,identitySha256=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(identity))) });
++        var adapterBefore=PilotAdapterIdentity.Observe();
+         watch.Restart(); using var context=Context.Create(b=>b.Cuda());
+         if(context.GetPreferredDevice(preferCPU:false) is not CudaDevice device) throw new Exception("unexpected CUDA device");
+         var selected=SelectedCudaIdentityReader.Read(device);
+         var expectedUuid=Guid.Parse("05e61069-8e06-35a1-13c0-e7fc0516e217");
+         PilotEvidence.VerifyIdentity(selected,selected,expectedUuid);
++        var adapterPrepared=PilotAdapterIdentity.Observe();
++        PilotAdapterIdentity.VerifyMatch(adapterBefore,selected);
++        PilotAdapterIdentity.Verify(adapterBefore,selected,selected,adapterPrepared);
++        PilotAdapterIdentity.Write(directory,"before",adapterBefore);
+         using var accelerator=device.CreateAccelerator(context); watch.Stop();
+         if(accelerator.AcceleratorType!=AcceleratorType.Cuda || accelerator.Name!="NVIDIA GeForce RTX 4060") throw new Exception("unexpected CUDA device");
+-        PilotEvidence.VerifyIdentity(selected,SelectedCudaIdentityReader.Read(device),expectedUuid);
++        var selectedPrepared=SelectedCudaIdentityReader.Read(device);
++        var adapterAfterSetup=PilotAdapterIdentity.Observe();
++        PilotEvidence.VerifyIdentity(selected,selectedPrepared,expectedUuid);
++        PilotAdapterIdentity.Verify(adapterBefore,selected,selectedPrepared,adapterAfterSetup);
++        PilotAdapterIdentity.Write(directory,"prepared",adapterAfterSetup);
+         PilotEvidence.WriteIdentity(directory,selected);
+         Emit("DEVICE",new { accelerator.Name, type=accelerator.AcceleratorType.ToString(), initializationMs=watch.Elapsed.TotalMilliseconds });
+@@ -272,5 +281,10 @@ static class Program
+         var action=method.CreateDelegate<Action<ArrayView<uint>,ArrayView<ulong>,ArrayView<uint>,ArrayView<int>,ArrayView<ulong>,int,uint,int,int,int,int,int>>();
+         watch.Restart();
+         var kernel=accelerator.LoadStreamKernel<ArrayView<uint>,ArrayView<ulong>,ArrayView<uint>,ArrayView<int>,ArrayView<ulong>,int,uint,int,int,int,int,int>(action);
+         watch.Stop(); Emit("COMPILE",new { loadMs=watch.Elapsed.TotalMilliseconds });
++        var selectedPrelaunch=SelectedCudaIdentityReader.Read(device);
++        var adapterPrelaunch=PilotAdapterIdentity.Observe();
++        PilotEvidence.VerifyIdentity(selected,selectedPrelaunch,expectedUuid);
++        PilotAdapterIdentity.Verify(adapterBefore,selected,selectedPrelaunch,adapterPrelaunch);
++        PilotAdapterIdentity.Write(directory,"prelaunch",adapterPrelaunch);
+         var shared=SharedMemoryConfig.RequestDynamic<uint>(Math.Max(1,n-1-depth)*32);
+@@ -296,4 +310,9 @@ static class Program
+             }
+         }
+         watch.Restart(); var actual=output.GetAsArray1D();watch.Stop(); Emit("READBACK",new { ms=watch.Elapsed.TotalMilliseconds });
++        var selectedAfter=SelectedCudaIdentityReader.Read(device);
++        var adapterAfter=PilotAdapterIdentity.Observe();
++        PilotEvidence.VerifyIdentity(selected,selectedAfter,expectedUuid);
++        PilotAdapterIdentity.Verify(adapterBefore,selected,selectedAfter,adapterAfter);
++        PilotAdapterIdentity.Write(directory,"after",adapterAfter);
+         WriteArray(Path.Combine(directory,"output.bin"),actual); ValidateOutput(actual,expected,map);
+diff --git a/Pilot.csproj b/Pilot.csproj
+--- a/Pilot.csproj
++++ b/Pilot.csproj
+@@ -10,7 +10,12 @@
+     <Compile Remove="owned-probe\**\*.cs" />
+     <Compile Include="..\gpu-imbalance-20261221\baseline\GpuSymmetryCounter.cs" Link="RetainedGpuSymmetryCounter.cs" />
+     <Compile Include="..\..\NQueen.GpuSpike\pilot-n10\PilotEvidence.cs" Link="PilotEvidence.cs" />
++    <Compile Include="..\..\NQueen.GpuSpike\pilot-n10\PilotAdapterIdentity.cs" Link="PilotAdapterIdentity.cs" />
+     <Compile Include="..\..\NQueen.GpuSpike\one-launch-control\SelectedCudaIdentity.cs" Link="SelectedCudaIdentity.cs" />
++    <Compile Include="..\..\NQueen.GpuSpike\one-launch-control\AdapterIdentityComparison.cs" Link="AdapterIdentityComparison.cs" />
++    <Content Include="..\..\NQueen.GpuSpike\adapter-telemetry\ObserveAdapter.ps1" Link="ObserveAdapter.ps1" CopyToOutputDirectory="PreserveNewest" />
++    <Content Include="..\..\NQueen.GpuSpike\adapter-telemetry\GetAdapterIdentity.ps1" Link="GetAdapterIdentity.ps1" CopyToOutputDirectory="PreserveNewest" />
++    <Content Include="..\..\NQueen.GpuSpike\adapter-telemetry\ReadOnlyDxgiAdapters.cs.txt" Link="ReadOnlyDxgiAdapters.cs.txt" CopyToOutputDirectory="PreserveNewest" />
+     <Reference Include="ILGPU"><HintPath>..\gpu-imbalance-20261221\baseline\bin\Release\net11.0\ILGPU.dll</HintPath></Reference>
+     <Reference Include="NQueen.Domain"><HintPath>..\gpu-imbalance-20261221\baseline\bin\Release\net11.0\NQueen.Domain.dll</HintPath></Reference>
+   </ItemGroup>
