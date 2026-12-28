@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 
 ### In-flight diagnostic preparation (2026-12-23)
 
+- Add an offline N=10 pilot patch that cross-checks fresh NVIDIA/DXGI adapter identity against selected CUDA UUID/LUID before setup, before first launch and after completion, persisting create-new snapshots. CPU-only mismatch tests cover the comparison; helper trust, actual adapter observation, GPU activity and authorization remain unverified. Document the evidence required to establish a utilization measurement interval; no GPU work ran.
 - Add a CPU-only N=10 readback verifier for interleaved host inputs and separate device-array captures, with CI-tested corruption and mapping checks. No actual GPU readback, provenance, device identity or authorization is established.
 - Add an offline N=10 pilot patch that checks selected CUDA UUID and identity continuity and persists device input/map readbacks. CPU-only failure checks and locked synthetic stages passed; independent adapter binding, actual CUDA execution and telemetry attribution remain unverified. Locks remain in place; no GPU work ran.
 - Add an N=10-only scope patch for the locked experimental controller and GPU entry, layered on the deadline and bounded-health patches. Offline checks passed for four real CPU-synthetic stages, hard locks, scope rejection, deadlines and health failures. No GPU work ran; the patched copy is not authorized or ready for a live pilot.
