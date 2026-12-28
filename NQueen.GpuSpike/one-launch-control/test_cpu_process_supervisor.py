@@ -160,10 +160,15 @@ class CpuProcessSupervisorTests(unittest.TestCase):
             thread = threading.Thread(target=supervise)
             thread.start()
             deadline = time.monotonic() + 2
-            while time.monotonic() < deadline and not pid_file.exists():
+            child_pid = None
+            while time.monotonic() < deadline:
+                if pid_file.exists():
+                    value = pid_file.read_text(encoding="utf-8")
+                    if value.isdecimal():
+                        child_pid = int(value)
+                        break
                 time.sleep(0.01)
-            self.assertTrue(pid_file.is_file(), "synthetic CPU descendant did not start")
-            child_pid = int(pid_file.read_text(encoding="utf-8"))
+            self.assertIsNotNone(child_pid, "synthetic CPU descendant did not start")
             kernel = ctypes.WinDLL("kernel32", use_last_error=True)
             kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
             kernel.OpenProcess.restype = wintypes.HANDLE
