@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 
 ### Offline telemetry interpretation (2026-12-29)
 
+- Summarize the inconclusive GPU-blockage investigation, distinguish sampled warp activity from desktop responsiveness, and record a future CUDA-timeline review and tool-availability check. No GPU query or live run was performed.
 - Review PDH raw-counter semantics: the current collector's local collection timestamp and uninterpreted raw fields do not expose a documented GPU Engine utilization window, so they cannot prove kernel overlap. Record app-aware CUDA kernel timing as the more direct future source, with system-wide coverage and desktop correlation still separate requirements. No GPU or profiler query ran.
 
 ### In-flight diagnostic preparation (2026-12-23)
