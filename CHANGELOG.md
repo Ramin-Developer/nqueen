@@ -6,6 +6,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Offline telemetry interpretation (2026-12-29)
+
+- Review PDH raw-counter semantics: the current collector's local collection timestamp and uninterpreted raw fields do not expose a documented GPU Engine utilization window, so they cannot prove kernel overlap. Record app-aware CUDA kernel timing as the more direct future source, with system-wide coverage and desktop correlation still separate requirements. No GPU or profiler query ran.
+
 ### In-flight diagnostic preparation (2026-12-23)
 
 - Add an offline N=10 pilot patch that cross-checks fresh NVIDIA/DXGI adapter identity against selected CUDA UUID/LUID before setup, before first launch and after completion, persisting create-new snapshots. CPU-only mismatch tests cover the comparison; helper trust, actual adapter observation, GPU activity and authorization remain unverified. Document the evidence required to establish a utilization measurement interval; no GPU work ran.
