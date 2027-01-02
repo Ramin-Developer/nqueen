@@ -103,6 +103,9 @@ jobs:
       - name: Test non-authorizing Nsight session binding
         run: python -B NQueen.GpuSpike\one-launch-control\test_nsight_session_binding.py
 
+      - name: Test CPU-only Nsight lifecycle failure handling
+        run: python -B NQueen.GpuSpike\one-launch-control\test_nsight_cpu_lifecycle.py
+
       - name: Test offline N10 readback verifier
         run: python -B NQueen.GpuSpike\pilot-n10\test_verify_readback.py
 

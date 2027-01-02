@@ -29,6 +29,9 @@ class SessionBindingTests(unittest.TestCase):
         self.assertRegex(session, r'^NQueen-[0-9a-f]{32}$')
         self.reconcile.assert_called_once_with(session)
         self.command.assert_called_once_with(session, self.directory)
+        evidence = json.loads((self.directory / 'session-owner-result.json').read_text())
+        self.assertEqual(session, evidence['session'])
+        self.assertEqual(0, evidence['returncode'])
 
     def test_stale_reservation_never_starts_or_reconciles(self):
         path = self.directory / 'session-reservation.json'
@@ -48,6 +51,14 @@ class SessionBindingTests(unittest.TestCase):
             binding.run_bound_session(self.directory, self.command, self.reconcile, run=run)
         self.command.assert_not_called()
         run.assert_not_called()
+        self.reconcile.assert_not_called()
+
+    def test_owner_evidence_flush_failure_prevents_reconciliation(self):
+        result = supervisor.WorkerResult(0, b'{}', b'')
+        with (mock.patch.object(binding.os, 'fsync', side_effect=[None, OSError('owner evidence failed')]),
+              self.assertRaisesRegex(OSError, 'owner evidence failed')):
+            binding.run_bound_session(self.directory, self.command, self.reconcile,
+                                      run=mock.Mock(return_value=result))
         self.reconcile.assert_not_called()
 
     def test_supervision_failures_never_reconcile_or_retry(self):
