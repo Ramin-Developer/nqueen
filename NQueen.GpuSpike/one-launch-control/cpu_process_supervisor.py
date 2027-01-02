@@ -113,6 +113,13 @@ class _IO_COUNTERS(ctypes.Structure):
         "ReadTransferCount", "WriteTransferCount", "OtherTransferCount")]
 
 
+class _BASIC_ACCOUNTING_INFORMATION(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_longlong) for name in (
+        "TotalUserTime", "TotalKernelTime", "ThisPeriodTotalUserTime", "ThisPeriodTotalKernelTime")] + [
+        (name, wintypes.DWORD) for name in (
+            "TotalPageFaultCount", "TotalProcesses", "ActiveProcesses", "TotalTerminatedProcesses")]
+
+
 class _EXTENDED_LIMIT_INFORMATION(ctypes.Structure):
     _fields_ = [
         ("BasicLimitInformation", _BASIC_LIMIT_INFORMATION),
@@ -189,6 +196,11 @@ def _windows_api():
     kernel.SetInformationJobObject.restype = wintypes.BOOL
     kernel.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
     kernel.AssignProcessToJobObject.restype = wintypes.BOOL
+    kernel.IsProcessInJob.argtypes = [wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL)]
+    kernel.IsProcessInJob.restype = wintypes.BOOL
+    kernel.QueryInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p,
+                                                   wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+    kernel.QueryInformationJobObject.restype = wintypes.BOOL
     kernel.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
     kernel.TerminateJobObject.restype = wintypes.BOOL
     kernel.CreatePipe.argtypes = [ctypes.POINTER(wintypes.HANDLE), ctypes.POINTER(wintypes.HANDLE),
@@ -227,16 +239,20 @@ def _windows_api():
 
 def run_cpu_worker(command: Sequence[str], timeout_seconds: float,
                    max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES, *,
-                   observe_and_stop=None, environment=None) -> WorkerResult:
+                   observe_and_stop=None, environment=None, verify_empty_job=False) -> WorkerResult:
     """Run a worker in a kill-on-close Job, optionally observing its live handle.
 
     The observation callback receives the borrowed process handle and monotonic
     deadline, must honor that deadline itself, and must not close the handle.
     On its return the job is terminated. Output remains capped throughout; a
     callback cannot be forcibly interrupted by this synchronous supervisor.
-    An explicit environment replaces inheritance for the child only.
+    An explicit environment replaces inheritance for the child only. When
+    requested, verify membership in the retained Job before resuming and its
+    active-process count after termination; this does not prove GPU cleanup.
     """
     args = _validate(command, timeout_seconds, max_output_bytes)
+    if type(verify_empty_job) is not bool:
+        raise ValueError("verify_empty_job must be a boolean")
     environment_block = _environment_block(environment)
     started = time.monotonic()
     deadline = started + float(timeout_seconds)
@@ -353,6 +369,11 @@ def run_cpu_worker(command: Sequence[str], timeout_seconds: float,
 
         check(kernel.AssignProcessToJobObject(job, process), "AssignProcessToJobObject")
         assigned = True
+        if verify_empty_job:
+            member = wintypes.BOOL()
+            check(kernel.IsProcessInJob(process, job, ctypes.byref(member)), "IsProcessInJob")
+            if not member.value:
+                raise SupervisionError("worker is not a member of its retained Job")
         check_deadline()
         previous_suspend_count = kernel.ResumeThread(thread)
         if previous_suspend_count == 0xFFFFFFFF:
@@ -411,6 +432,23 @@ def run_cpu_worker(command: Sequence[str], timeout_seconds: float,
     if process and not assigned:
         try:
             check(kernel.TerminateProcess(process, 1), "TerminateProcess")
+        except BaseException as exc:
+            cleanup_errors.append(exc)
+    if job and assigned and verify_empty_job:
+        try:
+            check(kernel.TerminateJobObject(job, 1), "TerminateJobObject during cleanup")
+            cleanup_deadline = time.monotonic() + _CLEANUP_WAIT_SECONDS
+            while True:
+                accounting = _BASIC_ACCOUNTING_INFORMATION()
+                check(kernel.QueryInformationJobObject(job, 1, ctypes.byref(accounting),
+                                                       ctypes.sizeof(accounting), None),
+                      "QueryInformationJobObject")
+                if accounting.ActiveProcesses == 0:
+                    break
+                remaining = cleanup_deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("Job still has active processes after termination")
+                time.sleep(min(0.02, remaining))
         except BaseException as exc:
             cleanup_errors.append(exc)
     if job:

@@ -23,8 +23,9 @@ CPU_DIAGNOSTIC_COMMAND = [DOTNET_EXE, str(CPU_DIAGNOSTIC_DLL)]
 
 @unittest.skipUnless(sys.platform == "win32", "Windows Job Objects are required")
 class CpuProcessSupervisorTests(unittest.TestCase):
-    def run_python(self, source, timeout=5, limit=4096):
-        return supervisor.run_cpu_worker([sys.executable, "-c", source], timeout, limit)
+    def run_python(self, source, timeout=5, limit=4096, *, verify_empty_job=False):
+        return supervisor.run_cpu_worker([sys.executable, "-c", source], timeout, limit,
+                                         verify_empty_job=verify_empty_job)
 
     def test_success_captures_bounded_stdout_and_stderr(self):
         result = self.run_python("import sys; print('cpu-ok'); print('note', file=sys.stderr)")
@@ -37,6 +38,96 @@ class CpuProcessSupervisorTests(unittest.TestCase):
         with self.assertRaises(supervisor.WorkerTimeout):
             self.run_python("import time; time.sleep(30)", timeout=0.4)
         self.assertLess(time.monotonic() - started, 5)
+
+    def test_retained_job_membership_is_checked_before_resume(self):
+        kernel = supervisor._windows_api()
+        class WrongJobKernel:
+            def __getattr__(self, name):
+                return getattr(kernel, name)
+
+            @staticmethod
+            def IsProcessInJob(_process, _job, member):
+                ctypes.cast(member, ctypes.POINTER(wintypes.BOOL))[0] = 0
+                return 1
+
+        proxy = mock.Mock(wraps=WrongJobKernel())
+        with (mock.patch.object(supervisor, '_windows_api', return_value=proxy),
+              self.assertRaisesRegex(supervisor.SupervisionError, 'not a member')):
+            self.run_python("raise RuntimeError('must not run')", verify_empty_job=True)
+        proxy.ResumeThread.assert_not_called()
+
+    def test_retained_job_reports_zero_after_success(self):
+        kernel = supervisor._windows_api()
+        counts = []
+        class RecordingKernel:
+            def __getattr__(self, name):
+                return getattr(kernel, name)
+
+            @staticmethod
+            def QueryInformationJobObject(job, kind, value, size, returned):
+                result = kernel.QueryInformationJobObject(job, kind, value, size, returned)
+                if result:
+                    counts.append(ctypes.cast(value, ctypes.POINTER(
+                        supervisor._BASIC_ACCOUNTING_INFORMATION))[0].ActiveProcesses)
+                return result
+
+        with mock.patch.object(supervisor, '_windows_api', return_value=RecordingKernel()):
+            result = self.run_python("print('done')", verify_empty_job=True)
+        self.assertEqual(0, result.returncode)
+        self.assertTrue(counts)
+        self.assertEqual(0, counts[-1])
+
+    def test_job_query_failure_is_incomplete_cleanup_with_primary_cause(self):
+        kernel = supervisor._windows_api()
+        class FailingQueryKernel:
+            def __getattr__(self, name):
+                return getattr(kernel, name)
+
+            @staticmethod
+            def QueryInformationJobObject(*_args):
+                ctypes.set_last_error(5)
+                return 0
+
+        def fail(_handle, _deadline):
+            raise ValueError('primary failure')
+        with (mock.patch.object(supervisor, '_windows_api', return_value=FailingQueryKernel()),
+              self.assertRaises(supervisor.CleanupIncomplete) as raised):
+            supervisor.run_cpu_worker([sys.executable, '-c', 'import time; time.sleep(30)'], 5,
+                                      observe_and_stop=fail, verify_empty_job=True)
+        self.assertIn('QueryInformationJobObject', str(raised.exception))
+        self.assertIsInstance(raised.exception.__cause__, ValueError)
+        self.assertEqual('primary failure', str(raised.exception.__cause__))
+
+    def test_job_still_active_expires_cleanup_budget(self):
+        kernel = supervisor._windows_api()
+        class ActiveJobKernel:
+            def __getattr__(self, name):
+                return getattr(kernel, name)
+
+            @staticmethod
+            def QueryInformationJobObject(_job, _kind, value, _size, _returned):
+                ctypes.cast(value, ctypes.POINTER(supervisor._BASIC_ACCOUNTING_INFORMATION))[0].ActiveProcesses = 1
+                return 1
+
+        with (mock.patch.object(supervisor, '_windows_api', return_value=ActiveJobKernel()),
+              mock.patch.object(supervisor, '_CLEANUP_WAIT_SECONDS', 0.1),
+              self.assertRaisesRegex(supervisor.CleanupIncomplete, 'Job still has active processes')):
+            self.run_python("pass", verify_empty_job=True)
+
+    def test_job_termination_failure_is_incomplete_cleanup(self):
+        kernel = supervisor._windows_api()
+        class FailingTerminationKernel:
+            def __getattr__(self, name):
+                return getattr(kernel, name)
+
+            @staticmethod
+            def TerminateJobObject(*_args):
+                ctypes.set_last_error(5)
+                return 0
+
+        with (mock.patch.object(supervisor, '_windows_api', return_value=FailingTerminationKernel()),
+              self.assertRaisesRegex(supervisor.CleanupIncomplete, 'TerminateJobObject during cleanup')):
+            self.run_python("pass", verify_empty_job=True)
 
     def test_explicit_child_environment_is_isolated_and_unicode(self):
         import os
@@ -180,7 +271,7 @@ class CpuProcessSupervisorTests(unittest.TestCase):
 
             def supervise():
                 try:
-                    outcomes.append(self.run_python(source, timeout=6))
+                    outcomes.append(self.run_python(source, timeout=6, verify_empty_job=True))
                 except BaseException as exc:
                     outcomes.append(exc)
 
@@ -221,20 +312,20 @@ class CpuProcessSupervisorTests(unittest.TestCase):
                 thread.join(6)
                 kernel.CloseHandle(handle)
 
-    def test_timeout_terminates_descendant_in_job(self):
+    def test_timeout_terminates_descendant_in_nested_job(self):
         with tempfile.TemporaryDirectory(prefix="cpu-supervisor-", dir=ROOT) as folder:
             pid_file = Path(folder) / "descendant.pid"
-            source = (
-                "import subprocess,sys,time,pathlib; "
-                "p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(30)']); "
-                f"pathlib.Path({str(pid_file)!r}).write_text(str(p.pid)); "
-                "time.sleep(30)"
-            )
+            child = ("import os,time,pathlib; "
+                     f"pathlib.Path({str(pid_file)!r}).write_text(str(os.getpid())); "
+                     "time.sleep(30)")
+            source = (f"import sys; sys.path.insert(0, {str(ROOT)!r}); "
+                      "import cpu_process_supervisor as supervisor; "
+                      f"supervisor.run_cpu_worker([sys.executable, '-c', {child!r}], 30)")
             errors = []
 
             def supervise():
                 try:
-                    self.run_python(source, timeout=2)
+                    self.run_python(source, timeout=2, verify_empty_job=True)
                 except BaseException as exc:
                     errors.append(exc)
 
@@ -277,6 +368,9 @@ class CpuProcessSupervisorTests(unittest.TestCase):
         for output_limit in (0, supervisor.MAX_OUTPUT_BYTES + 1, True):
             with self.subTest(output_limit=output_limit), self.assertRaises(ValueError):
                 supervisor.run_cpu_worker([sys.executable, "-c", "pass"], 1, output_limit)
+        for value in (1, None, 'true'):
+            with self.subTest(verify_empty_job=value), self.assertRaises(ValueError):
+                supervisor.run_cpu_worker([sys.executable, "-c", "pass"], 1, verify_empty_job=value)
 
 
 if __name__ == "__main__":
