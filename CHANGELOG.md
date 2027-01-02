@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 
 ### GPU timeline control (2027-01-02)
 
+- Exercise invocation-bound Nsight start, held inert CPU worker, deferred stop, verified Job cleanup, matching report finalization and empty session enumeration. The exported report contains two thread records for the worker PID. This does not prove exclusive session ownership, CUDA tracing or GPU cleanup; no CUDA workload ran and profiler metadata may include GPU identity.
 - Add a non-authorizing session-binding building block: create a fresh reservation, require a matching owner acknowledgement and verified Job cleanup before invoking reconciliation, and fail closed on errors. Tests use fake callbacks and an inert CPU worker; this does not establish actual Nsight session ownership or implement a live launcher. No GPU work ran.
 - Add opt-in retained-Job membership and zero-active-process verification to the CPU supervisor, with bounded failure handling and inert nested-Job tests. Existing callers retain their behavior. Profiler-session ownership, escaped or externally created processes, GPU cleanup and live readiness remain unproven; no GPU work ran.
 - Distinguish incomplete supervisor cleanup from other supervision errors while retaining the original failure as the exception cause. This is a failure signal, not proof of profiler-session or native GPU cleanup; the live launcher remains blocked.

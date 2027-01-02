@@ -26,11 +26,12 @@ def _unique_object(pairs):
 
 
 def run_bound_session(directory, make_command, reconcile, *, environment=None,
-                      run=supervisor.run_cpu_worker):
+                      timeout_seconds=90, run=supervisor.run_cpu_worker):
     """Reserve one identity, supervise its owner, and reconcile only after confirmed cleanup.
 
     The caller must provide a newly created, access-controlled directory and a
-    trusted fixed command. The command receives the session name and directory
+    trusted fixed command. timeout_seconds covers the outer owner, not later
+    reconciliation. The command receives the session name and directory
     through make_command. On success it must emit exactly one JSON acknowledgement
     with the generated session and state 'stopped'; this is an assertion by the
     trusted command, not independent proof of Nsight session ownership.
@@ -48,7 +49,13 @@ def run_bound_session(directory, make_command, reconcile, *, environment=None,
         os.fsync(stream.fileno())
 
     command = make_command(session, directory)
-    result = run(command, 90, 65536, environment=environment, verify_empty_job=True)
+    result = run(command, timeout_seconds, 65536, environment=environment, verify_empty_job=True)
+    with (directory / 'session-owner-result.json').open('x', encoding='utf-8') as stream:
+        json.dump({'session': session, 'returncode': result.returncode,
+                   'stdout': result.stdout.decode('utf-8', errors='replace'),
+                   'stderr': result.stderr.decode('utf-8', errors='replace')}, stream, allow_nan=False)
+        stream.flush()
+        os.fsync(stream.fileno())
     if result.returncode != 0 or result.stderr:
         detail = result.stderr.decode('utf-8', errors='replace').strip()
         raise SessionBindingError(f'session owner failed (exit {result.returncode}): {detail}; '
