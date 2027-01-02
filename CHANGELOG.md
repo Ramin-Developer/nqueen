@@ -6,6 +6,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### GPU responsiveness observations (2027-01-02)
+
+- Record the user's unprofiled N=19, N=20 and N=21 GPU All / CountOnly / Hide results and their report of no responsiveness issues. Counts matched; these observations do not establish that the intermittent issue is fixed or determine its cause. Document that Nsight permits concurrent sessions and that snapshots or cooperative locks cannot establish exclusive ownership against independent processes.
+
 ### GPU timeline control (2027-01-02)
 
 - Exercise invocation-bound Nsight start, held inert CPU worker, deferred stop, verified Job cleanup, matching report finalization and empty session enumeration. The exported report contains two thread records for the worker PID. This does not prove exclusive session ownership, CUDA tracing or GPU cleanup; no CUDA workload ran and profiler metadata may include GPU identity.
