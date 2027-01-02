@@ -48,6 +48,18 @@ The cause of the reported GPU blockage remains unknown. Separate performance fro
 
 For the next session, review a narrowly scoped, single-run CUDA timeline plan to distinguish kernel execution from host/API and queue delays. If the question is desktop freezing, separately plan desktop/presentation correlation, controls, trace loss and clock validation; a CUDA timeline alone cannot prove responsiveness, competing-work coverage or causation. Account for profiler overhead and keep system-wide traces local. A bounded local availability check found no `nsys.exe` on PATH or in the inspected standard NVIDIA folders; this is not proof it is absent elsewhere. WPR and Nsight Compute were found, but no GPU was queried. Keep the existing locks and request fresh explicit approval after reviewing any live scope; do not retry or escalate automatically.
 
+### User responsiveness observations (2027-01-02)
+
+The user reported unprofiled GPU / All / CountOnly / Hide GUI runs with no observed responsiveness issues. The reported counts match the canonical All counts:
+
+| N | Start time (local, user reported) | Solutions | Elapsed | Memory usage (user reported) |
+|---|---|---:|---:|---:|
+| 19 | 16:55 | 4,968,057,848 | 5.6 (unit not specified) | 710 MB |
+| 21 | 17:14 | 314,666,222,712 | 358.5 s | 8,300 MB |
+| 20 | 17:26 | 39,029,188,884 | 42.2 s | 1,150 MB |
+
+For N=21 and N=20, Edge open and Visual Studio closed were requested, but the user's results did not explicitly confirm those conditions. The N=20 start time was corrected by the user. Memory measurement type and sampling method were not specified. These are subjective observations, not instrumented desktop latency measurements, controlled comparisons, or proof that the intermittent blockage is fixed; its cause remains unknown.
+
 ### Trace-finalization preparation (2027-01-02)
 
 The locked streaming coordinator can optionally call a bounded named-session stop after validating completion hold and retained owner identity, then recheck the owner before the existing Job termination. The stop helper reserves time for cleanup, rejects short budgets and stop errors, and returns bounded output for the supervisor journal. Its deadlines and cleanup are best effort, not a hard guarantee that the worker is terminated within its hold. Synthetic tests exercise ordering, invalid holds, stop failures and owner changes; a Windows inert-worker test verifies Job cleanup when a stop helper times out.
@@ -60,7 +72,9 @@ A non-authorizing binding building block generates a fresh session name, writes 
 
 A fixed CPU-only lifecycle now uses that binding with real Nsight start, launch, deferred stop, finalization and SQLite export. In one completed protected test, the held worker PID was 50976; its stop and finalization referenced the same named session and deferred collection, Job cleanup was observed, the report contained two worker-PID thread records, and the final session list was empty. These thread records are not a CUDA kernel trace or a guarantee against PID reuse. The process-level and setup checks are best effort; an empty session list is only a snapshot, not exclusive ownership. Nsight may record GPU identity metadata even in this CPU-only test. The report and logs remain local under `Results\nsight-bound-cpu-20270102-1626`.
 
-The CUDA live-launch design is **not ready**: the CPU lifecycle does not establish exclusive session ownership against concurrent profiler users, is not wired to a CUDA worker, and cannot guarantee cleanup of external or escaped processes. Failed or unproved teardown blocks automatic reconciliation; a live session might remain and require investigation. Resolve and independently review actual CUDA launch constraints and session ownership before the single control. No additional CUDA control ran, the permanent locks are unchanged, and the reported GPU blockage's cause remains unknown. Protected CPU and earlier GPU evidence remains local and must not be uploaded.
+The CUDA live-launch design is **not ready**: the CPU lifecycle does not establish exclusive session ownership against concurrent profiler users, is not wired to a CUDA worker, and cannot guarantee cleanup of external or escaped processes. NVIDIA's [Nsight Systems user guide](https://docs.nvidia.com/nsight-systems/UserGuide/) explicitly permits multiple concurrent sessions; the installed CLI's named stop accepts a session name or ID. An empty listing is a point-in-time observation, and a lock honored only by this tooling cannot prevent an independent profiler from starting or altering a session. The listing under the invocation's `NSYS_TMPDIR` is not independently verified as covering every other profiler's environment. Failed or unproved teardown blocks automatic reconciliation; a live session might remain and require investigation. Resolve and independently review actual CUDA launch constraints and session ownership before the single control. No additional CUDA control ran, the permanent locks are unchanged, and the reported GPU blockage's cause remains unknown. Protected CPU and earlier GPU evidence remains local and must not be uploaded.
+
+A possible alternative for future review is non-interactive `nsys profile` with a target-controlled capture range: the installed CLI documents that capture-range end can stop collection while the target continues, and that CUDA trace buffers are flushed when collection ends. This could avoid issuing an external named-session stop, but has not been integrated or tested here. It does not itself prevent concurrent profiling, prove a flush completed, preserve the held worker until report completion, or establish Job and native GPU cleanup. Any design still needs bounded failure handling, independent review and a CPU-only lifecycle test before considering a live control.
 
 ### Nsight Systems fixed-kernel control (2027-01-02)
 
