@@ -100,6 +100,9 @@ jobs:
       - name: Test bounded Nsight session stop
         run: python -B NQueen.GpuSpike\one-launch-control\test_nsight_trace_stop.py
 
+      - name: Test non-authorizing Nsight session binding
+        run: python -B NQueen.GpuSpike\one-launch-control\test_nsight_session_binding.py
+
       - name: Test offline N10 readback verifier
         run: python -B NQueen.GpuSpike\pilot-n10\test_verify_readback.py
 
