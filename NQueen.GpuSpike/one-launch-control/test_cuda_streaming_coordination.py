@@ -154,6 +154,86 @@ class CoordinationTests(unittest.TestCase):
         self.assertEqual('streaming-protocol-complete-inconclusive-no-cleanup-proof', kinds[-1])
         self.assertFalse(self.pipe.closed)
 
+    def test_trace_stop_occurs_after_valid_hold_and_rechecks_owner(self):
+        self.source.return_value = Source()
+        result = {'session': 'owned', 'stdout': 'stopped', 'stderr': ''}
+        stop = mock.Mock(return_value=result)
+        with mock.patch.object(cuda, '_streaming_lock'):
+            cuda.coordinate_streaming_locked(self.pipe, 9, self.deadline, RUN, self.journal,
+                                             self.observer, self.source, stop_trace=stop)
+        stop.assert_called_once()
+        self.assertIn(('trace-stop-completed', result), self.journal.events)
+        kinds = [event[0] for event in self.journal.events]
+        for earlier, later in [('receive:completion-hold-ready', 'owner-binding:hold'),
+                               ('owner-binding:hold', 'trace-stop-started'),
+                               ('trace-stop-started', 'owner-binding:trace-stop'),
+                               ('owner-binding:trace-stop', 'trace-stop-completed')]:
+            self.assertLess(kinds.index(earlier), kinds.index(later))
+
+    def test_streaming_entry_forwards_trace_stop_callback(self):
+        stop = mock.Mock()
+        with (mock.patch.object(cuda, '_streaming_lock'),
+              mock.patch.object(cuda, '_run') as run,
+              mock.patch.object(cuda, 'coordinate_streaming_locked') as coordinate):
+            cuda.run_streaming('evidence', stop_trace=stop)
+            callback = run.call_args.args[1]
+            callback(self.pipe, 9, self.deadline, RUN, self.journal)
+        self.assertIs(stop, coordinate.call_args.kwargs['stop_trace'])
+
+    def test_trace_stop_failures_and_invalid_hold_fail_closed(self):
+        for failure in ('hold', 'stop', 'owner'):
+            with self.subTest(failure=failure):
+                ready = {'Pid': 99, 'CreationTicks': 123} if failure == 'hold' else IDENTITY['Owner']
+                self.pipe = Pipe(frame(1, 'identity-ready', IDENTITY) + frame(2, 'prepared', IDENTITY)
+                                 + frame(3, 'completed', completion()) + frame(4, 'completion-hold-ready', ready))
+                self.journal = Journal()
+                self.source.return_value = Source()
+                def stop(deadline):
+                    if failure == 'stop':
+                        raise RuntimeError('stop failed')
+                    if failure == 'owner':
+                        owned._identity.return_value = (42, 124)
+                stop_mock = mock.Mock(side_effect=stop)
+                with mock.patch.object(cuda, '_streaming_lock'), self.assertRaises((ValueError, RuntimeError)):
+                    cuda.coordinate_streaming_locked(self.pipe, 9, self.deadline, RUN, self.journal,
+                                                     self.observer, self.source, stop_trace=stop_mock)
+                owned._identity.return_value = OWNER
+                if failure == 'hold':
+                    stop_mock.assert_not_called()
+                else:
+                    stop_mock.assert_called_once()
+                self.assertTrue(self.pipe.closed)
+                self.assertNotIn('trace-stop-completed', [event[0] for event in self.journal.events])
+                self.assertEqual('streaming-failed', self.journal.events[-1][0])
+
+    def test_trace_stop_overrun_fails_closed(self):
+        self.source.return_value = Source()
+        def stop(deadline):
+            clock = mock.patch.object(cuda.time, 'monotonic', return_value=deadline + 1)
+            clock.start()
+            self.addCleanup(clock.stop)
+        with (mock.patch.object(cuda, '_streaming_lock'),
+              self.assertRaisesRegex(supervisor.WorkerTimeout, 'exceeded completion hold budget')):
+            cuda.coordinate_streaming_locked(self.pipe, 9, self.deadline, RUN, self.journal,
+                                             self.observer, self.source, stop_trace=stop)
+        self.assertTrue(self.pipe.closed)
+        self.assertEqual('streaming-failed', self.journal.events[-1][0])
+
+    def test_trace_stop_evidence_failure_fails_closed(self):
+        self.source.return_value = Source()
+        write = self.journal.write
+        def fail_completed(kind, payload=None):
+            if kind == 'trace-stop-completed':
+                raise OSError('trace evidence failed')
+            write(kind, payload)
+        self.journal.write = fail_completed
+        with (mock.patch.object(cuda, '_streaming_lock'),
+              self.assertRaisesRegex(OSError, 'trace evidence failed')):
+            cuda.coordinate_streaming_locked(self.pipe, 9, self.deadline, RUN, self.journal,
+                                             self.observer, self.source, stop_trace=lambda _: {})
+        self.assertTrue(self.pipe.closed)
+        self.assertEqual('streaming-failed', self.journal.events[-1][0])
+
     def test_wrong_identity_or_independent_observation_fails_before_collection(self):
         for mutation in ('owner', 'adapter', 'selected', 'node', 'independent', 'invalid-observation'):
             with self.subTest(mutation=mutation):
