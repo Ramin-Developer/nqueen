@@ -30,6 +30,10 @@ class SupervisionError(RuntimeError):
     """The worker could not be supervised or returned unusable output."""
 
 
+class CleanupIncomplete(SupervisionError):
+    """At least one supervisor cleanup operation could not be verified."""
+
+
 class WorkerTimeout(SupervisionError):
     """The worker did not exit before its monotonic deadline."""
 
@@ -440,7 +444,7 @@ def run_cpu_worker(command: Sequence[str], timeout_seconds: float,
 
     if cleanup_errors:
         detail = "; ".join(str(error) for error in cleanup_errors)
-        raise SupervisionError(f"worker cleanup was incomplete: {detail}") from primary_error
+        raise CleanupIncomplete(f"worker cleanup was incomplete: {detail}") from primary_error
     if primary_error is not None:
         raise primary_error
     if capture.exceeded.is_set():

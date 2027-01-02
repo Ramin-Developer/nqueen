@@ -94,7 +94,8 @@ def _validate_final(final, baseline, expected, max_interval):
         raise ValueError('collection did not continue beyond baseline')
 
 
-def coordinate_streaming_locked(pipe, handle, deadline, run_id, journal, observe_adapter, source_factory):
+def coordinate_streaming_locked(pipe, handle, deadline, run_id, journal, observe_adapter, source_factory,
+                                stop_trace=None):
     """Independently locked protocol; tests use synthetic sources only.
 
     This is not a launch authorization or a claim of native GPU coverage.
@@ -164,11 +165,21 @@ def coordinate_streaming_locked(pipe, handle, deadline, run_id, journal, observe
         collector.close()
         bind('ack', True)
         pipe.check = lambda: bind('ack')
+        hold_deadline = min(deadline, time.monotonic() + 10)
         wire.send('collection-complete', final, deadline)
         ready = wire.receive('completion-hold-ready', deadline)
         if not bootstrap._same_identity(ready, {'Pid': owner[0], 'CreationTicks': owner[1]}):
             raise ValueError('CUDA completion hold owner differs from retained process')
         bind('hold', True)
+        if stop_trace is not None:
+            if time.monotonic() >= hold_deadline:
+                raise supervisor.WorkerTimeout('insufficient completion hold time for trace stop')
+            journal.write('trace-stop-started')
+            stop_result = stop_trace(hold_deadline)
+            if time.monotonic() >= hold_deadline:
+                raise supervisor.WorkerTimeout('trace stop exceeded completion hold budget')
+            bind('trace-stop', True)
+            journal.write('trace-stop-completed', stop_result)
         journal.write('streaming-protocol-complete-inconclusive-no-cleanup-proof')
     except BaseException as error:
         errors = [error]
@@ -365,11 +376,12 @@ def run_protected_streaming(evidence_directory):
     return run_streaming(_create_protected_directory(evidence_directory))
 
 
-def run_streaming(evidence_directory):
+def run_streaming(evidence_directory, *, stop_trace=None):
     _streaming_lock()
     return _run(evidence_directory,
         lambda pipe, handle, deadline, run_id, journal: coordinate_streaming_locked(
-            pipe, handle, deadline, run_id, journal, adapter.observe, lambda _: streaming.NativePdhSource()),
+            pipe, handle, deadline, run_id, journal, adapter.observe, lambda _: streaming.NativePdhSource(),
+            stop_trace=stop_trace),
         _validate_streaming_outcome)
 
 

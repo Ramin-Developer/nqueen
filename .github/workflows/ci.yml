@@ -97,6 +97,9 @@ jobs:
       - name: Test locked CUDA streaming coordination with synthetic data
         run: python -B NQueen.GpuSpike\one-launch-control\test_cuda_streaming_coordination.py
 
+      - name: Test bounded Nsight session stop
+        run: python -B NQueen.GpuSpike\one-launch-control\test_nsight_trace_stop.py
+
       - name: Test offline N10 readback verifier
         run: python -B NQueen.GpuSpike\pilot-n10\test_verify_readback.py
 
