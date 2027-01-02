@@ -239,12 +239,16 @@ def _windows_api():
 
 def run_cpu_worker(command: Sequence[str], timeout_seconds: float,
                    max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES, *,
-                   observe_and_stop=None, environment=None, verify_empty_job=False) -> WorkerResult:
+                   observe_and_stop=None, observe_job_and_stop=None,
+                   environment=None, verify_empty_job=False) -> WorkerResult:
     """Run a worker in a kill-on-close Job, optionally observing its live handle.
 
     The observation callback receives the borrowed process handle and monotonic
     deadline, must honor that deadline itself, and must not close the handle.
-    On its return the job is terminated. Output remains capped throughout; a
+    Alternatively, observe_job_and_stop also receives the borrowed exact Job
+    handle, between the process handle and deadline. It must not close either
+    handle and requires verified cleanup. On its return the job is terminated.
+    Output remains capped throughout; a
     callback cannot be forcibly interrupted by this synchronous supervisor.
     An explicit environment replaces inheritance for the child only. When
     requested, verify membership in the retained Job before resuming and its
@@ -253,6 +257,8 @@ def run_cpu_worker(command: Sequence[str], timeout_seconds: float,
     args = _validate(command, timeout_seconds, max_output_bytes)
     if type(verify_empty_job) is not bool:
         raise ValueError("verify_empty_job must be a boolean")
+    if observe_job_and_stop is not None and (observe_and_stop is not None or not verify_empty_job):
+        raise ValueError("Job observation requires verified cleanup and no other observation callback")
     environment_block = _environment_block(environment)
     started = time.monotonic()
     deadline = started + float(timeout_seconds)
@@ -383,10 +389,13 @@ def run_cpu_worker(command: Sequence[str], timeout_seconds: float,
         close(thread)
         thread = None
 
-        if observe_and_stop is not None:
+        if observe_and_stop is not None or observe_job_and_stop is not None:
             if time.monotonic() >= deadline:
                 raise WorkerTimeout("CPU worker deadline expired before observation")
-            observe_and_stop(process, deadline)
+            if observe_job_and_stop is not None:
+                observe_job_and_stop(process, job, deadline)
+            else:
+                observe_and_stop(process, deadline)
             if time.monotonic() >= deadline:
                 raise WorkerTimeout("CPU worker deadline expired during observation")
             if capture.error_event.is_set():
