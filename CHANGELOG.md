@@ -6,6 +6,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### GPU timeline control (2027-01-02)
+
+- Record one user-approved supervised 32-thread CUDA control captured by Nsight Systems: launch-to-kernel correlation and expected readback were observed, with supervisor job cleanup. Nsight warned of potentially incomplete CUDA trace data; solver behavior, desktop responsiveness and the cause of the reported blockage remain unverified. Locks were restored and temporary unlocked artifacts removed.
+
 ### Offline telemetry interpretation (2026-12-29)
 
 - Summarize the inconclusive GPU-blockage investigation, distinguish sampled warp activity from desktop responsiveness, and record a future CUDA-timeline review and tool-availability check. No GPU query or live run was performed.
