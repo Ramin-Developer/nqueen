@@ -77,6 +77,56 @@ class CpuProcessSupervisorTests(unittest.TestCase):
         self.assertTrue(counts)
         self.assertEqual(0, counts[-1])
 
+    def test_job_observer_receives_exact_job_for_descendant(self):
+        with tempfile.TemporaryDirectory() as folder:
+            pid_file = Path(folder) / 'child.pid'
+            pending_file = Path(folder) / 'child.pending'
+            child = (f"import os,pathlib,time; pathlib.Path({str(pending_file)!r}).write_text(str(os.getpid())); "
+                     f"os.replace({str(pending_file)!r}, {str(pid_file)!r}); time.sleep(30)")
+            source = f"import subprocess,sys,time; subprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(30)"
+            kernel = supervisor._windows_api()
+            kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            kernel.OpenProcess.restype = wintypes.HANDLE
+            kernel.GetCurrentProcess.restype = wintypes.HANDLE
+            identities = []
+
+            def observe(process, job, deadline):
+                while not pid_file.exists():
+                    if time.monotonic() >= deadline:
+                        raise supervisor.WorkerTimeout('child did not start')
+                    time.sleep(0.01)
+                while not (value := pid_file.read_text(encoding='utf-8')).isdecimal():
+                    if time.monotonic() >= deadline:
+                        raise supervisor.WorkerTimeout('child identity unavailable')
+                    time.sleep(0.01)
+                child_handle = kernel.OpenProcess(0x00101000, False, int(value))
+                if not child_handle:
+                    raise ctypes.WinError(ctypes.get_last_error(), 'OpenProcess')
+                try:
+                    for handle in (process, child_handle, kernel.GetCurrentProcess()):
+                        member = wintypes.BOOL()
+                        if not kernel.IsProcessInJob(handle, job, ctypes.byref(member)):
+                            raise ctypes.WinError(ctypes.get_last_error(), 'IsProcessInJob')
+                        identities.append(bool(member.value))
+                finally:
+                    if not kernel.CloseHandle(child_handle):
+                        raise ctypes.WinError(ctypes.get_last_error(), 'CloseHandle')
+
+            result = supervisor.run_cpu_worker([sys.executable, '-c', source], 10,
+                                               observe_job_and_stop=observe, verify_empty_job=True)
+            self.assertEqual([True, True, False], identities)
+            self.assertEqual(1, result.returncode)
+
+    def test_job_observer_requires_verified_cleanup_and_exclusive_callback(self):
+        callback = lambda *_args: None
+        for options in ({'observe_job_and_stop': callback},
+                        {'observe_job_and_stop': callback, 'observe_and_stop': callback,
+                         'verify_empty_job': True}):
+            with self.subTest(options=options), mock.patch.object(supervisor, '_windows_api') as api:
+                with self.assertRaisesRegex(ValueError, 'Job observation requires'):
+                    supervisor.run_cpu_worker([sys.executable, '-c', 'pass'], 1, **options)
+                api.assert_not_called()
+
     def test_job_query_failure_is_incomplete_cleanup_with_primary_cause(self):
         kernel = supervisor._windows_api()
         class FailingQueryKernel:
