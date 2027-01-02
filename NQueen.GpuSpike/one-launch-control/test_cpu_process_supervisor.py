@@ -108,6 +108,33 @@ class CpuProcessSupervisorTests(unittest.TestCase):
             with self.assertRaisesRegex(supervisor.SupervisionError, "failed to drain worker output"):
                 self.run_python("pass")
 
+    def test_incomplete_cleanup_has_distinct_type_and_preserves_primary_error(self):
+        kernel = supervisor._windows_api()
+        class IncompleteCleanupKernel:
+            def __getattr__(self, name):
+                return getattr(kernel, name)
+
+            @staticmethod
+            def WaitForSingleObject(handle, milliseconds):
+                result = kernel.WaitForSingleObject(handle, milliseconds)
+                return 258 if milliseconds == 2000 else result
+
+        for primary_failure in (False, True):
+            with self.subTest(primary_failure=primary_failure):
+                def observe(_handle, _deadline):
+                    raise ValueError('observation failed')
+                with (mock.patch.object(supervisor, '_windows_api', return_value=IncompleteCleanupKernel()),
+                      self.assertRaises(supervisor.CleanupIncomplete) as raised):
+                    supervisor.run_cpu_worker([sys.executable, '-c', 'import time; time.sleep(0.2)'],
+                                              5, observe_and_stop=observe if primary_failure else None)
+                self.assertIsInstance(raised.exception, supervisor.SupervisionError)
+                self.assertIn('worker did not exit during bounded cleanup', str(raised.exception))
+                if primary_failure:
+                    self.assertIsInstance(raised.exception.__cause__, ValueError)
+                    self.assertEqual('observation failed', str(raised.exception.__cause__))
+                else:
+                    self.assertIsNone(raised.exception.__cause__)
+
     def test_deadline_prevents_create_or_resume(self):
         kernel = supervisor._windows_api()
         proxy = mock.Mock(wraps=kernel)
